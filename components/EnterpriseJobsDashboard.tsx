@@ -327,17 +327,23 @@ function workStatusDisplay(key: WorkStatusKey): string {
 
 
   const classifyMastersRequirement = (title: string, desc: string): "MANDATORY" | "PREFERRED" | "NONE" => {
-    const text = [title || "", desc || ""].join(" ").toLowerCase();
-    const hasMastersMention = new RegExp("\\b(master'?s|masters|m\\.s\\.|m\\.a\\.|mba)\\b", "i").test(text);
+    const plain = [title || "", (desc || "").replace(/<[^>]+>/g, " ")].join(" ");
+    const hasMastersMention = /\b(master'?s|masters|master of science|master of arts|m\.s\.|m\.a\.|ms\s+degree|mba|graduate degree)\b/i.test(plain);
     if (!hasMastersMention) return "NONE";
-    const isPreferred =
-      new RegExp("(master'?s|masters|m\\.s\\.|mba)[^.]{0,60}(preferred|plus|bonus|desired|nice to have|in lieu|or equivalent)", "i").test(text) ||
-      new RegExp("(preferred|plus|bonus|desired|nice to have)[^.]{0,60}(master'?s|masters|m\\.s\\.|mba)", "i").test(text) ||
-      new RegExp("(bachelor'?s|b\\.s\\.|b\\.c\\.a\\.|bca|undergraduate)[^.]{0,50}(or|/)[^.]{0,30}(master'?s|masters|m\\.s\\.|mba)", "i").test(text);
-    if (isPreferred) return "PREFERRED";
+
+    // Explicit preference or Bachelor's-or-Master's equivalence -> PREFERRED (not mandatory)
+    const isPreferredOrEquivalent =
+      /(master'?s|masters|master of science|m\.s\.|ms\s+degree|mba|graduate degree)[^.\n]{0,80}(preferred|plus|bonus|desired|nice to have|in lieu|or equivalent)/i.test(plain) ||
+      /(preferred|plus|bonus|desired|nice to have)[^.\n]{0,80}(master'?s|masters|master of science|m\.s\.|ms\s+degree|mba|graduate degree)/i.test(plain) ||
+      /(bachelor'?s|b\.s\.|b\.a\.|b\.c\.a\.|bca|undergraduate)[^.\n]{0,70}(or|\/|,|up to)[^.\n]{0,40}(master'?s|masters|master of science|m\.s\.|ms\s+degree|mba|graduate degree)/i.test(plain);
+    if (isPreferredOrEquivalent) return "PREFERRED";
+
+    // Explicit mandatory phrasing OR Master's listed inside Required/Minimum Qualifications section
     const isMandatory =
-      new RegExp("(required|must have|must possess|mandatory|minimum qualification|minimum requirement)[^.]{0,60}(master'?s|masters|m\\.s\\.|mba)", "i").test(text) ||
-      new RegExp("(master'?s|masters|m\\.s\\.|mba)[^.]{0,60}(required|must have|must possess|mandatory)", "i").test(text);
+      /(required|must have|must possess|mandatory|minimum qualification|minimum requirement|basic qualification)[^.\n]{0,90}(master'?s|masters|master of science|m\.s\.|ms\s+degree|mba|graduate degree)/i.test(plain) ||
+      /(master'?s|masters|master of science|m\.s\.|ms\s+degree|mba|graduate degree)[^.\n]{0,90}(required|is required|must|mandatory)/i.test(plain) ||
+      /(?:required qualifications|minimum qualifications|basic qualifications|what you need)[\s\S]{0,450}\b(master'?s|masters|master of science|m\.s\.|ms\s+degree|mba|graduate degree)\b/i.test(plain);
+
     return isMandatory ? "MANDATORY" : "PREFERRED";
   };
 
@@ -1113,17 +1119,27 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       .sort((a, b) => b.fit.score - a.fit.score);
   }, [liveJobs, profileSkillsLower]);
 
-  const fortune500Count = useMemo(() => enriched.filter((x) => x.fit.isFortune500).length, [enriched]);
+  const roleScopedJobs = useMemo(() => {
+    if (activeTitlesList.length === 0) return enriched;
+    return enriched.filter(({ job }) => matchesAnyUserTargetTitle(job.title || "", activeTitlesList));
+  }, [enriched, activeTitlesList]);
+
+  const fortune500Count = useMemo(() => roleScopedJobs.filter((x) => x.fit.isFortune500).length, [roleScopedJobs]);
+
+  const mandatoryMastersCount = useMemo(
+    () => roleScopedJobs.filter(({ job }) => classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY").length,
+    [roleScopedJobs]
+  );
 
   const statusCounts = useMemo(() => {
     let gcCitizen = 0;
     let notSpec = 0;
-    for (const item of enriched) {
+    for (const item of roleScopedJobs) {
       if (item.fit.workStatus === "GC_OR_CITIZEN_REQ") gcCitizen++;
       else notSpec++;
     }
     return { gcCitizen, notSpec };
-  }, [enriched]);
+  }, [roleScopedJobs]);
 
   const jobTitleOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1223,12 +1239,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
       return true;
     });
-  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, selectedJobTitles, selectedCities]);
+  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, selectedJobTitles, selectedCities, activeKpiFilter]);
 
-  const roleScopedJobs = useMemo(() => {
-    if (activeTitlesList.length === 0) return enriched;
-    return enriched.filter(({ job }) => matchesAnyUserTargetTitle(job.title || "", activeTitlesList));
-  }, [enriched, activeTitlesList]);
 
   const kpis = useMemo(() => {
     const total = filtered.length;
@@ -1440,7 +1452,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.5
+                  v3.6
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -1909,7 +1921,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                     onChange={(e) => setHideMandatoryMasters(e.target.checked)}
                     className="rounded border-slate-300 text-red-600"
                   />
-                  Hide Mandatory Master&apos;s
+                  Hide Mandatory Master&apos;s ({mandatoryMastersCount})
                 </label>
 
               </div>
@@ -2100,7 +2112,19 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       <main className="max-w-[1480px] mx-auto px-6 py-4 space-y-4">
         {/* KPI Strip */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="bg-white rounded-xl border border-slate-200 p-4 border-t-4 border-t-indigo-600">
+          <button
+            type="button"
+            onClick={() => {
+              setZone("ALL");
+              setMinScore(0);
+              setActiveKpiFilter("ALL");
+            }}
+            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-indigo-600 transition cursor-pointer hover:shadow-md ${
+              zone === "ALL" && minScore === 0 && activeKpiFilter === "ALL"
+                ? "border-indigo-400 ring-2 ring-indigo-500/20"
+                : "border-slate-200"
+            }`}
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Matching Roles</span>
               <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
@@ -2111,12 +2135,18 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
               <div
                 className="h-full bg-indigo-600 rounded-full"
-                style={{ width: `${enriched.length ? Math.round((kpis.total / enriched.length) * 100) : 0}%` }}
+                style={{ width: `${roleScopedJobs.length ? Math.round((kpis.total / roleScopedJobs.length) * 100) : 0}%` }}
               />
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4 border-t-4 border-t-blue-600">
+          <button
+            type="button"
+            onClick={() => setZone((prev) => (prev === "VA_DMV" ? "ALL" : "VA_DMV"))}
+            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-blue-600 transition cursor-pointer hover:shadow-md ${
+              zone === "VA_DMV" ? "border-blue-500 ring-2 ring-blue-500/25 bg-blue-50/20" : "border-slate-200"
+            }`}
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Virginia / DMV</span>
               <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
@@ -2130,9 +2160,15 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 style={{ width: `${kpis.total ? Math.round((kpis.vaCount / kpis.total) * 100) : 0}%` }}
               />
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4 border-t-4 border-t-emerald-600">
+          <button
+            type="button"
+            onClick={() => setZone((prev) => (prev === "REMOTE" ? "ALL" : "REMOTE"))}
+            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-emerald-600 transition cursor-pointer hover:shadow-md ${
+              zone === "REMOTE" ? "border-emerald-500 ring-2 ring-emerald-500/25 bg-emerald-50/20" : "border-slate-200"
+            }`}
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">US Remote</span>
               <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
@@ -2146,9 +2182,15 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 style={{ width: `${kpis.total ? Math.round((kpis.remoteCount / kpis.total) * 100) : 0}%` }}
               />
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4 border-t-4 border-t-violet-600">
+          <button
+            type="button"
+            onClick={() => setMinScore((prev) => (prev === 90 ? 0 : 90))}
+            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-violet-600 transition cursor-pointer hover:shadow-md ${
+              minScore === 90 ? "border-violet-500 ring-2 ring-violet-500/25 bg-violet-50/20" : "border-slate-200"
+            }`}
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">90%+ Strong Fit</span>
               <span className="text-xs font-semibold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-full">
@@ -2162,7 +2204,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 style={{ width: `${kpis.total ? Math.round((kpis.topTierCount / kpis.total) * 100) : 0}%` }}
               />
             </div>
-          </div>
+          </button>
         </section>
 
         {validationMessage && (
@@ -2572,24 +2614,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         }
         return null;
       })()}{job.title}
-                        {(() => {
-                          const req = classifyMastersRequirement(job.title || "", job.description || "");
-                          if (req === "MANDATORY") {
-                            return (
-                              <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-700 border border-red-300 align-middle">
-                                Mandatory Master&apos;s Required
-                              </span>
-                            );
-                          }
-                          if (req === "PREFERRED") {
-                            return (
-                              <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200 align-middle">
-                                Master&apos;s Preferred
-                              </span>
-                            );
-                          }
-                          return null;
-                        })()}
+                        
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5 truncate">
                           {job.location || "United States"} ({fit.distanceLabel}) •{" "}
