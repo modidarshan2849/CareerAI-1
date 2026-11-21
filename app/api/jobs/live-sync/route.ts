@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { NextRequest, NextResponse } from "next/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { validateJobUrl } from "@/lib/linkValidator";
 import { logApiUsage } from "@/lib/usageTelemetry";
 
@@ -12,11 +12,15 @@ const NON_US_REGEX =
   /\b(india|hyderabad|bengaluru|bangalore|pune|chennai|mumbai|telangana|malaysia|penang|netherlands|united kingdom|london|canada|toronto|poland|philippines|manila|singapore|germany|wiesbaden|mexico|costa rica|hong kong|tokyo|sydney)\b/i;
 
 const LANDING_PAGE_REGEX = /\b(jobs & positions|search jobs|career opportunities|all jobs|careers home)\b/i;
-const EXCLUDE_TITLE_REGEX = /\b(intern|internship|co-op|coop|administrative assistant|wellness coordinator|practice development)\b/i;
+const EXCLUDE_TITLE_REGEX =
+  /\b(intern|internship|co-op|coop|cashier|barista|warehouse associate|delivery driver|housekeeper|janitor)\b/i;
 
-// Strict Analyst / BI / Data / Financial Analytics filter so non-analyst roles never pollute the Analyst feed
-const ANALYST_FIT_REGEX =
-  /\b(data analyst|business intelligence|bi analyst|analytics|analytics engineer|data engineer|financial analyst|finance analyst|reporting analyst|insights analyst|decision science|quantitative analyst|risk analyst|data governance|data quality|sql|snowflake|tableau|power bi|dataops)\b/i;
+// Broad IT, Engineering, Data, Security, Cloud, ERP, Product & Program Management filter
+const IT_AND_PRO_ROLE_REGEX =
+  /\b(it |information technology|software|developer|engineer|engineering|architect|devops|devsecops|cloud|aws|azure|gcp|sre|site reliability|infrastructure|systems administrator|sysadmin|network|cyber|security|infosec|iam|soc analyst|database|dba|sql|snowflake|data|analytics|business intelligence|bi |machine learning|ai |artificial intelligence|qa|quality assurance|sdet|automation|scrum|agile|project manager|program manager|technical program|product manager|product owner|delivery manager|erp|sap|salesforce|servicenow|workday|help desk|desktop support|technical support|solutions|implementation|consultant|analyst|director|manager|lead)\b/i;
+
+const US_LOC_REGEX =
+  /\b(united states|usa|u\.s\.|remote|new york|san francisco|seattle|austin|boston|chicago|denver|virginia|dc|washington|atlanta|dallas|los angeles|miami|raleigh|durham|charlotte|portland|phoenix|minneapolis|salt lake|philadelphia|houston|detroit|columbus|indianapolis|nashville|san diego|san jose|sunnyvale|mountain view|palo alto|menlo park|bellevue|redmond|arlington|mclean|richmond|reston|bethesda|stamford|wilmington)\b/i;
 
 interface CandidateJob {
   req_id: string | null;
@@ -31,6 +35,7 @@ interface CandidateJob {
   sponsorship_status: string;
   sponsorship_code: string;
   posted_label: string;
+  salary_range: string | null;
   keywords: string[];
   source: string;
   description: string;
@@ -55,7 +60,17 @@ function extractReqId(url: string): string | null {
   if (li) return `LI-${li[1]}`;
   const usa = url.match(/\/job\/(\d+)/);
   if (usa) return `USA-${usa[1]}`;
+  const gh = url.match(/\/jobs\/(\d+)(?:[/?#]|$)/);
+  if (gh) return `GH-${gh[1]}`;
   return null;
+}
+
+function extractDisclosedSalary(text: string): string | null {
+  const m = text.match(
+    /\$\s?(\d{2,3}(?:,\d{3})+|\d{2,3}\s?k)\s*(?:-|to|–)\s*\$?\s?(\d{2,3}(?:,\d{3})+|\d{2,3}\s?k)(?:\s*(?:\/|\bper\b)\s*(?:yr|year|annum))?/i
+  );
+  if (!m) return null;
+  return m[0].replace(/\s+/g, " ").trim();
 }
 
 function extractKeywords(text: string): string[] {
@@ -65,13 +80,38 @@ function extractKeywords(text: string): string[] {
     "Python",
     "Power BI",
     "Tableau",
-    "Excel",
     "ETL",
     "AWS",
+    "Azure",
+    "GCP",
     "BI",
     "Analytics",
-    "Financial Modeling",
-    "Data Governance",
+    "Project Management",
+    "Agile",
+    "Scrum",
+    "Jira",
+    "PMP",
+    "Product Management",
+    "TypeScript",
+    "React",
+    "Node.js",
+    "Java",
+    "C#",
+    ".NET",
+    "Go",
+    "Kubernetes",
+    "Docker",
+    "Terraform",
+    "Cybersecurity",
+    "IAM",
+    "Zero Trust",
+    "ServiceNow",
+    "Salesforce",
+    "SAP",
+    "Linux",
+    "Networking",
+    "QA",
+    "CI/CD",
   ];
   const lower = text.toLowerCase();
   return dict.filter((k) => lower.includes(k.toLowerCase()));
@@ -92,12 +132,12 @@ function inferZoneAndMode(text: string): { zone: string; is_remote: boolean; wor
 }
 
 function computeInitialScore(title: string, company: string, location: string): number {
-  let score = 85;
+  let score = 84;
   const hay = `${title} ${company} ${location}`.toLowerCase();
-  if (/senior|lead|principal|staff|manager|director/.test(hay)) score += 5;
-  if (/snowflake|sql|bi|analytics|financial/.test(hay)) score += 4;
+  if (/senior|lead|principal|staff|manager|director|architect/.test(hay)) score += 5;
+  if (/software|cloud|devops|security|data|snowflake|sql|project|program|product|engineer/.test(hay)) score += 4;
   if (
-    /s&p global|synchrony|sysco|jpmorgan|capital one|wells fargo|bank of america|citigroup|citi|goldman|morgan stanley|pnc|truist|dominion|carmax|freddie mac|fannie mae/.test(
+    /s&p global|synchrony|sysco|jpmorgan|capital one|wells fargo|bank of america|citigroup|citi|goldman|morgan stanley|pnc|truist|dominion|carmax|freddie mac|fannie mae|datadog|cloudflare|stripe|okta|snowflake|databricks|palantir|spotify|netflix/.test(
       hay
     )
   )
@@ -106,13 +146,15 @@ function computeInitialScore(title: string, company: string, location: string): 
   return Math.min(98, score);
 }
 
-// 1. Synchrony US Direct Feed (0 paid API credits) — strictly Analyst/BI/Data roles
-async function fetchSynchronyUSDirect(): Promise<CandidateJob[]> {
-  const keywordsList = ["Analyst", "Data", "Analytics", "Business Intelligence"];
+// 1. Synchrony US Direct Feed (0 paid API credits)
+async function fetchSynchronyUSDirect(customKeyword?: string): Promise<CandidateJob[]> {
+  const keywordsList = customKeyword
+    ? [customKeyword]
+    : ["IT", "Engineer", "Analyst", "Project Manager", "Program Manager", "Security", "Cloud", "Data"];
   const collected: CandidateJob[] = [];
 
   for (const kw of keywordsList) {
-    const apiUrl = `https://www.synchronycareers.com/search-jobs/results?ActiveFacetID=0&CurrentPage=1&RecordsPerPage=30&Distance=0&RadiusUnitType=0&Keywords=${encodeURIComponent(
+    const apiUrl = `https://www.synchronycareers.com/search-jobs/results?ActiveFacetID=0&CurrentPage=1&RecordsPerPage=50&Distance=0&RadiusUnitType=0&Keywords=${encodeURIComponent(
       kw
     )}&Location=United+States&ShowRadius=False&IsPagination=False&FacetType=0&SearchResultsModuleName=Search+Results&SearchFiltersModuleName=Search+Filters&SortCriteria=0&SortDirection=0&SearchType=1&LocationType=2&LocationPath=6252001&OrganizationIds=49398`;
     try {
@@ -136,13 +178,12 @@ async function fetchSynchronyUSDirect(): Promise<CandidateJob[]> {
         const fullUrl = `https://www.synchronycareers.com${path}`;
         if (NON_US_REGEX.test(`${rawBlock} ${path}`) || EXCLUDE_TITLE_REGEX.test(rawBlock)) continue;
 
-        // Parse trailing "City, ST MM/DD/YYYY" cleanly
         const locDateMatch = rawBlock.match(/^(.*?)\s+([A-Z][a-zA-Z.\s]+,\s*[A-Z]{2})\s+(\d{2}\/\d{2}\/\d{4})$/);
         const title = (locDateMatch ? locDateMatch[1] : rawBlock.replace(/\s+\d{2}\/\d{2}\/\d{4}$/, "")).trim();
         const location = locDateMatch ? locDateMatch[2].trim() : "United States";
         const postedLabel = locDateMatch ? `Posted ${locDateMatch[3]}` : "Synchrony Live";
 
-        if (!ANALYST_FIT_REGEX.test(title)) continue;
+        if (!IT_AND_PRO_ROLE_REGEX.test(title)) continue;
 
         const meta = inferZoneAndMode(`${title} ${location}`);
         collected.push({
@@ -158,6 +199,7 @@ async function fetchSynchronyUSDirect(): Promise<CandidateJob[]> {
           sponsorship_status: "Not Specified",
           sponsorship_code: "NOT_SPECIFIED",
           posted_label: postedLabel,
+          salary_range: null,
           keywords: extractKeywords(title),
           source: "Synchrony Direct",
           description: `${title} at Synchrony (${location})`,
@@ -168,6 +210,237 @@ async function fetchSynchronyUSDirect(): Promise<CandidateJob[]> {
     }
   }
   return collected;
+}
+
+// 2A. Direct Public Greenhouse JSON APIs (0 search credits)
+const GREENHOUSE_BOARDS: Array<{ slug: string; name: string }> = [
+  { slug: "datadog", name: "Datadog" },
+  { slug: "cloudflare", name: "Cloudflare" },
+  { slug: "okta", name: "Okta" },
+  { slug: "stripe", name: "Stripe" },
+  { slug: "databricks", name: "Databricks" },
+  { slug: "coinbase", name: "Coinbase" },
+  { slug: "robinhood", name: "Robinhood" },
+  { slug: "figma", name: "Figma" },
+  { slug: "twilio", name: "Twilio" },
+  { slug: "mongodb", name: "MongoDB" },
+  { slug: "gitlab", name: "GitLab" },
+  { slug: "asana", name: "Asana" },
+  { slug: "airbnb", name: "Airbnb" },
+  { slug: "lyft", name: "Lyft" },
+  { slug: "chime", name: "Chime" },
+  { slug: "sofi", name: "SoFi" },
+  { slug: "affirm", name: "Affirm" },
+  { slug: "brex", name: "Brex" },
+  { slug: "gusto", name: "Gusto" },
+  { slug: "discord", name: "Discord" },
+  { slug: "reddit", name: "Reddit" },
+  { slug: "block", name: "Block" },
+  { slug: "samsara", name: "Samsara" },
+  { slug: "axon", name: "Axon" },
+  { slug: "anthropic", name: "Anthropic" },
+  { slug: "xai", name: "xAI" },
+  { slug: "upstart", name: "Upstart" },
+  { slug: "rubrik", name: "Rubrik" },
+];
+
+async function fetchGreenhouseBoardsDirect(
+  boards: Array<{ slug: string; name: string }>,
+  roleFilter?: string
+): Promise<CandidateJob[]> {
+  const out: CandidateJob[] = [];
+  const roleRx = roleFilter ? new RegExp(roleFilter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+
+  await Promise.all(
+    boards.map(async ({ slug, name }) => {
+      try {
+        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        const jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+        for (const j of jobs) {
+          const title = String(j?.title || "").trim();
+          const url = String(j?.absolute_url || "").trim();
+          const loc = String(j?.location?.name || "United States").trim();
+          if (!title || !url) continue;
+          if (NON_US_REGEX.test(`${title} ${loc}`) || EXCLUDE_TITLE_REGEX.test(title)) continue;
+          if (!IT_AND_PRO_ROLE_REGEX.test(title)) continue;
+          if (roleRx && !roleRx.test(title)) continue;
+          if (!US_LOC_REGEX.test(loc)) continue;
+
+          const meta = inferZoneAndMode(`${title} ${loc}`);
+          out.push({
+            req_id: j?.id ? `GH-${j.id}` : extractReqId(url),
+            title,
+            company: name,
+            location: loc,
+            url,
+            score: computeInitialScore(title, name, loc),
+            is_remote: meta.is_remote,
+            work_mode: meta.work_mode,
+            zone: meta.zone,
+            sponsorship_status: "Not Specified",
+            sponsorship_code: "NOT_SPECIFIED",
+            posted_label: "Greenhouse Live",
+            salary_range: null,
+            keywords: extractKeywords(title),
+            source: "Greenhouse Direct",
+            description: `${title} at ${name} (${loc})`,
+          });
+        }
+      } catch {
+        // Ignore single board timeout
+      }
+    })
+  );
+  return out;
+}
+
+// 2B. Direct Public Lever JSON APIs (0 search credits, includes salaryRange when disclosed)
+const LEVER_BOARDS: Array<{ slug: string; name: string }> = [
+  { slug: "palantir", name: "Palantir Technologies" },
+  { slug: "spotify", name: "Spotify" },
+  { slug: "zoox", name: "Zoox" },
+  { slug: "wealthfront", name: "Wealthfront" },
+  { slug: "plaid", name: "Plaid" },
+  { slug: "atlassian", name: "Atlassian" },
+  { slug: "rigetti", name: "Rigetti Computing" },
+  { slug: "anduril", name: "Anduril Industries" },
+  { slug: "shieldai", name: "Shield AI" },
+  { slug: "cohere", name: "Cohere" },
+];
+
+async function fetchLeverBoardsDirect(
+  boards: Array<{ slug: string; name: string }>,
+  roleFilter?: string
+): Promise<CandidateJob[]> {
+  const out: CandidateJob[] = [];
+  const roleRx = roleFilter ? new RegExp(roleFilter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+
+  await Promise.all(
+    boards.map(async ({ slug, name }) => {
+      try {
+        const res = await fetch(`https://api.lever.co/v0/postings/${slug}?mode=json`, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!res.ok) return;
+        const jobs = await res.json().catch(() => null);
+        if (!Array.isArray(jobs)) return;
+        for (const j of jobs) {
+          const title = String(j?.text || "").trim();
+          const url = String(j?.hostedUrl || "").trim();
+          const loc = String(j?.categories?.location || "United States").trim();
+          const descPlain = String(j?.descriptionPlain || "").slice(0, 1200);
+          if (!title || !url) continue;
+          if (NON_US_REGEX.test(`${title} ${loc}`) || EXCLUDE_TITLE_REGEX.test(title)) continue;
+          if (!IT_AND_PRO_ROLE_REGEX.test(title)) continue;
+          if (roleRx && !roleRx.test(title)) continue;
+          if (!US_LOC_REGEX.test(loc)) continue;
+
+          let salaryRange: string | null = null;
+          if (j?.salaryRange?.min && j?.salaryRange?.max) {
+            salaryRange = `$${Number(j.salaryRange.min).toLocaleString()} - $${Number(j.salaryRange.max).toLocaleString()} / yr`;
+          } else {
+            salaryRange = extractDisclosedSalary(descPlain);
+          }
+
+          const meta = inferZoneAndMode(`${title} ${loc} ${j?.workplaceType || ""}`);
+          out.push({
+            req_id: j?.id ? `LEV-${String(j.id).slice(0, 12)}` : extractReqId(url),
+            title,
+            company: name,
+            location: loc,
+            url,
+            score: computeInitialScore(title, name, loc),
+            is_remote: meta.is_remote,
+            work_mode: meta.work_mode,
+            zone: meta.zone,
+            sponsorship_status: "Not Specified",
+            sponsorship_code: "NOT_SPECIFIED",
+            posted_label: "Lever Live",
+            salary_range: salaryRange,
+            keywords: extractKeywords(`${title} ${descPlain}`),
+            source: "Lever Direct",
+            description: descPlain || `${title} at ${name} (${loc})`,
+          });
+        }
+      } catch {
+        // Ignore single board timeout
+      }
+    })
+  );
+  return out;
+}
+
+// 2C. Direct Public Ashby JSON APIs (0 search credits)
+const ASHBY_BOARDS: Array<{ slug: string; name: string }> = [
+  { slug: "ramp", name: "Ramp" },
+  { slug: "harvey", name: "Harvey" },
+  { slug: "perplexity", name: "Perplexity AI" },
+  { slug: "linear", name: "Linear" },
+  { slug: "vercel", name: "Vercel" },
+  { slug: "notion", name: "Notion" },
+  { slug: "openai", name: "OpenAI" },
+  { slug: "scaleai", name: "Scale AI" },
+];
+
+async function fetchAshbyBoardsDirect(
+  boards: Array<{ slug: string; name: string }>,
+  roleFilter?: string
+): Promise<CandidateJob[]> {
+  const out: CandidateJob[] = [];
+  const roleRx = roleFilter ? new RegExp(roleFilter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+
+  await Promise.all(
+    boards.map(async ({ slug, name }) => {
+      try {
+        const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${slug}`, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        const jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+        for (const j of jobs) {
+          const title = String(j?.title || "").trim();
+          const url = String(j?.jobUrl || "").trim();
+          const loc = String(j?.location || "United States").trim();
+          if (!title || !url) continue;
+          if (NON_US_REGEX.test(`${title} ${loc}`) || EXCLUDE_TITLE_REGEX.test(title)) continue;
+          if (!IT_AND_PRO_ROLE_REGEX.test(title)) continue;
+          if (roleRx && !roleRx.test(title)) continue;
+          if (!US_LOC_REGEX.test(loc) && !j?.isRemote) continue;
+
+          const meta = inferZoneAndMode(`${title} ${loc} ${j?.isRemote ? "Remote" : ""}`);
+          out.push({
+            req_id: j?.id ? `ASH-${String(j.id).slice(0, 12)}` : extractReqId(url),
+            title,
+            company: name,
+            location: loc,
+            url,
+            score: computeInitialScore(title, name, loc),
+            is_remote: meta.is_remote,
+            work_mode: meta.work_mode,
+            zone: meta.zone,
+            sponsorship_status: "Not Specified",
+            sponsorship_code: "NOT_SPECIFIED",
+            posted_label: "Ashby Live",
+            salary_range: null,
+            keywords: extractKeywords(title),
+            source: "Ashby Direct",
+            description: `${title} at ${name} (${loc})`,
+          });
+        }
+      } catch {
+        // Ignore single board timeout
+      }
+    })
+  );
+  return out;
 }
 
 function inferCompanyFromUrl(link: string, fallback: string): string {
@@ -190,10 +463,11 @@ function inferCompanyFromUrl(link: string, fallback: string): string {
     if (hostMatch) {
       return hostMatch[1].replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     }
-  } else if (fallback === "Ashby / Greenhouse") {
+  } else if (fallback === "Ashby / Greenhouse" || fallback === "Lever / Greenhouse") {
     const ghMatch = link.match(/boards\.greenhouse\.io\/([^/]+)/i);
     const ashMatch = link.match(/jobs\.ashbyhq\.com\/([^/]+)/i);
-    const slug = (ghMatch?.[1] || ashMatch?.[1] || "").trim();
+    const levMatch = link.match(/jobs\.lever\.co\/([^/]+)/i);
+    const slug = (ghMatch?.[1] || ashMatch?.[1] || levMatch?.[1] || "").trim();
     if (slug) return slug.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   }
   return fallback;
@@ -212,7 +486,7 @@ async function fetchSerperBatch(
     const res = await fetch("https://google.serper.dev/search", {
       method: "POST",
       headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ q: query, num: 10, page }),
+      body: JSON.stringify({ q: query, num: 20, page }),
       signal: AbortSignal.timeout(6000),
     });
     await logApiUsage({
@@ -224,8 +498,10 @@ async function fetchSerperBatch(
     });
     if (!res.ok) return [];
     const data = await res.json();
+    const organic = Array.isArray(data?.organic) ? data.organic : [];
     const results: CandidateJob[] = [];
-    for (const r of data.organic || []) {
+
+    for (const r of organic) {
       const link = String(r.link || "").trim();
       const rawTitle = String(r.title || "").replace(/\s*[-|@].*$/, "").trim();
       const snippet = String(r.snippet || "");
@@ -233,11 +509,11 @@ async function fetchSerperBatch(
       if (!urlFilter.test(link)) continue;
       if (NON_US_REGEX.test(combined) || EXCLUDE_TITLE_REGEX.test(rawTitle)) continue;
       if (LANDING_PAGE_REGEX.test(`${rawTitle} ${snippet}`)) continue;
-      if (!ANALYST_FIT_REGEX.test(`${rawTitle} ${snippet}`)) continue;
+      if (!IT_AND_PRO_ROLE_REGEX.test(`${rawTitle} ${snippet}`)) continue;
 
       const company = inferCompanyFromUrl(link, companyFallback);
       const locMatch = combined.match(
-        /\b(New York, NY|McLean, VA|Richmond, VA|Charlotte, NC|Stamford, CT|Houston, TX|Denver, CO|Chicago, IL|Wilmington, DE|Columbus, OH|Virginia|Remote|United States)\b/i
+        /\b(New York, NY|McLean, VA|Richmond, VA|Charlotte, NC|Stamford, CT|Houston, TX|Denver, CO|Chicago, IL|Wilmington, DE|Columbus, OH|Seattle, WA|Austin, TX|San Francisco, CA|Boston, MA|Virginia|Remote|United States)\b/i
       );
       const location = locMatch ? locMatch[0] : "United States";
       const meta = inferZoneAndMode(`${rawTitle} ${snippet} ${location}`);
@@ -255,6 +531,7 @@ async function fetchSerperBatch(
         sponsorship_status: "Not Specified",
         sponsorship_code: "NOT_SPECIFIED",
         posted_label: String(r.date || "Live Sync"),
+        salary_range: extractDisclosedSalary(snippet),
         keywords: extractKeywords(`${rawTitle} ${snippet}`),
         source: label,
         description: snippet,
@@ -266,68 +543,83 @@ async function fetchSerperBatch(
   }
 }
 
-async function fetchLinkedInGuest24h(keywords: string): Promise<CandidateJob[]> {
-  try {
-    const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(
-      keywords
-    )}&location=United%20States&f_TPR=r86400&start=0`;
-    const res = await fetch(url, {
-      headers: { "User-Agent": UA },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return [];
-    const html = await res.text();
-    const jobs: CandidateJob[] = [];
-    for (const [block] of html.matchAll(/<li[\s\S]*?<\/li>/g)) {
-      const title = (block.match(/class="base-search-card__title"[^>]*>([\s\S]*?)<\/h3>/)?.[1] || "")
-        .replace(/&amp;/g, "&")
-        .trim();
-      const company = (block.match(/class="hidden-nested-link"[^>]*>([\s\S]*?)<\/a>/)?.[1] || "")
-        .replace(/&amp;/g, "&")
-        .trim();
-      const location = (block.match(/class="job-search-card__location"[^>]*>([\s\S]*?)<\/span>/)?.[1] || "").trim();
-      const link = (block.match(/href="(https:\/\/www\.linkedin\.com\/jobs\/view\/[^"?]+)/)?.[1] || "").trim();
-      if (!title || !link) continue;
-      if (NON_US_REGEX.test(`${title} ${location}`) || EXCLUDE_TITLE_REGEX.test(title)) continue;
-      if (!ANALYST_FIT_REGEX.test(title)) continue;
-      const meta = inferZoneAndMode(`${title} ${location}`);
-      const cleanCompany = company || "LinkedIn Employer";
-      jobs.push({
-        req_id: extractReqId(link),
-        title,
-        company: cleanCompany,
-        location: location || "United States",
-        url: link,
-        score: computeInitialScore(title, cleanCompany, location),
-        is_remote: meta.is_remote,
-        work_mode: meta.work_mode,
-        zone: meta.zone,
-        sponsorship_status: "Not Specified",
-        sponsorship_code: "NOT_SPECIFIED",
-        posted_label: "Past 24h",
-        keywords: extractKeywords(title),
-        source: "LinkedIn Live",
-        description: `${title} at ${cleanCompany} (${location})`,
-      });
-    }
-    return jobs;
-  } catch {
-    return [];
-  }
+// 3. Paginated LinkedIn Guest feed (past 30 days on bulk sweep, past 7 days on standard sync)
+async function fetchLinkedInGuest(
+  keywords: string,
+  location = "United States",
+  pages = 4,
+  timeWindowSeconds = 2592000
+): Promise<CandidateJob[]> {
+  const jobs: CandidateJob[] = [];
+  const offsets = Array.from({ length: Math.min(5, Math.max(1, pages)) }, (_, i) => i * 25);
+
+  await Promise.all(
+    offsets.map(async (start) => {
+      try {
+        const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(
+          keywords
+        )}&location=${encodeURIComponent(location)}&f_TPR=r${timeWindowSeconds}&start=${start}`;
+        const res = await fetch(url, {
+          headers: { "User-Agent": UA },
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!res.ok) return;
+        const html = await res.text();
+        for (const [block] of html.matchAll(/<li[\s\S]*?<\/li>/g)) {
+          const title = (block.match(/class="base-search-card__title"[^>]*>([\s\S]*?)<\/h3>/)?.[1] || "")
+            .replace(/&amp;/g, "&")
+            .trim();
+          const company = (block.match(/class="hidden-nested-link"[^>]*>([\s\S]*?)<\/a>/)?.[1] || "")
+            .replace(/&amp;/g, "&")
+            .trim();
+          const loc = (block.match(/class="job-search-card__location"[^>]*>([\s\S]*?)<\/span>/)?.[1] || "").trim();
+          const link = (block.match(/href="(https:\/\/www\.linkedin\.com\/jobs\/view\/[^"?]+)/)?.[1] || "").trim();
+          if (!title || !link) continue;
+          if (NON_US_REGEX.test(`${title} ${loc}`) || EXCLUDE_TITLE_REGEX.test(title)) continue;
+          if (!IT_AND_PRO_ROLE_REGEX.test(title)) continue;
+          const meta = inferZoneAndMode(`${title} ${loc}`);
+          const cleanCompany = company || "LinkedIn Employer";
+          jobs.push({
+            req_id: extractReqId(link),
+            title,
+            company: cleanCompany,
+            location: loc || location,
+            url: link,
+            score: computeInitialScore(title, cleanCompany, loc),
+            is_remote: meta.is_remote,
+            work_mode: meta.work_mode,
+            zone: meta.zone,
+            sponsorship_status: "Not Specified",
+            sponsorship_code: "NOT_SPECIFIED",
+            posted_label: timeWindowSeconds <= 86400 ? "Past 24h" : "LinkedIn Open",
+            salary_range: null,
+            keywords: extractKeywords(title),
+            source: "LinkedIn Live",
+            description: `${title} at ${cleanCompany} (${loc || location})`,
+          });
+        }
+      } catch {
+        // Ignore single page failure
+      }
+    })
+  );
+
+  return jobs;
 }
 
-async function fetchUsajobsLive(keyword: string): Promise<CandidateJob[]> {
+// 4. USAJOBS Live with real PositionRemuneration salary extraction
+async function fetchUsajobsLive(keyword: string, includeItSeries = false): Promise<CandidateJob[]> {
   const apiKey = (process.env.USAJOBS_API_KEY || "").trim();
   const ua = (process.env.USAJOBS_USER_AGENT || "modi.darshan268@gmail.com").trim();
   if (!apiKey) return [];
   try {
-    const res = await fetch(
-      `https://data.usajobs.gov/api/search?Keyword=${encodeURIComponent(keyword)}&ResultsPerPage=15`,
-      {
-        headers: { "Authorization-Key": apiKey, "User-Agent": ua, Host: "data.usajobs.gov" },
-        signal: AbortSignal.timeout(6000),
-      }
-    );
+    const queryParam = includeItSeries
+      ? `JobCategoryCode=2210&ResultsPerPage=100`
+      : `Keyword=${encodeURIComponent(keyword)}&ResultsPerPage=100`;
+    const res = await fetch(`https://data.usajobs.gov/api/search?${queryParam}`, {
+      headers: { "Authorization-Key": apiKey, "User-Agent": ua, Host: "data.usajobs.gov" },
+      signal: AbortSignal.timeout(7000),
+    });
     await logApiUsage({
       provider: "usajobs",
       endpoint: "/api/search",
@@ -344,6 +636,17 @@ async function fetchUsajobsLive(keyword: string): Promise<CandidateJob[]> {
       if (!m?.PositionTitle || !m?.PositionURI) continue;
       const loc = String(m.PositionLocationDisplay || "United States");
       if (NON_US_REGEX.test(loc) || EXCLUDE_TITLE_REGEX.test(m.PositionTitle)) continue;
+
+      let salaryRange: string | null = null;
+      const rem = Array.isArray(m.PositionRemuneration) ? m.PositionRemuneration[0] : null;
+      if (rem?.MinimumRange && rem?.MaximumRange) {
+        const minSal = Math.round(Number(rem.MinimumRange));
+        const maxSal = Math.round(Number(rem.MaximumRange));
+        if (minSal >= 30000 && maxSal >= minSal) {
+          salaryRange = `$${minSal.toLocaleString()} - $${maxSal.toLocaleString()}`;
+        }
+      }
+
       const meta = inferZoneAndMode(`${m.PositionTitle} ${loc}`);
       const org = m.OrganizationName || "Federal Agency";
       out.push({
@@ -359,6 +662,7 @@ async function fetchUsajobsLive(keyword: string): Promise<CandidateJob[]> {
         sponsorship_status: "US Citizen Required",
         sponsorship_code: "GC_OR_CITIZEN_REQ",
         posted_label: "USAJOBS Live",
+        salary_range: salaryRange,
         keywords: extractKeywords(`${m.PositionTitle} ${m.QualificationSummary || ""}`),
         source: "USAJOBS",
         description: String(m.UserArea?.Details?.JobSummary || m.QualificationSummary || "").slice(0, 1500),
@@ -370,105 +674,233 @@ async function fetchUsajobsLive(keyword: string): Promise<CandidateJob[]> {
   }
 }
 
-export async function POST() {
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+export async function POST(req: NextRequest) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+
   if (!supabaseUrl || !supabaseKey) {
     return NextResponse.json({ error: "Supabase credentials missing" }, { status: 500 });
   }
 
-  const supabase = createClient(supabaseUrl, supabaseKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  let body: { role?: string; location?: string; page?: number; bulkItSweep?: boolean; validateBatchSize?: number; validateOnly?: boolean } = {};
+  try {
+    body = await req.json();
+  } catch {
+    body = {};
+  }
 
+  const requestedRole = typeof body?.role === "string" ? body.role.trim() : "";
+  const requestedLocation =
+    typeof body?.location === "string" && body.location.trim() ? body.location.trim() : "United States";
+  const bulkItSweep = Boolean(body?.bulkItSweep);
+  const validateOnly = Boolean(body?.validateOnly);
+  const validateBatchSize =
+    typeof body?.validateBatchSize === "number" && body.validateBatchSize > 0
+      ? Math.min(500, Math.floor(body.validateBatchSize))
+      : 40;
+
+  const supabase = createServiceClient();
   const nowIso = new Date().toISOString();
 
-  // Rotate across 4 rich Analyst/BI/Enterprise tracks + alternate page 1 & page 2 so every sync uncovers net-new roles
   const cycle = Math.floor(Date.now() / (10 * 60 * 1000));
-  const trackIndex = cycle % 4;
-  const serperPage = Math.floor(cycle / 4) % 2 === 0 ? 1 : 2;
+  const trackIndex = cycle % 8;
+  const serperPage =
+    typeof body?.page === "number" && body.page >= 1 ? Math.min(5, body.page) : (Math.floor(cycle / 8) % 4) + 1;
 
   const titleTracks = [
-    // Track 0: Sysco + Big Banks (JPMorgan, Wells Fargo, BofA, Citi) + Lead Data Analyst
     [
       { label: "Sysco Direct", fallback: "Sysco", q: 'site:careers.sysco.com "Analyst"', rx: /careers\.sysco\.com\/.*job/i },
       { label: "Big Bank Direct", fallback: "JPMorgan Chase", q: 'site:jpmc.fa.oraclecloud.com "Data Analyst"', rx: /jpmc\.fa\.oraclecloud\.com/i },
       { label: "Big Bank Direct", fallback: "Wells Fargo", q: 'site:wellsfargojobs.com "Data Analyst"', rx: /wellsfargojobs\.com\/.*job/i },
-      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Lead Data Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Senior Data Analyst" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Data Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Data Analyst" Remote', rx: /indeed\.com\/viewjob/i },
     ],
-    // Track 1: Bank of America, Citigroup, Capital One + S&P Global + BI Analyst
     [
-      { label: "Big Bank Direct", fallback: "Bank of America", q: 'site:careers.bankofamerica.com "Data Analyst"', rx: /careers\.bankofamerica\.com\/.*job/i },
-      { label: "Big Bank Direct", fallback: "Citigroup", q: 'site:jobs.citi.com "Data Analyst"', rx: /jobs\.citi\.com\/.*job/i },
-      { label: "S&P Global Direct", fallback: "S&P Global", q: 'site:careers.spglobal.com "Data Analyst"', rx: /careers\.spglobal\.com\/jobs\/\d+/i },
-      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Business Intelligence Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Senior Data Analyst"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "IT Project Manager"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Project Manager"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
+      { label: "Lever / Greenhouse", fallback: "Lever / Greenhouse", q: 'site:jobs.lever.co "Project Manager"', rx: /jobs\.lever\.co\/[^/]+\/[a-z0-9-]+/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Scrum Master"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "IT Project Manager" Remote', rx: /indeed\.com\/viewjob/i },
     ],
-    // Track 2: Sysco Workday + Goldman Sachs / Morgan Stanley / PNC + Analytics Engineer
     [
-      { label: "Sysco Direct", fallback: "Sysco", q: 'site:myworkdayjobs.com "Sysco" "Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Big Bank Direct", fallback: "Capital One", q: 'site:capitalonecareers.com "Data Analyst"', rx: /capitalonecareers\.com\/.*job/i },
-      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Senior Data Analyst" SQL', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Analytics Engineer"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Business Intelligence Analyst" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Technical Program Manager"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Technical Program Manager"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Program Manager"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
+      { label: "Big Bank Direct", fallback: "Capital One", q: 'site:capitalonecareers.com "Program Manager"', rx: /capitalonecareers\.com\/.*job/i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Program Manager" Remote', rx: /indeed\.com\/viewjob/i },
     ],
-    // Track 3: Financial Data Analysts + Virginia/DMV + S&P Global
     [
-      { label: "S&P Global Direct", fallback: "S&P Global", q: 'site:careers.spglobal.com "Analyst" Virginia', rx: /careers\.spglobal\.com\/jobs\/\d+/i },
-      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Financial Data Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Data Analyst" Virginia', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Business Intelligence"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Lead Data Analyst" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Product Manager"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Product Manager"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Product Owner"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Big Bank Direct", fallback: "Citigroup", q: 'site:jobs.citi.com "Product Manager"', rx: /jobs\.citi\.com\/.*job/i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Technical Product Manager" Remote', rx: /indeed\.com\/viewjob/i },
+    ],
+    [
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Software Engineer"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Software Engineer"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Software Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Lever / Greenhouse", fallback: "Lever / Greenhouse", q: 'site:jobs.lever.co "Software Engineer"', rx: /jobs\.lever\.co\/[^/]+\/[a-z0-9-]+/i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Software Engineer" Remote', rx: /indeed\.com\/viewjob/i },
+    ],
+    [
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Cloud Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "DevOps Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Site Reliability Engineer"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Systems Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Systems Administrator" Remote', rx: /indeed\.com\/viewjob/i },
+    ],
+    [
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Cybersecurity"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Information Security"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Network Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "QA Engineer"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Security Engineer" Remote', rx: /indeed\.com\/viewjob/i },
+    ],
+    [
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Salesforce"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "ServiceNow"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "SAP"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Solutions Architect"', rx: /myworkdayjobs\.com\/.+\/job\//i },
+      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Business Systems Analyst" Remote', rx: /indeed\.com\/viewjob/i },
     ],
   ];
 
-  const activeTrack = titleTracks[trackIndex];
   const linkedInQueries = [
-    "Senior Data Analyst Snowflake",
-    "Lead Data Analyst SQL",
-    "Business Intelligence Analyst",
-    "Financial Data Analyst",
+    "Data Analyst SQL",
+    "IT Project Manager",
+    "Technical Program Manager",
+    "Product Manager",
+    "Software Engineer",
+    "Cloud DevOps Engineer",
+    "Cybersecurity Engineer",
+    "Systems Network Administrator",
+    "QA Automation Engineer",
+    "Database Administrator",
+    "Salesforce ServiceNow Developer",
+    "Solutions Architect",
   ];
-  const usajobsKeywords = ["Data Analyst", "Business Intelligence", "Financial Data Analyst", "Data Scientist"];
+  const usajobsKeywords = [
+    "Data Analyst",
+    "IT Project Manager",
+    "Program Manager",
+    "Product Manager",
+    "Software Engineer",
+    "Cloud Engineer",
+    "Cybersecurity",
+    "Network Engineer",
+  ];
 
-  const [synDirect, serperResults, li, usa] = await Promise.all([
-    fetchSynchronyUSDirect(),
+  const activeTrack = requestedRole
+    ? [
+        {
+          label: "Workday Enterprise",
+          fallback: "Workday Enterprise",
+          q: `site:myworkdayjobs.com "${requestedRole}"`,
+          rx: /myworkdayjobs\.com\/.+\/job\//i,
+        },
+        {
+          label: "Ashby / Greenhouse",
+          fallback: "Ashby / Greenhouse",
+          q: `site:boards.greenhouse.io "${requestedRole}"`,
+          rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i,
+        },
+        {
+          label: "Ashby / Greenhouse",
+          fallback: "Ashby / Greenhouse",
+          q: `site:jobs.ashbyhq.com "${requestedRole}"`,
+          rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i,
+        },
+        {
+          label: "Lever / Greenhouse",
+          fallback: "Lever / Greenhouse",
+          q: `site:jobs.lever.co "${requestedRole}"`,
+          rx: /jobs\.lever\.co\/[^/]+\/[a-z0-9-]+/i,
+        },
+        {
+          label: "Indeed Live",
+          fallback: "Indeed Employer",
+          q: `site:indeed.com/viewjob "${requestedRole}"`,
+          rx: /indeed\.com\/viewjob/i,
+        },
+      ]
+    : bulkItSweep
+    ? titleTracks.flat()
+    : titleTracks[trackIndex];
+
+  const ghBoardsToQuery =
+    bulkItSweep || requestedRole
+      ? GREENHOUSE_BOARDS
+      : GREENHOUSE_BOARDS.slice((trackIndex * 4) % GREENHOUSE_BOARDS.length, ((trackIndex * 4) % GREENHOUSE_BOARDS.length) + 4);
+
+  const leverBoardsToQuery =
+    bulkItSweep || requestedRole
+      ? LEVER_BOARDS
+      : LEVER_BOARDS.slice((trackIndex * 2) % LEVER_BOARDS.length, ((trackIndex * 2) % LEVER_BOARDS.length) + 2);
+
+  const ashbyBoardsToQuery =
+    bulkItSweep || requestedRole
+      ? ASHBY_BOARDS
+      : ASHBY_BOARDS.slice((trackIndex * 2) % ASHBY_BOARDS.length, ((trackIndex * 2) % ASHBY_BOARDS.length) + 2);
+
+  const liQueriesToRun = bulkItSweep
+    ? linkedInQueries
+    : [requestedRole || linkedInQueries[trackIndex % linkedInQueries.length]];
+
+  const [synDirect, ghDirect, leverDirect, ashbyDirect, serperResults, liResults, usaResults] = await Promise.all([
+    fetchSynchronyUSDirect(requestedRole || undefined),
+    fetchGreenhouseBoardsDirect(ghBoardsToQuery, requestedRole || undefined),
+    fetchLeverBoardsDirect(leverBoardsToQuery, requestedRole || undefined),
+    fetchAshbyBoardsDirect(ashbyBoardsToQuery, requestedRole || undefined),
     Promise.all(
       activeTrack.map((t) => fetchSerperBatch(t.label, t.fallback, t.q, t.rx, serperPage))
     ).then((arr) => arr.flat()),
-    fetchLinkedInGuest24h(linkedInQueries[trackIndex]),
-    fetchUsajobsLive(usajobsKeywords[trackIndex]),
+    Promise.all(
+      liQueriesToRun.map((q) =>
+        fetchLinkedInGuest(q, requestedLocation, bulkItSweep ? 4 : 3, bulkItSweep ? 2592000 : 604800)
+      )
+    ).then((arr) => arr.flat()),
+    fetchUsajobsLive(requestedRole || usajobsKeywords[trackIndex], !requestedRole),
   ]);
 
   const deduped = new Map<string, CandidateJob>();
-  for (const job of [...synDirect, ...serperResults, ...li, ...usa]) {
+  for (const job of [...synDirect, ...ghDirect, ...leverDirect, ...ashbyDirect, ...serperResults, ...liResults, ...usaResults]) {
     const key = normalizePair(job.company, job.title);
     if (!deduped.has(key)) deduped.set(key, job);
   }
   const candidates = Array.from(deduped.values());
 
-  const { data: existingRows } = await supabase
-    .from("verified_jobs")
-    .select("url, company, title")
-    .limit(4500);
-
   const existingUrlSet = new Set<string>();
   const existingPairSet = new Set<string>();
-  for (const r of existingRows || []) {
-    if (r.url) existingUrlSet.add(r.url);
-    if (r.company && r.title) existingPairSet.add(normalizePair(r.company, r.title));
+  for (let offset = 0; offset < 50000; offset += 1000) {
+    const { data: batch, error: readErr } = await supabase
+      .from("verified_jobs")
+      .select("url, company, title")
+      .range(offset, offset + 999);
+    if (readErr || !batch || batch.length === 0) break;
+    for (const r of batch) {
+      if (r.url) existingUrlSet.add(r.url);
+      if (r.company && r.title) existingPairSet.add(normalizePair(r.company, r.title));
+    }
+    if (batch.length < 1000) break;
   }
 
   const matchedExistingUrls: string[] = [];
+  const seenBatchUrls = new Set<string>();
+  const seenBatchPairs = new Set<string>();
   const newRows: any[] = [];
 
   for (const c of candidates) {
+    const pairKey = normalizePair(c.company, c.title);
     if (existingUrlSet.has(c.url)) {
       matchedExistingUrls.push(c.url);
       continue;
     }
-    if (existingPairSet.has(normalizePair(c.company, c.title))) continue;
+    if (existingPairSet.has(pairKey)) continue;
+    if (seenBatchUrls.has(c.url) || seenBatchPairs.has(pairKey)) continue;
+
+    seenBatchUrls.add(c.url);
+    seenBatchPairs.add(pairKey);
 
     newRows.push({
       id: crypto.randomUUID(),
@@ -484,6 +916,7 @@ export async function POST() {
       sponsorship_status: c.sponsorship_status,
       sponsorship_code: c.sponsorship_code,
       posted_label: c.posted_label,
+      salary_range: c.salary_range,
       keywords: c.keywords,
       source: c.source,
       description: c.description,
@@ -497,66 +930,91 @@ export async function POST() {
   let insertedRows: any[] = [];
   let insertError: string | null = null;
   if (newRows.length > 0) {
-    const { data: ins, error } = await supabase.from("verified_jobs").insert(newRows).select("*");
-    if (error) insertError = error.message;
-    insertedRows = ins || [];
+    for (let i = 0; i < newRows.length; i += 200) {
+      const chunk = newRows.slice(i, i + 200);
+      const { data: upserted, error } = await supabase
+        .from("verified_jobs")
+        .upsert(chunk, { onConflict: "url", ignoreDuplicates: true })
+        .select("*");
+      if (error) {
+        insertError = error.message;
+        break;
+      }
+      if (upserted) insertedRows.push(...upserted);
+    }
   }
 
   if (matchedExistingUrls.length > 0) {
-    await supabase
-      .from("verified_jobs")
-      .update({ is_active: true, last_verified_at: nowIso })
-      .in("url", matchedExistingUrls);
+    for (let i = 0; i < matchedExistingUrls.length; i += 200) {
+      await supabase
+        .from("verified_jobs")
+        .update({ is_active: true, last_verified_at: nowIso })
+        .in("url", matchedExistingUrls.slice(i, i + 200));
+    }
   }
 
-  // Sweep the 20 oldest-verified active jobs in Supabase to purge mid-day withdrawn postings (0 search credits)
+  // Validate oldest-verified active jobs in concurrent batches of 25 to purge withdrawn/closed postings
   const { data: staleCandidates } = await supabase
     .from("verified_jobs")
     .select("id, url")
     .eq("is_active", true)
     .order("last_verified_at", { ascending: true, nullsFirst: true })
-    .limit(20);
+    .limit(validateBatchSize);
 
   const removedIds: string[] = [];
   const removedUrls: string[] = [];
   const verifiedIds: string[] = [];
 
-  await Promise.all(
-    (staleCandidates || []).map(async (row: any) => {
-      if (!row?.url) return;
-      const check = await validateJobUrl(row.url, 3500);
-      if (!check.valid) {
-        removedIds.push(row.id);
-        removedUrls.push(row.url);
-      } else {
-        verifiedIds.push(row.id);
-      }
-    })
-  );
+  const queue = staleCandidates || [];
+  for (let i = 0; i < queue.length; i += 25) {
+    const batch = queue.slice(i, i + 25);
+    await Promise.all(
+      batch.map(async (row: any) => {
+        if (!row?.url) return;
+        const check = await validateJobUrl(row.url, 4000);
+        if (!check.valid) {
+          removedIds.push(row.id);
+          removedUrls.push(row.url);
+        } else {
+          verifiedIds.push(row.id);
+        }
+      })
+    );
+  }
 
   if (removedIds.length > 0) {
-    await supabase
-      .from("verified_jobs")
-      .update({ is_active: false, last_verified_at: nowIso })
-      .in("id", removedIds);
+    for (let i = 0; i < removedIds.length; i += 200) {
+      await supabase
+        .from("verified_jobs")
+        .update({ is_active: false, last_verified_at: nowIso })
+        .in("id", removedIds.slice(i, i + 200));
+    }
   }
+
   if (verifiedIds.length > 0) {
-    await supabase
-      .from("verified_jobs")
-      .update({ last_verified_at: nowIso })
-      .in("id", verifiedIds);
+    for (let i = 0; i < verifiedIds.length; i += 200) {
+      await supabase
+        .from("verified_jobs")
+        .update({ last_verified_at: nowIso })
+        .in("id", verifiedIds.slice(i, i + 200));
+    }
   }
 
   return NextResponse.json({
-    success: true,
-    trackIndex,
-    serperPage,
-    syncedAt: nowIso,
-    discoveredTotal: candidates.length,
+    ok: !insertError,
+    success: !insertError,
+    insertError,
     addedCount: insertedRows.length,
     addedJobs: insertedRows,
+    bulkItSweep,
+    requestedRole: requestedRole || null,
+    trackIndex: requestedRole || bulkItSweep ? null : trackIndex,
+    serperPage,
+    candidatesFound: candidates.length,
+    insertedCount: insertedRows.length,
+    refreshedCount: matchedExistingUrls.length,
     removedCount: removedIds.length,
     removedUrls,
-    insertError,
+    insertedJobs: insertedRows,
   });
 }

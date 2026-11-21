@@ -135,28 +135,48 @@ function isFortune500Company(company?: string | null): boolean {
 
 function decodeAndFormatDescription(raw?: string | null): string[] {
   if (!raw) return [];
-  const decoded = raw
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&nbsp;/gi, " ");
+  let decoded = String(raw);
+  // Decode up to two passes in case HTML entities were double-escaped (&amp;lt;p&amp;gt;)
+  for (let pass = 0; pass < 2; pass++) {
+    decoded = decoded
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&bull;|&#8226;/gi, "•")
+      .replace(/&mdash;|&#8212;/gi, "—")
+      .replace(/&ndash;|&#8211;/gi, "–");
+  }
 
   const structured = decoded
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/\s*(p|div|h1|h2|h3|h4|tr)\s*>/gi, "\n\n")
+    .replace(/<\s*br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/\s*(p|div|section|article|h1|h2|h3|h4|h5|h6|tr|ul|ol)\s*>/gi, "\n\n")
     .replace(/<\s*li[^>]*>/gi, "\n• ")
-    .replace(/<\/\s*li\s*>/gi, "")
+    .replace(/<\/\s*li\s*>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
+    .replace(/\s+•\s+/g, "\n• ")
     .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n\s*\n+/g, "\n\n")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-  return structured
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter((block) => block.length > 0);
+  const blocks: string[] = [];
+  for (const para of structured.split(/\n{2,}/)) {
+    const cleanPara = para.trim();
+    if (!cleanPara) continue;
+    const lines = cleanPara
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (lines.length > 1 && lines.some((l) => l.startsWith("•"))) {
+      blocks.push(...lines);
+    } else {
+      blocks.push(cleanPara.replace(/\n+/g, " "));
+    }
+  }
+  return blocks;
 }
 
 function extractJobDates(job: JobRecord): {
@@ -370,6 +390,53 @@ function buildMasterProfileSuggestions(
   return Array.from(new Set(candidates)).filter(
     (c) => !activeTitlesList.some((act) => act.toLowerCase() === c.toLowerCase())
   );
+}
+
+const DEFAULT_TARGET_TITLES = [
+  "Senior Data Analyst",
+  "Lead Data Analyst",
+  "Principal Data Analyst",
+  "Senior Finance Data Analyst",
+  "Revenue & Billing Analytics Lead",
+  "Data Warehouse Analyst",
+  "Senior ETL / Data Mapping Specialist",
+  "Analytics Engineering Lead",
+  "Senior Business Intelligence Analyst",
+  "BI & Reporting Lead",
+  "Analytics Manager",
+  "Data & Analytics Lead"
+].join(", ");
+
+const TITLE_EQUIVALENTS: Record<string, RegExp> = {
+  "senior data analyst": /\b(senior|sr\.?|lead|principal|staff)?\s*(data|reporting|insights|product|marketing|operations|supply chain|clinical|healthcare)\s*analyst\b/i,
+  "lead data analyst": /\b(lead|senior|sr\.?|principal|staff)\s*(data|bi|business intelligence|analytics)\s*(analyst|lead)\b/i,
+  "principal data analyst": /\b(principal|staff|lead|senior)\s*(data|analytics|decision science)\s*(analyst|scientist)\b/i,
+  "senior finance data analyst": /\b(finance|financial|fp&a|accounting|revenue|billing)\s*(data\s*)?analyst\b/i,
+  "revenue & billing analytics lead": /\b(revenue|billing|pricing|commercial|monetization)\s*(data\s*)?(analyst|analytics|lead|manager)\b/i,
+  "data warehouse analyst": /\b(data\s*warehouse|snowflake|dbt|data\s*mart|data\s*modeler|bi\s*warehouse)\s*(analyst|engineer|developer|architect)?\b/i,
+  "senior etl / data mapping specialist": /\b(etl|data\s*mapping|data\s*integration|data\s*pipeline|informatica|talend|ssis|data\s*quality|data\s*governance)\s*(specialist|analyst|developer|engineer|lead)?\b/i,
+  "analytics engineering lead": /\b(analytics\s*engineer|analytics\s*engineering|dbt|data\s*platform\s*lead)\b/i,
+  "senior business intelligence analyst": /\b(business\s*intelligence|\bbi\b|power\s*bi|tableau|qlik|looker)\s*(analyst|developer|engineer|specialist)\b/i,
+  "bi & reporting lead": /\b(business\s*intelligence|\bbi\b|reporting|dashboard)\s*(lead|manager|architect|developer|analyst)\b/i,
+  "analytics manager": /\b(analytics|data\s*analytics|business\s*intelligence|\bbi\b|data\s*science)\s*(manager|director|head)\b/i,
+  "data & analytics lead": /\b(data\s*&\s*analytics|data\s*and\s*analytics|analytics\s*lead|data\s*lead|lead\s*analyst)\b/i
+};
+
+function matchesAnyUserTargetTitle(jobTitle: string, targetTitles: string[]): boolean {
+  const tLower = (jobTitle || "").toLowerCase().trim();
+  if (!tLower) return false;
+  return targetTitles.some((rawTarget) => {
+    const targetLower = rawTarget.toLowerCase().trim();
+    if (!targetLower) return false;
+    if (tLower.includes(targetLower)) return true;
+    const eqRegex = TITLE_EQUIVALENTS[targetLower];
+    if (eqRegex && eqRegex.test(tLower)) return true;
+    // Fallback for custom user-entered roles (e.g., "Project Manager", "Cloud Architect"): require all significant words
+    const tokens = targetLower
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 3 && !["and", "the", "for", "with", "lead", "senior", "principal"].includes(w));
+    return tokens.length > 0 && tokens.every((tok) => new RegExp(`\\b${tok}\\b`, "i").test(tLower));
+  });
 }
 
 function parseProfileFromUrlOrText(profileUrl: string, pastedText: string) {
@@ -586,14 +653,25 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     setLiveJobs(initialJobs || []);
   }, [initialJobs]);
 
-  const runLiveSync = React.useCallback(async (silent = false) => {
+  const runLiveSync = React.useCallback(async (silent = false, roleOverride?: string) => {
     setSyncingLive(true);
     try {
-      const res = await fetch("/api/jobs/live-sync", { method: "POST" });
+      const cleanRole = (roleOverride || "").trim();
+      const res = await fetch("/api/jobs/live-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cleanRole ? { role: cleanRole } : {})
+      });
       const data = await res.json();
-      if (res.ok && data?.success) {
+      const okFlag = Boolean(data?.success ?? data?.ok);
+      if (res.ok && okFlag) {
         const removedSet = new Set<string>(data.removedUrls || []);
-        const added: JobRecord[] = Array.isArray(data.addedJobs) ? data.addedJobs : [];
+        const added: JobRecord[] = Array.isArray(data.addedJobs)
+          ? data.addedJobs
+          : Array.isArray(data.insertedJobs)
+          ? data.insertedJobs
+          : [];
+        const addedCount = Number(data.addedCount ?? data.insertedCount ?? added.length);
         setLiveJobs((prev) => {
           const kept = prev.filter((j) => !removedSet.has(j.url || ""));
           const seenUrls = new Set(kept.map((j) => j.url || ""));
@@ -603,9 +681,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         try {
           localStorage.setItem("careerai_last_live_sync", String(Date.now()));
         } catch {}
-        if (!silent || data.addedCount > 0 || data.removedCount > 0) {
+        if (!silent || addedCount > 0 || data.removedCount > 0) {
           setSyncStatusBanner(
-            `Live Sync: +${data.addedCount || 0} new added · ${data.removedCount || 0} withdrawn removed`
+            `Live Sync${cleanRole ? ` (${cleanRole})` : ""}: +${addedCount} new added · ${data.removedCount || 0} withdrawn removed`
           );
         }
       }
@@ -639,6 +717,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [selectedJobTitles, setSelectedJobTitles] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
+  const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500">("ALL");
   const [titleDropdownSearch, setTitleDropdownSearch] = useState<string>("");
   const [cityDropdownSearch, setCityDropdownSearch] = useState<string>("");
   const [minScore, setMinScore] = useState<number>(0);
@@ -647,7 +726,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [maxMiles, setMaxMiles] = useState<number>(0);
 
   // Target titles in Preferences + staged removals when clicking green active buttons
-  const [targetTitlesText, setTargetTitlesText] = useState<string>("");
+  const [targetTitlesText, setTargetTitlesText] = useState<string>(DEFAULT_TARGET_TITLES);
   const [pendingRemovalTitles, setPendingRemovalTitles] = useState<string[]>([]);
 
   const [hideApplied, setHideApplied] = useState<boolean>(false);
@@ -743,7 +822,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         }
         if (typeof p.minSalaryFloor === "number") setMinSalaryFloor(p.minSalaryFloor);
         if (typeof p.maxMiles === "number") setMaxMiles(p.maxMiles);
-        if (typeof p.targetTitlesText === "string") setTargetTitlesText(p.targetTitlesText);
+        if (typeof p.targetTitlesText === "string" && p.targetTitlesText.trim().length > 0) setTargetTitlesText(p.targetTitlesText);
         if (typeof p.hideApplied === "boolean") setHideApplied(p.hideApplied);
       }
 
@@ -869,7 +948,19 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
     try {
       localStorage.setItem("careerai_prefs_v32", JSON.stringify(payload));
-      setValidationMessage({ type: "ok", text: "Preferences saved and Requisition Hub updated." });
+      setValidationMessage({
+        type: "ok",
+        text: remainingTitles.length > 0
+          ? `Preferences saved — syncing live roles for "${remainingTitles[0]}"...`
+          : "Preferences saved and Requisition Hub updated."
+      });
+      if (remainingTitles.length > 0) {
+        void (async () => {
+          for (const roleTitle of remainingTitles.slice(0, 3)) {
+            await runLiveSync(false, roleTitle);
+          }
+        })();
+      }
       return true;
     } catch {
       setValidationMessage({ type: "err", text: "Unable to save preferences in browser storage." });
@@ -929,6 +1020,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         parsed.skillsDetected.length ? ` (${parsed.skillsDetected.length} skills synced)` : ""
       }.`
     });
+    const importedRole = (parsed.inferredHeadline || candidateHeadline || "").split("|")[0].trim();
+    const syncRole = activeTitlesList[0] || importedRole;
+    if (syncRole) {
+      void runLiveSync(true, syncRole);
+    }
   };
 
   const validateAndSaveProfile = () => {
@@ -963,6 +1059,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         })
       );
       setValidationMessage({ type: "ok", text: "Master profile validated and saved." });
+      const headlineRole = (candidateHeadline || "").split("|")[0].trim();
+      const roleToSync = activeTitlesList[0] || headlineRole;
+      if (roleToSync) {
+        void runLiveSync(true, roleToSync);
+      }
       return true;
     } catch {
       setValidationMessage({ type: "err", text: "Failed to persist master profile." });
@@ -1057,9 +1158,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       if (tq && !(job.title || "").toLowerCase().includes(tq)) return false;
 
       if (activeTitlesList.length > 0) {
-        const tLower = (job.title || "").toLowerCase();
-        const matchesAnyTargetTitle = activeTitlesList.some((tt) => tLower.includes(tt.toLowerCase()));
-        if (!matchesAnyTargetTitle) return false;
+        if (!matchesAnyUserTargetTitle(job.title || "", activeTitlesList)) return false;
       }
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
     if (hideMandatoryMasters && classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY") return false;
@@ -1104,6 +1203,10 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       if (workStatus !== "ALL" && fit.workStatus !== workStatus) return false;
       if (minScore > 0 && fit.score < minScore) return false;
       if (fortune500Only && !fit.isFortune500) return false;
+      if (activeKpiFilter === "VA_DMV" && zone !== "VA_DMV" && !fit.distanceLabel?.toLowerCase().includes("va") && !fit.distanceLabel?.toLowerCase().includes("dmv") && !(typeof fit.miles === "number" && fit.miles <= 150)) return false;
+      if (activeKpiFilter === "REMOTE" && !/remote/i.test(`${job.work_mode || ""} ${job.location || ""}`)) return false;
+      if (activeKpiFilter === "TOP_MATCH" && fit.score < 90) return false;
+      if (activeKpiFilter === "FORTUNE_500" && !fit.isFortune500) return false;
 
       if (minSalaryFloor > 0) {
         if (!fit.minSalaryAnnual || fit.minSalaryAnnual < minSalaryFloor) return false;
@@ -1122,6 +1225,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     });
   }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, selectedJobTitles, selectedCities]);
 
+  const roleScopedJobs = useMemo(() => {
+    if (activeTitlesList.length === 0) return enriched;
+    return enriched.filter(({ job }) => matchesAnyUserTargetTitle(job.title || "", activeTitlesList));
+  }, [enriched, activeTitlesList]);
+
   const kpis = useMemo(() => {
     const total = filtered.length;
     const vaCount = filtered.filter(({ job }) =>
@@ -1139,7 +1247,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, [filtered]);
 
   const activeItem = useMemo(() => {
-    if (filtered.length === 0) return enriched[0] || null;
+    if (filtered.length === 0) return null;
     return filtered.find((x) => x.job.id === selectedId) || filtered[0];
   }, [filtered, selectedId, enriched]);
 
@@ -1306,7 +1414,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     setFortune500Only(false);
     setMinSalaryFloor(0);
     setMaxMiles(0);
-    setTargetTitlesText("");
+    setTargetTitlesText(DEFAULT_TARGET_TITLES);
     setPendingRemovalTitles([]);
     setHideApplied(false);
     setYearsExpFilter("ALL");
@@ -1315,6 +1423,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     setSelectedJobTitles([]);
     setSelectedCities([]);
     setOpenDropdown(null);
+    setActiveKpiFilter("ALL");
     try { localStorage.removeItem("careerai_prefs_v32"); } catch {}
     setValidationMessage(null);
   };
@@ -1331,7 +1440,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.4
+                  v3.5
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -1995,7 +2104,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Matching Roles</span>
               <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
-                {enriched.length} Total
+                {roleScopedJobs.length} Total
               </span>
             </div>
             <div className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.total}</div>
@@ -2528,7 +2637,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
             {/* Right Detail Inspector */}
             {activeItem && (
-              <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-4 lg:sticky lg:top-32 max-h-[calc(100vh-255px)] overflow-y-auto">
+              <div role="button" tabIndex={0} onClick={() => setActiveKpiFilter((prev) => (prev === "REMOTE" ? "ALL" : "REMOTE"))} className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-4 lg:sticky lg:top-32 max-h-[calc(100vh-255px)] overflow-y-auto">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
                   <div className="space-y-1 max-w-xl">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
