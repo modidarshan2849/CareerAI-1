@@ -720,6 +720,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [yearsExpFilter, setYearsExpFilter] = useState<"ALL" | "0-3" | "3-5" | "5-8" | "8+">("ALL");
   const [hideGreenCard, setHideGreenCard] = useState<boolean>(false);
   const [hideMandatoryMasters, setHideMandatoryMasters] = useState<boolean>(false);
+  const [hideStale30d, setHideStale30d] = useState<boolean>(false);
   const [selectedJobTitles, setSelectedJobTitles] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
@@ -1126,6 +1127,19 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const fortune500Count = useMemo(() => roleScopedJobs.filter((x) => x.fit.isFortune500).length, [roleScopedJobs]);
 
+  const isStale30d = (job: JobRecord): boolean => {
+    const rawDate = (job as any).first_seen_at || (job as any).posted_at || (job as any).created_at;
+    if (!rawDate) return false;
+    const ms = Date.parse(String(rawDate));
+    if (!Number.isFinite(ms)) return false;
+    return (Date.now() - ms) / (1000 * 60 * 60 * 24) >= 30;
+  };
+
+  const stale30dCount = useMemo(
+    () => roleScopedJobs.filter(({ job }) => isStale30d(job)).length,
+    [roleScopedJobs]
+  );
+
   const mandatoryMastersCount = useMemo(
     () => roleScopedJobs.filter(({ job }) => classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY").length,
     [roleScopedJobs]
@@ -1178,6 +1192,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       }
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
     if (hideMandatoryMasters && classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY") return false;
+    if (hideStale30d && isStale30d(job)) return false;
     if (selectedJobTitles.length > 0) {
       const jt = (job.title || "").toLowerCase();
       if (!selectedJobTitles.some((sel) => jt.includes(sel.toLowerCase()))) return false;
@@ -1239,7 +1254,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
       return true;
     });
-  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, selectedJobTitles, selectedCities, activeKpiFilter]);
+  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, selectedJobTitles, selectedCities, activeKpiFilter]);
 
 
   const kpis = useMemo(() => {
@@ -1452,7 +1467,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.6
+                  v3.7
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -1922,6 +1937,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                     className="rounded border-slate-300 text-red-600"
                   />
                   Hide Mandatory Master&apos;s ({mandatoryMastersCount})
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-100">
+                  <input
+                    type="checkbox"
+                    checked={hideStale30d}
+                    onChange={(e) => setHideStale30d(e.target.checked)}
+                    className="rounded border-slate-300 text-amber-600"
+                  />
+                  Hide Stale 30d+ ({stale30dCount})
                 </label>
 
               </div>
