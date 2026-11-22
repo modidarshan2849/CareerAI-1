@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { validateJobUrl } from "@/lib/linkValidator";
 import { logApiUsage } from "@/lib/usageTelemetry";
+import { canonicalizeJobUrl, buildJobDedupeKey } from "@/lib/jobDeduplication";
 
 export const dynamic = "force-dynamic";
 
@@ -865,42 +866,58 @@ export async function POST(req: NextRequest) {
 
   const deduped = new Map<string, CandidateJob>();
   for (const job of [...synDirect, ...ghDirect, ...leverDirect, ...ashbyDirect, ...serperResults, ...liResults, ...usaResults]) {
-    const key = normalizePair(job.company, job.title);
+    const cUrl = canonicalizeJobUrl(job.url);
+    const compKey = buildJobDedupeKey(job);
+    const key = cUrl || compKey || normalizePair(job.company, job.title);
     if (!deduped.has(key)) deduped.set(key, job);
   }
   const candidates = Array.from(deduped.values());
 
-  const existingUrlSet = new Set<string>();
-  const existingPairSet = new Set<string>();
+  const canonicalToDbUrl = new Map<string, string>();
+  const existingCompositeSet = new Set<string>();
   for (let offset = 0; offset < 50000; offset += 1000) {
     const { data: batch, error: readErr } = await supabase
       .from("verified_jobs")
-      .select("url, company, title")
+      .select("url, company, title, location, req_id")
       .range(offset, offset + 999);
     if (readErr || !batch || batch.length === 0) break;
     for (const r of batch) {
-      if (r.url) existingUrlSet.add(r.url);
-      if (r.company && r.title) existingPairSet.add(normalizePair(r.company, r.title));
+      const cUrl = canonicalizeJobUrl(r.url);
+      if (cUrl && r.url && !canonicalToDbUrl.has(cUrl)) {
+        canonicalToDbUrl.set(cUrl, r.url);
+      }
+      if (r.company) {
+        existingCompositeSet.add(buildJobDedupeKey(r));
+        if (r.title) existingCompositeSet.add(normalizePair(r.company, r.title));
+      }
     }
     if (batch.length < 1000) break;
   }
 
   const matchedExistingUrls: string[] = [];
   const seenBatchUrls = new Set<string>();
-  const seenBatchPairs = new Set<string>();
+  const seenBatchKeys = new Set<string>();
   const newRows: any[] = [];
 
   for (const c of candidates) {
+    const cUrl = canonicalizeJobUrl(c.url);
+    const compKey = buildJobDedupeKey(c);
     const pairKey = normalizePair(c.company, c.title);
-    if (existingUrlSet.has(c.url)) {
-      matchedExistingUrls.push(c.url);
+    const matchedDbUrl = cUrl ? canonicalToDbUrl.get(cUrl) : undefined;
+    if (matchedDbUrl) {
+      matchedExistingUrls.push(matchedDbUrl);
       continue;
     }
-    if (existingPairSet.has(pairKey)) continue;
-    if (seenBatchUrls.has(c.url) || seenBatchPairs.has(pairKey)) continue;
+    if ((compKey && existingCompositeSet.has(compKey)) || existingCompositeSet.has(pairKey)) {
+      continue;
+    }
+    if ((cUrl && seenBatchUrls.has(cUrl)) || (compKey && seenBatchKeys.has(compKey)) || seenBatchKeys.has(pairKey)) {
+      continue;
+    }
 
-    seenBatchUrls.add(c.url);
-    seenBatchPairs.add(pairKey);
+    if (cUrl) seenBatchUrls.add(cUrl);
+    if (compKey) seenBatchKeys.add(compKey);
+    seenBatchKeys.add(pairKey);
 
     newRows.push({
       id: crypto.randomUUID(),

@@ -1,66 +1,9 @@
 import React from "react";
 import { createClient } from "@supabase/supabase-js";
 import EnterpriseJobsDashboard, { JobRecord } from "@/components/EnterpriseJobsDashboard";
+import { deduplicateJobRows } from "@/lib/jobDeduplication";
 
 export const dynamic = "force-dynamic";
-
-function canonicalJobUrl(rawUrl?: string | null): string {
-  if (!rawUrl) return "";
-  try {
-    const u = new URL(rawUrl.trim());
-    const stripParams = [
-      "gh_jid",
-      "gh_src",
-      "lever-source",
-      "lever-origin",
-      "ashby_jid",
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_term",
-      "utm_content",
-      "source",
-      "src",
-      "ref",
-      "referrer",
-      "jobid",
-    ];
-    for (const p of stripParams) u.searchParams.delete(p);
-    const cleanPath = u.pathname.replace(/\/+$/, "").toLowerCase();
-    const cleanSearch = u.searchParams.toString();
-    return `${u.hostname.replace(/^www\./, "").toLowerCase()}${cleanPath}${cleanSearch ? `?${cleanSearch}` : ""}`;
-  } catch {
-    return rawUrl.trim().toLowerCase().replace(/\/+$/, "");
-  }
-}
-
-function deduplicateJobs(rows: JobRecord[]): JobRecord[] {
-  const seenUrls = new Set<string>();
-  const seenKeys = new Set<string>();
-  const unique: JobRecord[] = [];
-
-  for (const row of rows) {
-    const cUrl = canonicalJobUrl(row.url);
-    const companyKey = (row.company || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    const reqKey = (row.req_id || "").toLowerCase().trim();
-    const titleKey = (row.title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    const locKey = (row.location || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
-    const compositeKey =
-      companyKey && reqKey && !/^(ext|gj|li|li-idx|wd)$/i.test(reqKey)
-        ? `${companyKey}::req::${reqKey}`
-        : `${companyKey}::${titleKey}::${locKey}`;
-
-    if (cUrl && seenUrls.has(cUrl)) continue;
-    if (companyKey && seenKeys.has(compositeKey)) continue;
-
-    if (cUrl) seenUrls.add(cUrl);
-    if (companyKey) seenKeys.add(compositeKey);
-    unique.push(row);
-  }
-
-  return unique;
-}
 
 export default async function DashboardPage() {
   const supabaseUrl =
@@ -91,7 +34,7 @@ export default async function DashboardPage() {
       if (data.length < pageSize) break;
     }
 
-    jobs = deduplicateJobs(rawRows);
+    jobs = deduplicateJobRows(rawRows);
   }
 
   return <EnterpriseJobsDashboard initialJobs={jobs} />;
