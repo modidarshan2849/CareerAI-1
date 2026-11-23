@@ -728,6 +728,65 @@ function passesUniversalIngestionGate(row: {
   return isDirectJobLandingUrl(url, String(row.company || ""));
 }
 
+
+function normalizeRoleKey(company?: string | null, title?: string | null): string {
+  const c = String(company || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const t = String(title || "")
+    .toLowerCase()
+    .replace(/\s*[-–|]\s*(remote|hybrid|onsite).*$/i, "")
+    .replace(/[^a-z0-9]/g, "");
+  return c && t ? `${c}::${t}` : "";
+}
+
+async function filterAndDedupeAgainstDb<T extends {
+  url?: string | null;
+  company?: string | null;
+  title?: string | null;
+  source?: string | null;
+  salary_text?: string | null;
+}>(client: any, input: T | T[]): Promise<T[]> {
+  const rows = Array.isArray(input) ? input : [input];
+  const existingUrls = new Set<string>();
+  const existingRoleKeys = new Set<string>();
+
+  try {
+    for (let offset = 0; offset < 50000; offset += 1000) {
+      const { data: activeRows, error } = await client
+        .from("verified_jobs")
+        .select("url, company, title")
+        .eq("is_active", true)
+        .range(offset, offset + 999);
+      if (error || !activeRows || activeRows.length === 0) break;
+      for (const r of activeRows) {
+        const u = normalizeJobUrl(r.url || "");
+        if (u) existingUrls.add(u);
+        const rk = normalizeRoleKey(r.company, r.title);
+        if (rk) existingRoleKeys.add(rk);
+      }
+      if (activeRows.length < 1000) break;
+    }
+  } catch {}
+
+  const out: T[] = [];
+  for (const row of rows) {
+    if (!passesUniversalIngestionGate(row)) continue;
+    const normUrl = normalizeJobUrl(row.url || "");
+    const roleKey = normalizeRoleKey(row.company, row.title);
+
+    if (!normUrl || existingUrls.has(normUrl)) continue;
+    if (roleKey && existingRoleKeys.has(roleKey)) continue;
+
+    existingUrls.add(normUrl);
+    if (roleKey) existingRoleKeys.add(roleKey);
+
+    out.push({
+      ...row,
+      url: normUrl,
+    });
+  }
+  return out;
+}
+
 export async function POST(req: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -1007,7 +1066,7 @@ export async function POST(req: NextRequest) {
       const chunk = newRows.slice(i, i + 200);
       const { data: upserted, error } = await supabase
         .from("verified_jobs")
-        .upsert(((arr) => { const seen = new Set<string>(); return (Array.isArray(arr) ? arr : [arr]).filter((r) => { if (!passesUniversalIngestionGate(r)) return false; const k = normalizeJobUrl(r.url || ""); if (!k || seen.has(k)) return false; seen.add(k); return true; }); })(chunk), { onConflict: "url", ignoreDuplicates: true })
+        .upsert(await filterAndDedupeAgainstDb(supabase, chunk), { onConflict: "url", ignoreDuplicates: true })
         .select("*");
       if (error) {
         insertError = error.message;
