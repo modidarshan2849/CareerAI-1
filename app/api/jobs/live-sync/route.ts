@@ -1,3 +1,4 @@
+import { runPortfolioSync } from "@/app/api/jobs/sync-portfolio/route";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { validateJobUrl } from "@/lib/linkValidator";
@@ -717,6 +718,9 @@ export async function POST(req: NextRequest) {
 
   const supabase = createServiceClient();
   const nowIso = new Date().toISOString();
+
+  // v3.8.2: Harvest bounded batch from Company ATS Portfolio (LinkedIn-discovered + direct ATS boards)
+  try { await runPortfolioSync({ companiesLimit: 5, discoverFromJobs: true }); } catch {}
 
   const cycle = Math.floor(Date.now() / (10 * 60 * 1000));
   const trackIndex = cycle % 8;

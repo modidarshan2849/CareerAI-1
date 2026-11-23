@@ -1,0 +1,19 @@
+[
+  { "company_name": "Stripe", "ats_provider": "greenhouse", "board_slug": "stripe", "discovery_source": "seed" },
+  { "company_name": "Coinbase", "ats_provider": "greenhouse", "board_slug": "coinbase", "discovery_source": "seed" },
+  { "company_name": "Databricks", "ats_provider": "greenhouse", "board_slug": "databricks", "discovery_source": "seed" },
+  { "company_name": "Airbnb", "ats_provider": "greenhouse", "board_slug": "airbnb", "discovery_source": "seed" },
+  { "company_name": "Rubrik", "ats_provider": "greenhouse", "board_slug": "rubrik", "discovery_source": "seed" },
+  { "company_name": "Brex", "ats_provider": "greenhouse", "board_slug": "brex", "discovery_source": "seed" },
+  { "company_name": "Okta", "ats_provider": "greenhouse", "board_slug": "okta", "discovery_source": "seed" },
+  { "company_name": "SoFi", "ats_provider": "greenhouse", "board_slug": "sofi", "discovery_source": "seed" },
+  { "company_name": "MongoDB", "ats_provider": "greenhouse", "board_slug": "mongodb", "discovery_source": "seed" },
+  { "company_name": "Snowflake", "ats_provider": "greenhouse", "board_slug": "snowflake", "discovery_source": "seed" },
+  { "company_name": "Figma", "ats_provider": "greenhouse", "board_slug": "figma", "discovery_source": "seed" },
+  { "company_name": "Plaid", "ats_provider": "greenhouse", "board_slug": "plaid", "discovery_source": "seed" },
+  { "company_name": "Ramp", "ats_provider": "ashby", "board_slug": "ramp", "discovery_source": "seed" },
+  { "company_name": "Linear", "ats_provider": "ashby", "board_slug": "linear", "discovery_source": "seed" },
+  { "company_name": "Notion", "ats_provider": "ashby", "board_slug": "notion", "discovery_source": "seed" },
+  { "company_name": "Vercel", "ats_provider": "ashby", "board_slug": "vercel", "discovery_source": "seed" },
+  { "company_name": "Retool", "ats_provider": "ashby", "board_slug": "retool", "discovery_source": "seed" }
+]
