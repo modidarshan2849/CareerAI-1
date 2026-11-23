@@ -301,11 +301,20 @@ export async function resolveLinkedInRowToDirectAts(row: {
         }
       }
 
-      return {
-        kind: "easy_apply",
-        description,
-        sourceLabel: "LinkedIn Easy Apply",
-      };
+      const isTrueEasyApply =
+        /sign-up-modal__outlet[\s\S]{0,600}?Easy Apply/i.test(html) &&
+        !/Responses managed off LinkedIn/i.test(html);
+
+      if (isTrueEasyApply) {
+        return {
+          kind: "easy_apply",
+          description,
+          sourceLabel: "LinkedIn Easy Apply",
+        };
+      }
+
+      // Open external posting where LinkedIn guest HTML omitted applyUrl -> fall through to Serper ATS lookup
+      guestBlocked = true;
     }
   } catch {
     guestBlocked = true;
@@ -315,7 +324,7 @@ export async function resolveLinkedInRowToDirectAts(row: {
   if (guestBlocked && serperKey && row.company && row.title) {
     try {
       const cleanTitle = row.title.replace(/\s*[-–|]\s*(remote|hybrid|onsite).*$/i, "").trim();
-      const q = `(site:myworkdayjobs.com OR site:greenhouse.io OR site:ashbyhq.com OR site:lever.co OR site:smartrecruiters.com OR site:icims.com) "${row.company}" "${cleanTitle}"`;
+      const q = `(site:myworkdayjobs.com OR site:greenhouse.io OR site:ashbyhq.com OR site:lever.co OR site:smartrecruiters.com OR site:icims.com OR site:jobvite.com OR site:taleo.net OR site:capitalonecareers.com OR inurl:careers OR inurl:jobs) "${row.company}" "${cleanTitle}"`;
       const sRes = await fetch("https://google.serper.dev/search", {
         method: "POST",
         headers: {
@@ -331,7 +340,8 @@ export async function resolveLinkedInRowToDirectAts(row: {
           (item: { link?: string }) =>
             typeof item?.link === "string" &&
             !item.link.includes("linkedin.com") &&
-            ATS_HOST_RX.test(item.link)
+            !/(indeed\.com|glassdoor\.com|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com)/i.test(item.link) &&
+            (ATS_HOST_RX.test(item.link) || /(careers\.|jobs\.|\/careers\/|\/jobs\/|capitalonecareers\.com)/i.test(item.link))
         );
         if (hit?.link) {
           return {
@@ -344,5 +354,8 @@ export async function resolveLinkedInRowToDirectAts(row: {
     } catch {}
   }
 
+  if (guestBlocked) {
+    return { kind: "easy_apply", sourceLabel: "LinkedIn External" };
+  }
   return { kind: "closed" };
 }
