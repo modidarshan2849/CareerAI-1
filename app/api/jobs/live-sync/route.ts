@@ -1,3 +1,4 @@
+import { isDirectJobLandingUrl } from "@/lib/jobValidator";
 import { runPortfolioSync } from "@/lib/atsPortfolioHarvester";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -691,6 +692,42 @@ function canonicalizeJobUrlForDedup(rawUrl?: string | null): string {
   }
 }
 
+
+const NON_US_TITLE_RX = /\b(anz|cdmx|brazil|japan|emea|apac|german-speaking|french speaking|united kingdom|london|dublin|toronto|bengaluru|bangalore|hyderabad)\b/i;
+
+function normalizeJobUrl(rawUrl: string): string {
+  try {
+    const u = new URL(String(rawUrl || "").trim());
+    for (const k of Array.from(u.searchParams.keys())) {
+      if (/^(utm_|gh_src|srsltid|ref|source|trk)/i.test(k)) u.searchParams.delete(k);
+    }
+    u.hash = "";
+    return u.toString().replace(/\/+$/, "").toLowerCase();
+  } catch {
+    return String(rawUrl || "").trim().toLowerCase();
+  }
+}
+
+function passesUniversalIngestionGate(row: {
+  url?: string | null;
+  company?: string | null;
+  title?: string | null;
+  source?: string | null;
+  salary_text?: string | null;
+}): boolean {
+  const url = String(row.url || "").trim();
+  const title = String(row.title || "");
+  const salary = String(row.salary_text || "");
+  const source = String(row.source || "");
+
+  if (!url) return false;
+  if (NON_US_TITLE_RX.test(title)) return false;
+  if (/£/.test(salary) || /£/.test(title)) return false;
+  if (/linkedin easy apply/i.test(source) && /linkedin\.com\/jobs\/view\//i.test(url)) return true;
+
+  return isDirectJobLandingUrl(url, String(row.company || ""));
+}
+
 export async function POST(req: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -970,7 +1007,7 @@ export async function POST(req: NextRequest) {
       const chunk = newRows.slice(i, i + 200);
       const { data: upserted, error } = await supabase
         .from("verified_jobs")
-        .upsert(chunk, { onConflict: "url", ignoreDuplicates: true })
+        .upsert(((arr) => { const seen = new Set<string>(); return (Array.isArray(arr) ? arr : [arr]).filter((r) => { if (!passesUniversalIngestionGate(r)) return false; const k = normalizeJobUrl(r.url || ""); if (!k || seen.has(k)) return false; seen.add(k); return true; }); })(chunk), { onConflict: "url", ignoreDuplicates: true })
         .select("*");
       if (error) {
         insertError = error.message;
