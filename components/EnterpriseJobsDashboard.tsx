@@ -237,7 +237,7 @@ function estimateMilesFromVirginiaBeach(job: JobRecord): { miles: number | null;
   if (typeof job.miles_from_home === "number" && !Number.isNaN(job.miles_from_home)) {
     return {
       miles: job.miles_from_home,
-      label: job.miles_from_home === 0 ? "Location distance N/A" : `~${Math.round(job.miles_from_home)} mi`
+      label: job.miles_from_home === 0 ? "" : `~${Math.round(job.miles_from_home)} mi`
     };
   }
 
@@ -1322,6 +1322,15 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (minFilter && (high ?? 0) < minFilter) return false;
     if (maxFilter && (low ?? Infinity) > maxFilter) return false;
     return true;
+  };
+
+    const formatDisplaySalary = (rawSalary?: string | null): string => {
+    const cleaned = String(rawSalary || "").trim();
+    if (!cleaned || /^(not available|not specified|n\/a|none|—|-)$/i.test(cleaned)) {
+      return "Salary not listed";
+    }
+    const parsed = parseSalaryRange(cleaned);
+    return parsed.formatted || cleaned;
   };
 
   const isExpiringSoon = (job: JobRecord): boolean => {
