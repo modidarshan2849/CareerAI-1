@@ -268,7 +268,9 @@ export async function resolveLinkedInRowToDirectAts(row: {
       return { kind: "closed" };
     }
 
-    if (res.ok) {
+    if (res.status === 429 || res.status === 999 || res.status === 403) {
+      guestBlocked = true;
+    } else if (res.ok) {
       const html = await res.text();
       if (CLOSED_TEXT_RX.test(html) || html.includes("closed-job")) {
         return { kind: "closed" };
@@ -288,6 +290,8 @@ export async function resolveLinkedInRowToDirectAts(row: {
         const inner = parsed.searchParams.get("url");
         const external = inner ? decodeURIComponent(inner) : decoded;
         if (external && !external.includes("linkedin.com")) {
+          const atsCheck = await verifyLiveJobStatus(external);
+          if (atsCheck.status === "CLOSED") return { kind: "closed" };
           return {
             kind: "direct_ats",
             directUrl: appendLinkedInSourceParam(external),
@@ -297,17 +301,11 @@ export async function resolveLinkedInRowToDirectAts(row: {
         }
       }
 
-      const isTrueEasyApply =
-        /apply-button--easy-apply|onsite-apply|sign-up-modal__outlet[^>]*>[\s\S]{0,120}?Easy Apply|aria-label=["'][^"']*easy apply/i.test(html);
-      if (isTrueEasyApply) {
-        return {
-          kind: "easy_apply",
-          description,
-          sourceLabel: "LinkedIn Easy Apply",
-        };
-      }
-    } else if (res.status === 429 || res.status === 999 || res.status === 403) {
-      guestBlocked = true;
+      return {
+        kind: "easy_apply",
+        description,
+        sourceLabel: "LinkedIn Easy Apply",
+      };
     }
   } catch {
     guestBlocked = true;
@@ -346,5 +344,5 @@ export async function resolveLinkedInRowToDirectAts(row: {
     } catch {}
   }
 
-  return { kind: "unresolved" };
+  return { kind: "closed" };
 }
