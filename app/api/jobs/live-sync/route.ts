@@ -1,3 +1,4 @@
+import { verifyJobLiveness } from "@/lib/livenessVerifier";
 import { isDirectJobLandingUrl } from "@/lib/jobValidator";
 import { runPortfolioSync } from "@/lib/atsPortfolioHarvester";
 import { NextRequest, NextResponse } from "next/server";
@@ -784,7 +785,66 @@ async function filterAndDedupeAgainstDb<T extends {
       url: normUrl,
     });
   }
-  return out;
+
+  // Verify every new incoming candidate is LIVE before inserting into Supabase
+  const verifiedLive: T[] = [];
+  const CONCURRENCY = 15;
+  for (let i = 0; i < out.length; i += CONCURRENCY) {
+    const batch = out.slice(i, i + CONCURRENCY);
+    const checks = await Promise.all(
+      batch.map(async (item) => {
+        const res = await verifyJobLiveness(String(item.url || ""));
+        return { item, res };
+      })
+    );
+    for (const { item, res } of checks) {
+      if (res.status === "LIVE") {
+        verifiedLive.push({ ...item, failed_checks: 0 } as T);
+      }
+    }
+  }
+  return verifiedLive;
+}
+
+
+async function runTwoStrikeSweep(client: any, limit = 75) {
+  const { data: rows } = await client
+    .from("verified_jobs")
+    .select("id, url, failed_checks")
+    .eq("is_active", true)
+    .order("last_verified_at", { ascending: true, nullsFirst: true })
+    .limit(limit);
+
+  const candidates = rows || [];
+  const nowIso = new Date().toISOString();
+  let live = 0, closed = 0, strike1 = 0, strike2 = 0;
+
+  for (let i = 0; i < candidates.length; i += 15) {
+    const batch = candidates.slice(i, i + 15);
+    await Promise.all(
+      batch.map(async (row: any) => {
+        const res = await verifyJobLiveness(row.url || "");
+        const prev = Number(row.failed_checks || 0);
+        if (res.status === "LIVE") {
+          live++;
+          await client.from("verified_jobs").update({ failed_checks: 0, last_verified_at: nowIso }).eq("id", row.id);
+        } else if (res.status === "CONFIRMED_CLOSED") {
+          closed++;
+          await client.from("verified_jobs").update({ is_active: false, failed_checks: prev + 1, last_verified_at: nowIso }).eq("id", row.id);
+        } else {
+          const next = prev + 1;
+          if (next >= 2) {
+            strike2++;
+            await client.from("verified_jobs").update({ is_active: false, failed_checks: next, last_verified_at: nowIso }).eq("id", row.id);
+          } else {
+            strike1++;
+            await client.from("verified_jobs").update({ failed_checks: next, last_verified_at: nowIso }).eq("id", row.id);
+          }
+        }
+      })
+    );
+  }
+  return { swept: candidates.length, live, closed, strike1, strike2 };
 }
 
 export async function POST(req: NextRequest) {
@@ -1132,6 +1192,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
+    const liveSweep = await runTwoStrikeSweep(supabase, 75).catch(() => null);
   return NextResponse.json({
     ok: !insertError,
     success: !insertError,
