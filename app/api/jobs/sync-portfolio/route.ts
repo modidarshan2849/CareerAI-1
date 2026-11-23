@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -47,6 +48,11 @@ function loadSeedPortfolio(): PortfolioCompany[] {
   }
 }
 
+function extractExternalReqId(rawUrl: string, fallbackId: string): string {
+  const m = rawUrl.match(/\/jobs\/(\d+)|gh_jid=(\d+)|([a-f0-9]{8}-[a-f0-9-]{27})/i);
+  return (m?.[1] || m?.[2] || m?.[3] || fallbackId).slice(0, 64);
+}
+
 export async function runPortfolioSync(options?: {
   companiesLimit?: number;
   discoverFromJobs?: boolean;
@@ -69,14 +75,12 @@ export async function runPortfolioSync(options?: {
   let queue: PortfolioCompany[] = [...seedCompanies];
 
   if (tableAvailable) {
-    // Seed starter companies into company_ats_portfolio if not yet present
     if (seedCompanies.length > 0) {
       await sb
         .from("company_ats_portfolio")
         .upsert(seedCompanies, { onConflict: "company_key", ignoreDuplicates: true });
     }
 
-    // Discover companies from existing verified_jobs (including LinkedIn-sourced companies)
     if (discoverFromJobs) {
       const { data: recentJobs } = await sb
         .from("verified_jobs")
@@ -111,7 +115,6 @@ export async function runPortfolioSync(options?: {
       }
     }
 
-    // Pick next unresolved companies to probe once (up to 6 per run)
     const { data: unresolved } = await sb
       .from("company_ats_portfolio")
       .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active")
@@ -131,7 +134,6 @@ export async function runPortfolioSync(options?: {
         .eq("company_key", u.company_key);
     }
 
-    // Fetch resolved portfolio companies oldest-synced first
     const { data: resolvedRows } = await sb
       .from("company_ats_portfolio")
       .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active")
@@ -148,6 +150,7 @@ export async function runPortfolioSync(options?: {
   let companiesSynced = 0;
   let jobsUpserted = 0;
   let jobsPruned = 0;
+  let upsertError: string | null = null;
   const nowIso = new Date().toISOString();
 
   for (const company of queue.slice(0, companiesLimit)) {
@@ -172,27 +175,39 @@ export async function runPortfolioSync(options?: {
     const liveUrls = new Set(matching.map((m) => m.url.trim()));
 
     if (matching.length > 0) {
-      const rowsToUpsert = matching.slice(0, 35).map((m) => ({
-        title: m.title,
-        company: m.company,
-        location: m.location,
-        url: m.url,
-        description: m.description,
-        salary_range: m.salary_range,
-        source: m.source,
-        is_active: true,
-        last_verified_at: nowIso,
-      }));
+      const rowsToUpsert = matching.slice(0, 35).map((m) => {
+        const isRemote = /remote/i.test(`${m.title} ${m.location}`);
+        return {
+          id: crypto.randomUUID(),
+          req_id: extractExternalReqId(m.url, m.external_id),
+          title: m.title,
+          company: m.company,
+          location: m.location,
+          url: m.url,
+          score: 88,
+          is_remote: isRemote,
+          work_mode: isRemote ? "Remote" : "Hybrid",
+          sponsorship_code: "NOT_SPECIFIED",
+          description: m.description,
+          salary_range: m.salary_range,
+          source: m.source,
+          is_active: true,
+          applied: false,
+          first_seen_at: nowIso,
+          last_verified_at: nowIso,
+        };
+      });
 
       const { error: upErr } = await sb
         .from("verified_jobs")
-        .upsert(rowsToUpsert, { onConflict: "url" });
-      if (!upErr) {
+        .upsert(rowsToUpsert, { onConflict: "url", ignoreDuplicates: false });
+      if (upErr) {
+        upsertError = upErr.message;
+      } else {
         jobsUpserted += rowsToUpsert.length;
       }
     }
 
-    // Prune active rows for this company from the same ATS board that are no longer live
     const { data: existingCompanyRows } = await sb
       .from("verified_jobs")
       .select("id, url")
@@ -219,12 +234,13 @@ export async function runPortfolioSync(options?: {
   }
 
   return {
-    ok: true,
+    ok: !upsertError,
     mode: tableAvailable ? "supabase_portfolio_table" : "zero_ddl_hybrid",
     tableSql: tableAvailable ? undefined : PORTFOLIO_TABLE_SQL,
     companiesSynced,
     jobsUpserted,
     jobsPruned,
+    ...(upsertError ? { error: upsertError } : {}),
   };
 }
 
