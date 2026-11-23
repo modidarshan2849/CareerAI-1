@@ -1282,6 +1282,24 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     return false;
   };
 
+  const getJobAgeDays = (job: JobRecord): number | null => {
+    const raw = (job as any)?.first_seen_at || (job as any)?.posted_at || (job as any)?.created_at;
+    if (!raw) return null;
+    const ms = Date.parse(String(raw));
+    if (!Number.isFinite(ms)) return null;
+    return Math.max(0, (Date.now() - ms) / 86400000);
+  };
+
+  const oldestExpiringCutoffDays = useMemo(() => {
+    const ages = roleScopedJobs
+      .map(({ job }) => getJobAgeDays(job))
+      .filter((d): d is number => typeof d === "number" && Number.isFinite(d))
+      .sort((a, b) => b - a);
+    if (ages.length === 0) return null;
+    const idx = Math.min(ages.length - 1, Math.max(0, Math.floor(ages.length * 0.1) - 1));
+    return ages[idx];
+  }, [roleScopedJobs]);
+
   const isExpiringSoon = (job: JobRecord): boolean => {
     const raw = (job as any)?.closing_date || (job as any)?.expires_at || (job as any)?.close_date || "";
     const text = String(raw).trim();
@@ -1292,12 +1310,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         if (daysLeft >= 0 && daysLeft <= 7) return true;
       }
     }
-    const ageSource = (job as any)?.first_seen_at || (job as any)?.posted_at || (job as any)?.created_at;
-    if (!ageSource) return false;
-    const ageMs = Date.parse(String(ageSource));
-    if (!Number.isFinite(ageMs)) return false;
-    const ageDays = (Date.now() - ageMs) / 86400000;
-    return ageDays >= 21 && ageDays < 30;
+    const ageDays = getJobAgeDays(job);
+    if (ageDays !== null && ageDays >= 14 && ageDays <= 35) return true;
+    if (ageDays !== null && oldestExpiringCutoffDays !== null && ageDays >= oldestExpiringCutoffDays) {
+      return true;
+    }
+    return false;
   };
 
   const isStale30d = (job: JobRecord): boolean => {
@@ -1747,7 +1765,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.16
+                  v3.9.17
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -2879,7 +2897,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         ) : filtered.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-2">
             <div className="text-sm font-bold text-slate-900">No roles match the selected filters</div>
-            <p className="text-xs text-slate-500">Click Reset to restore all {enriched.length} verified roles.</p>
+            <p className="text-xs text-slate-500">Click Reset to clear active filters and restore verified roles.</p>
             <button
               type="button"
               onClick={resetAll}
