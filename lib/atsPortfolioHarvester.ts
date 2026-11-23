@@ -513,3 +513,52 @@ export async function runPortfolioSync(options?: {
     ...(upsertError ? { error: upsertError } : {}),
   };
 }
+
+
+export function isSpecificJobPostingUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(String(rawUrl || "").trim());
+    if (!/^https?:$/i.test(u.protocol)) return false;
+    const host = u.hostname.toLowerCase();
+    if (host.includes("linkedin.com")) return false;
+
+    const pathname = u.pathname.replace(/\/+$/, "");
+    const lowerPath = pathname.toLowerCase();
+
+    // Reject obvious career/board landing pages without a specific job path or ID
+    if (
+      !pathname ||
+      pathname === "/" ||
+      /\/(external|careers|career|jobs|job-search|search|openings|opportunities|apply|login|signin)$/i.test(
+        lowerPath
+      )
+    ) {
+      return false;
+    }
+
+    // Workday requires an explicit /job/ segment
+    if (host.includes("myworkdayjobs.com")) {
+      return /\/job\/[^/]+/i.test(pathname);
+    }
+
+    // Greenhouse requires /jobs/<id>
+    if (host.includes("greenhouse.io")) {
+      return /\/jobs\/\d+/i.test(pathname);
+    }
+
+    // Lever & Ashby require a posting slug/UUID segment after org
+    if (host.includes("lever.co") || host.includes("ashbyhq.com")) {
+      const parts = pathname.split("/").filter(Boolean);
+      return parts.length >= 2;
+    }
+
+    // General job portals / ATS hosts: require a specific job path or numeric/req ID
+    return (
+      /\/(job|jobs|requisition|requisitions|position|posting|opening|vacancy)\/[^/]+/i.test(
+        lowerPath
+      ) || /[_-]?(r|jr|req|job)?[-_]?\d{4,}/i.test(pathname)
+    );
+  } catch {
+    return false;
+  }
+}
