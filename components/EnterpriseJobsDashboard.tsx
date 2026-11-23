@@ -1402,6 +1402,15 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     return { total, vaCount, remoteCount, topTierCount, avgScore };
   }, [filtered]);
 
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const exists = filtered.some((item) => item.job.id === selectedId);
+    if (!exists) {
+      setSelectedId(filtered[0]?.job.id ?? null);
+    }
+  }, [filtered, selectedId]);
+
   const activeItem = useMemo(() => {
     if (filtered.length === 0) return null;
     const matched = filtered.find((x) => x.job.id === selectedId);
