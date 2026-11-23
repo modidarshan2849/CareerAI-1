@@ -42,7 +42,7 @@ export function extractSalaryFromText(text: string): string | null {
 
 export interface HydratedJobDetails {
   description: string;
-  salary_text?: string | null;
+  salary_range?: string | null;
   source: string;
 }
 
@@ -68,7 +68,7 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
         const desc = String(found?.descriptionPlain || cleanHtmlToText(found?.descriptionHtml || "")).trim();
         if (desc.length >= 220) {
           const comp = found?.compensationTierSummary || extractSalaryFromText(desc);
-          return { description: desc, salary_text: comp || null, source: "ashby-api" };
+          return { description: desc, salary_range: comp || null, source: "ashby-api" };
         }
       }
     }
@@ -88,7 +88,7 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
         const desc = cleanHtmlToText(json?.content || "");
         if (desc.length >= 220) {
           const sal = extractSalaryFromText(desc);
-          return { description: desc, salary_text: sal, source: "greenhouse-api" };
+          return { description: desc, salary_range: sal, source: "greenhouse-api" };
         }
       }
     }
@@ -111,7 +111,7 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
         const desc = cleanHtmlToText(rawHtml);
         if (desc.length >= 220) {
           const sal = extractSalaryFromText(desc);
-          return { description: desc, salary_text: sal, source: "lever-api" };
+          return { description: desc, salary_range: sal, source: "lever-api" };
         }
       }
     }
