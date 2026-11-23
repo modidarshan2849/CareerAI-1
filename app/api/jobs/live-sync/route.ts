@@ -984,7 +984,7 @@ export async function POST(req: NextRequest) {
     for (let i = 0; i < matchedExistingUrls.length; i += 200) {
       await supabase
         .from("verified_jobs")
-        .update({ is_active: true, last_verified_at: nowIso })
+        .update({ last_verified_at: nowIso }).eq("is_active", true)
         .in("url", matchedExistingUrls.slice(i, i + 200));
     }
   }
