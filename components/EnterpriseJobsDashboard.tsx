@@ -1,4 +1,5 @@
 "use client";
+import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -270,31 +271,88 @@ function estimateMilesFromVirginiaBeach(job: JobRecord): { miles: number | null;
   return { miles: null, label: "US / Non-Local" };
 }
 
-function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number | null } {
-  const direct = (job.salary_range || "").trim();
-  const desc = (job.description || "").replace(/<[^>]+>/g, " ");
-  const sourceStr =
-    direct ||
-    desc.match(/\$\s?\d{2,3}(?:,\d{3})?(?:\s?k)?\s*(?:-|to|–)\s*\$?\s?\d{2,3}(?:,\d{3})?(?:\s?k)?/i)?.[0] ||
-    "";
+function isLinkedInDirectAts(job: JobRecord): boolean {
+  const rawUrl = String(job.url || "").trim();
+  const srcField = String(job.source || "").toLowerCase();
+  if (!rawUrl) return false;
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.toLowerCase();
+    const isDirectAts =
+      !host.includes("linkedin.com") &&
+      (host.includes("myworkdayjobs.com") ||
+        host.includes("greenhouse.io") ||
+        host.includes("ashbyhq.com") ||
+        host.includes("lever.co") ||
+        host.includes("smartrecruiters.com") ||
+        host.includes("icims.com"));
+    const hasLinkedInParam =
+      (u.searchParams.get("source") || "").toLowerCase().includes("linkedin") ||
+      srcField.includes("linkedin");
+    return isDirectAts && hasLinkedInParam;
+  } catch {
+    return false;
+  }
+}
 
-  if (!sourceStr) {
-    return { label: "Compensation Not Listed", minAnnual: null };
+function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number | null } {
+  const combinedSource = [job.salary_range, job.description].filter(Boolean).join("\n");
+  const rawPrimary = (job.salary_range || "").trim();
+
+  const parseFromText = (txt: string): { label: string; minAnnual: number | null } | null => {
+    if (!txt) return null;
+    // Match annual dollar ranges like $120,000 - $165,000 or $120k - $150k
+    const annualRange = txt.match(
+      /\$\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?\s*(?:-|–|—|to)\s*\$?\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?(?:\s*(?:per\s+year|\/\s*yr|annually|annual|usd))?/i
+    );
+    if (annualRange) {
+      const toNum = (val: string, hasK?: string) => {
+        const n = parseFloat(val.replace(/,/g, ""));
+        if (Number.isNaN(n)) return null;
+        return hasK || n < 1000 ? Math.round(n * 1000) : Math.round(n);
+      };
+      const lo = toNum(annualRange[1], annualRange[2]);
+      const hi = toNum(annualRange[3], annualRange[4]);
+      if (lo && lo >= 35000 && lo <= 600000) {
+        const fmt = (n: number) => `${Math.round(n / 1000)}k`;
+        return {
+          label: hi && hi >= lo ? `${fmt(lo)} – ${fmt(hi)}` : `${fmt(lo)}+`,
+          minAnnual: lo,
+        };
+      }
+    }
+
+    // Match hourly ranges like $45/hr - $65/hr or $50 - $70 per hour
+    const hourlyRange = txt.match(
+      /\$\s*(\d{2,3}(?:\.\d{1,2})?)\s*(?:-|–|—|to)?\s*\$?\s*(\d{2,3}(?:\.\d{1,2})?)?\s*(?:per\s+hour|\/\s*hr|hourly)/i
+    );
+    if (hourlyRange) {
+      const loHr = parseFloat(hourlyRange[1]);
+      const hiHr = hourlyRange[2] ? parseFloat(hourlyRange[2]) : null;
+      if (!Number.isNaN(loHr) && loHr >= 15 && loHr <= 300) {
+        const estAnnual = Math.round(loHr * 2080);
+        return {
+          label:
+            hiHr && !Number.isNaN(hiHr) && hiHr >= loHr
+              ? `${loHr}–${hiHr}/hr (~${Math.round(estAnnual / 1000)}k)`
+              : `${loHr}/hr (~${Math.round(estAnnual / 1000)}k)`,
+          minAnnual: estAnnual,
+        };
+      }
+    }
+    return null;
+  };
+
+  if (rawPrimary && !/^not\s+(available|specified|disclosed)$/i.test(rawPrimary)) {
+    const parsedPrimary = parseFromText(rawPrimary);
+    if (parsedPrimary) return parsedPrimary;
+    return { label: rawPrimary, minAnnual: null };
   }
 
-  const nums = [...sourceStr.matchAll(/\$?\s*(\d{2,3})(?:,(\d{3}))?\s*(k)?/gi)].map((m) => {
-    const base = Number(m[1]);
-    const thousands = m[2] ? Number(m[2]) : 0;
-    return m[2] ? base * 1000 + thousands : m[3] || base < 1000 ? base * 1000 : base;
-  });
+  const parsedFromDesc = parseFromText(combinedSource);
+  if (parsedFromDesc) return parsedFromDesc;
 
-  const annualNums = nums.filter((n) => n >= 40000 && n <= 600000);
-  const minAnnual = annualNums.length > 0 ? Math.min(...annualNums) : null;
-
-  return {
-    label: direct || sourceStr.trim(),
-    minAnnual
-  };
+  return { label: "Not available", minAnnual: null };
 }
 
 function getRoleTrack(title: string): "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST" {
@@ -560,6 +618,10 @@ function evaluateCandidateScore(job: JobRecord, profileSkillsLower: string[]) {
   const datesInfo = extractJobDates(job);
   const highlights = extractKeyHighlights(job);
   const isFortune500 = isFortune500Company(job.company);
+  if (isLinkedInDirectAts(job)) {
+    score += 5;
+    factors.push({ label: "LinkedIn-sourced direct ATS link", delta: "+5", positive: true });
+  }
   const finalScore = Math.max(55, Math.min(98, score));
 
   return {
@@ -721,6 +783,25 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [hideGreenCard, setHideGreenCard] = useState<boolean>(false);
   const [hideMandatoryMasters, setHideMandatoryMasters] = useState<boolean>(false);
   const [hideStale30d, setHideStale30d] = useState<boolean>(false);
+  const [hydratingJobId, setHydratingJobId] = useState<string | null>(null);
+  const [unavailableJobIds, setUnavailableJobIds] = useState<Record<string, boolean>>({});
+    const handleMarkJobClosed = async (jobId: string) => {
+    setLiveJobs((prev) => prev.filter((item) => item.id !== jobId));
+    try {
+      await fetch("/api/jobs/hydrate-descriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: jobId, forceClose: true }),
+      });
+    } catch {
+      // Ignore network error after optimistic removal
+    }
+  };
+
+  const hydratedAttemptedRef = React.useRef<Set<string>>(new Set());
+  const autoBatchHydratingRef = React.useRef<boolean>(false);
+  const attemptedBatchIdsRef = React.useRef<Set<string>>(new Set());
+
   const [selectedJobTitles, setSelectedJobTitles] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
@@ -1256,6 +1337,54 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     });
   }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, selectedJobTitles, selectedCities, activeKpiFilter]);
 
+  useEffect(() => {
+    if (autoBatchHydratingRef.current) return;
+    const pendingVisibleIds = filtered
+      .map((item) => item.job)
+      .filter((j) => j.url && isPlaceholderDescription(j.description) && !attemptedBatchIdsRef.current.has(j.id))
+      .slice(0, 30)
+      .map((j) => j.id);
+    if (pendingVisibleIds.length === 0) return;
+
+    for (const id of pendingVisibleIds) attemptedBatchIdsRef.current.add(id);
+    autoBatchHydratingRef.current = true;
+    fetch("/api/jobs/hydrate-descriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: pendingVisibleIds, limit: 30, pruneStoredErrors: true }),
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        const closedSet = new Set<string>(Array.isArray(res?.closedIds) ? res.closedIds : []);
+        const updateMap = new Map<string, { description: string; salary_range: string | null }>();
+        if (Array.isArray(res?.hydratedUpdates)) {
+          for (const u of res.hydratedUpdates) {
+            updateMap.set(u.id, { description: u.description, salary_range: u.salary_range });
+          }
+        }
+        if (closedSet.size > 0 || updateMap.size > 0) {
+          setLiveJobs((prev) =>
+            prev
+              .filter((item) => !closedSet.has(item.id))
+              .map((item) => {
+                const upd = updateMap.get(item.id);
+                return upd
+                  ? {
+                      ...item,
+                      description: upd.description,
+                      salary_range: upd.salary_range || item.salary_range,
+                    }
+                  : item;
+              })
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        autoBatchHydratingRef.current = false;
+      });
+  }, [filtered]);
+
 
   const kpis = useMemo(() => {
     const total = filtered.length;
@@ -1277,6 +1406,38 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (filtered.length === 0) return null;
     return filtered.find((x) => x.job.id === selectedId) || filtered[0];
   }, [filtered, selectedId, enriched]);
+
+  useEffect(() => {
+    const currentJob = activeItem?.job;
+    if (!currentJob?.id || !currentJob?.url) return;
+    if (!activeItem || !isPlaceholderDescription(currentJob.description)) return;
+    if (hydratedAttemptedRef.current.has(currentJob.id)) return;
+
+    hydratedAttemptedRef.current.add(currentJob.id);
+    setHydratingJobId(currentJob.id);
+
+    fetch("/api/jobs/hydrate-descriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: currentJob.id }),
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.closed) {
+          setLiveJobs((prev) => prev.filter((item) => item.id !== currentJob.id));
+        } else if (res?.description && typeof res.description === "string" && res.description.length > 140) {
+          setLiveJobs((prev) =>
+            prev.map((item) => (item.id === currentJob.id ? { ...item, description: res.description } : item))
+          );
+        } else if (res?.status === "UNAVAILABLE") {
+          setUnavailableJobIds((prev) => ({ ...prev, [currentJob.id]: true }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        setHydratingJobId((prev) => (prev === currentJob.id ? null : prev));
+      });
+  }, [activeItem]);
 
   const atsAudit = useMemo(() => {
     const job = activeItem?.job;
@@ -2839,8 +3000,13 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Original Requisition Description
+                  <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <span>Original Requisition Description</span>
+                    {hydratingJobId === activeItem.job.id && (
+                      <span className="text-[11px] font-semibold text-indigo-600 normal-case animate-pulse">
+                        Fetching full description & verifying live status...
+                      </span>
+                    )}
                   </div>
                   {activeItem.fit.formattedBlocks.length > 0 ? (
                     <div className="space-y-2.5 text-sm text-slate-700 leading-relaxed">
@@ -2849,6 +3015,23 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                           {block}
                         </p>
                       ))}
+                    </div>
+                  ) : hydratingJobId === activeItem.job.id ? (
+                    <p className="text-sm text-indigo-600 font-medium animate-pulse">
+                      Fetching full requisition description & verifying live status from employer portal...
+                    </p>
+                  ) : unavailableJobIds[activeItem.job.id] ? (
+                    <div className="space-y-2">
+                      <p className="text-sm text-slate-600">
+                        This employer portal (such as Workday/Cloudflare) blocks automated description retrieval. Click <strong>Apply Direct</strong> above to open the posting, or mark it closed if it is no longer accepting applications.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleMarkJobClosed(activeItem.job.id)}
+                        className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Mark Closed / Remove
+                      </button>
                     </div>
                   ) : (
                     <p className="text-sm text-slate-600">

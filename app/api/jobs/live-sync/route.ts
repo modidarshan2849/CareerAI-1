@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { validateJobUrl } from "@/lib/linkValidator";
 import { logApiUsage } from "@/lib/usageTelemetry";
 import { canonicalizeJobUrl, buildJobDedupeKey } from "@/lib/jobDeduplication";
+import { decodeHtmlToCleanText } from "@/lib/jobDescriptionExtractor";
 
 export const dynamic = "force-dynamic";
 
@@ -255,7 +256,7 @@ async function fetchGreenhouseBoardsDirect(
   await Promise.all(
     boards.map(async ({ slug, name }) => {
       try {
-        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`, {
+        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`, {
           headers: { "User-Agent": UA, Accept: "application/json" },
           signal: AbortSignal.timeout(6500),
         });
@@ -287,9 +288,9 @@ async function fetchGreenhouseBoardsDirect(
             sponsorship_code: "NOT_SPECIFIED",
             posted_label: "Greenhouse Live",
             salary_range: null,
-            keywords: extractKeywords(title),
+            keywords: extractKeywords(`${title} ${decodeHtmlToCleanText(j?.content).slice(0, 1200)}`),
             source: "Greenhouse Direct",
-            description: `${title} at ${name} (${loc})`,
+            description: decodeHtmlToCleanText(j?.content).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
         }
       } catch {
@@ -431,9 +432,9 @@ async function fetchAshbyBoardsDirect(
             sponsorship_code: "NOT_SPECIFIED",
             posted_label: "Ashby Live",
             salary_range: null,
-            keywords: extractKeywords(title),
+            keywords: extractKeywords(`${title} ${String(j?.descriptionPlain || "").slice(0, 1200)}`),
             source: "Ashby Direct",
-            description: `${title} at ${name} (${loc})`,
+            description: decodeHtmlToCleanText(j?.descriptionPlain || j?.descriptionHtml).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
         }
       } catch {
@@ -672,6 +673,20 @@ async function fetchUsajobsLive(keyword: string, includeItSeries = false): Promi
     return out;
   } catch {
     return [];
+  }
+}
+
+function canonicalizeJobUrlForDedup(rawUrl?: string | null): string {
+  const s = (rawUrl || "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    for (const key of ["source", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gh_src"]) {
+      u.searchParams.delete(key);
+    }
+    return `${u.origin}${u.pathname.replace(/\/+$/, "")}${u.searchParams.toString() ? `?${u.searchParams.toString()}` : ""}`.toLowerCase();
+  } catch {
+    return s.toLowerCase();
   }
 }
 
