@@ -298,7 +298,7 @@ export async function resolveLinkedInRowToDirectAts(row: {
       }
 
       const isTrueEasyApply =
-        /apply-button--easy-apply|onsite-apply|aria-label=["'][^"']*easy apply/i.test(html);
+        /apply-button--easy-apply|onsite-apply|sign-up-modal__outlet[^>]*>[\s\S]{0,120}?Easy Apply|aria-label=["'][^"']*easy apply/i.test(html);
       if (isTrueEasyApply) {
         return {
           kind: "easy_apply",
