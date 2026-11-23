@@ -54,15 +54,6 @@ export async function validateJobUrl(url: string, timeoutMs: number = 4500): Pro
     }
 
     if (res.status >= 200 && res.status < 400) {
-      const bodySample = await res.text().then((t) => t.slice(0, 32000)).catch(() => "");
-      if (bodySample && CLOSED_POSTING_REGEX.test(bodySample)) {
-        return {
-          valid: false,
-          status: 410,
-          finalUrl,
-          reason: "CLOSED_POSTING",
-        };
-      }
       return {
         valid: true,
         status: res.status,

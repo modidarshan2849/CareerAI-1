@@ -1636,7 +1636,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.8.3
+                  v3.8.4
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -2909,19 +2909,6 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                       }`}
                     >
                       {appliedMap[activeItem.job.id] ? "✓ Applied" : "Mark Applied"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextId = filtered.find((x) => x.job.id !== activeItem.job.id)?.job?.id || "";
-                        handleMarkJobClosed(activeItem.job.id);
-                        setSelectedId(nextId);
-                      }}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                      title="Remove if posting link is Not Found or closed"
-                    >
-                      Link Not Found
                     </button>
 
                     <a

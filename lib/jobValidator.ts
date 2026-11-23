@@ -1,3 +1,6 @@
+const AGGREGATOR_HOST_RX =
+  /(jobilize\.com|lensa\.com|talent\.com|jooble\.org|adzuna\.|bebee\.com|learn4good\.com|whatjobs\.com|trabajo\.org|ziprecruiter\.com|simplyhired\.com|snagajob\.com)/i;
+
 const GARBAGE_COMPANY_RX =
   /^(enterprise\s*employer|confidential|unknown|hiring\s*company|company\s*name|n\/?a|none|various|stealth|myworkdayjobs\.com|greenhouse\.io|lever\.co|ashbyhq\.com|linkedin\.com|indeed\.com)$/i;
 
@@ -31,6 +34,14 @@ export function isValidJobMetadata(job: {
     return { valid: false, reason: `invalid_title:${title}` };
   }
   if (!url || !/^https?:\/\//i.test(url)) {
+    return { valid: false, reason: "invalid_url" };
+  }
+  try {
+    const parsedHost = new URL(url).hostname.toLowerCase();
+    if (AGGREGATOR_HOST_RX.test(parsedHost)) {
+      return { valid: false, reason: `aggregator_url:${parsedHost}` };
+    }
+  } catch {
     return { valid: false, reason: "invalid_url" };
   }
   if (SYNTHETIC_DESC_RX.test(desc)) {
