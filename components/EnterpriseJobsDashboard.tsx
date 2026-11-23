@@ -236,7 +236,7 @@ function estimateMilesFromVirginiaBeach(job: JobRecord): { miles: number | null;
   if (typeof job.miles_from_home === "number" && !Number.isNaN(job.miles_from_home)) {
     return {
       miles: job.miles_from_home,
-      label: job.miles_from_home === 0 ? "Remote / 0 mi" : `~${Math.round(job.miles_from_home)} mi`
+      label: job.miles_from_home === 0 ? "Location distance N/A" : `~${Math.round(job.miles_from_home)} mi`
     };
   }
 

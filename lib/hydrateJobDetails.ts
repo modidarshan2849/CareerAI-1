@@ -25,7 +25,7 @@ export function cleanHtmlToText(html: string): string {
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, " ")
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, "\n")
+    .replace(/<\/(?:p|div|li|h[1-6]|tr|section|article)>/gi, "\n")
     .replace(/<li[^>]*>/gi, "• ")
     .replace(/<[^>]+>/g, " ")
     .replace(/[ \t]+/g, " ")
@@ -44,6 +44,80 @@ export interface HydratedJobDetails {
   description: string;
   salary_range?: string | null;
   source: string;
+}
+
+export async function fetchWorkdayJobDescription(rawUrl: string): Promise<HydratedJobDetails | null> {
+  try {
+    const u = new URL(rawUrl);
+    if (!u.hostname.toLowerCase().includes("myworkdayjobs.com")) return null;
+    if (!/\/job\//i.test(u.pathname)) return null;
+
+    const tenant = u.hostname.split(".")[0];
+    const parts = u.pathname.split("/").filter(Boolean);
+    const jobIdx = parts.findIndex((p) => p.toLowerCase() === "job");
+    if (jobIdx < 1 || jobIdx >= parts.length - 1) return null;
+
+    const site =
+      jobIdx >= 2 && /^[a-z]{2}-[A-Z]{2}$/.test(parts[0]) ? parts[1] : parts[jobIdx - 1];
+    const jobSlug = parts.slice(jobIdx + 1).join("/");
+    const apiUrl = `${u.origin}/wday/cxs/${tenant}/${site}/job/${jobSlug}`;
+
+    const res = await fetch(apiUrl, {
+      headers: {
+        "User-Agent": UA,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+
+    const json = await res.json();
+    const info = json?.jobPostingInfo || {};
+    const desc = cleanHtmlToText(info?.jobDescription || "");
+    if (desc.length < 220) return null;
+
+    const sal = extractSalaryFromText(`${info?.title || ""} ${desc}`);
+    return { description: desc, salary_range: sal, source: "workday-cxs" };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchGenericPortalDescription(rawUrl: string): Promise<HydratedJobDetails | null> {
+  try {
+    const u = new URL(rawUrl);
+    if (!/^https?:$/.test(u.protocol)) return null;
+    if (/linkedin\.com/i.test(u.hostname)) return null;
+
+    const res = await fetch(rawUrl, {
+      headers: {
+        "User-Agent": UA,
+        Accept: "text/html,application/xhtml+xml",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+
+    const html = await res.text();
+    const stripped = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
+      .replace(/<header[\s\S]*?<\/header>/gi, " ")
+      .replace(/<footer[\s\S]*?<\/footer>/gi, " ");
+
+    const mainMatch =
+      stripped.match(/<(?:main|article)[^>]*>([\s\S]*?)<\/(?:main|article)>/i) ||
+      stripped.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+
+    const desc = cleanHtmlToText(mainMatch ? mainMatch[1] : stripped);
+    if (desc.length < 260) return null;
+
+    const sal = extractSalaryFromText(desc);
+    return { description: desc, salary_range: sal, source: "portal-html" };
+  } catch {
+    return null;
+  }
 }
 
 export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobDetails | null> {
@@ -65,7 +139,9 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
       if (res.ok) {
         const json = await res.json();
         const found = (json?.jobs || []).find((j: any) => String(j.id) === jobId);
-        const desc = String(found?.descriptionPlain || cleanHtmlToText(found?.descriptionHtml || "")).trim();
+        const desc = String(
+          found?.descriptionPlain || cleanHtmlToText(found?.descriptionHtml || "")
+        ).trim();
         if (desc.length >= 220) {
           const comp = found?.compensationTierSummary || extractSalaryFromText(desc);
           return { description: desc, salary_range: comp || null, source: "ashby-api" };
@@ -73,7 +149,7 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
       }
     }
 
-    // 2. Greenhouse direct or custom domain (including block.xyz?gh_jid=...)
+    // 2. Greenhouse direct or custom domain
     const directGh = url.match(/greenhouse\.io\/([^/?#]+)\/jobs\/(\d+)/i);
     const ghId = directGh?.[2] || u.searchParams.get("gh_jid") || url.match(/\/jobs\/(\d+)/i)?.[1];
     const ghBoard = directGh?.[1] || CUSTOM_GH_BOARDS[host];
@@ -105,7 +181,9 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
         const json = await res.json();
         const rawHtml = [
           json?.description || "",
-          ...(json?.lists || []).map((l: any) => `${l?.text || ""}\n${(l?.content || "").replace(/<li>/gi, "\n• ")}`),
+          ...(json?.lists || []).map(
+            (l: any) => `${l?.text || ""}\n${(l?.content || "").replace(/<li>/gi, "\n• ")}`
+          ),
           json?.additional || "",
         ].join("\n\n");
         const desc = cleanHtmlToText(rawHtml);
@@ -120,43 +198,8 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
   const wd = await fetchWorkdayJobDescription(url);
   if (wd) return wd;
 
+  const portal = await fetchGenericPortalDescription(url);
+  if (portal) return portal;
+
   return null;
 }
-
-export async function fetchWorkdayJobDescription(rawUrl: string): Promise<HydratedJobDetails | null> {
-  try {
-    const u = new URL(rawUrl);
-    if (!u.hostname.toLowerCase().includes("myworkdayjobs.com")) return null;
-    if (!/\/job\//i.test(u.pathname)) return null;
-
-    const tenant = u.hostname.split(".")[0];
-    const parts = u.pathname.split("/").filter(Boolean);
-    const jobIdx = parts.findIndex((p) => p.toLowerCase() === "job");
-    if (jobIdx < 1 || jobIdx >= parts.length - 1) return null;
-
-    // Handle optional locale prefix like /en-US/External/job/...
-    const site = jobIdx >= 2 && /^[a-z]{2}-[A-Z]{2}$/.test(parts[0]) ? parts[1] : parts[jobIdx - 1];
-    const jobSlug = parts.slice(jobIdx + 1).join("/");
-    const apiUrl = `${u.origin}/wday/cxs/${tenant}/${site}/job/${jobSlug}`;
-
-    const res = await fetch(apiUrl, {
-      headers: {
-        "User-Agent": UA,
-        Accept: "application/json",
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return null;
-
-    const json = await res.json();
-    const info = json?.jobPostingInfo || {};
-    const desc = cleanHtmlToText(info?.jobDescription || "");
-    if (desc.length < 220) return null;
-
-    const sal = extractSalaryFromText(`${info?.title || ""} ${desc}`);
-    return { description: desc, salary_range: sal, source: "workday-cxs" };
-  } catch {
-    return null;
-  }
-}
-
