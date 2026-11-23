@@ -1285,11 +1285,19 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const isExpiringSoon = (job: JobRecord): boolean => {
     const raw = (job as any)?.closing_date || (job as any)?.expires_at || (job as any)?.close_date || "";
     const text = String(raw).trim();
-    if (!text || /open until filled|n\/a|not specified/i.test(text)) return false;
-    const ts = Date.parse(text);
-    if (Number.isNaN(ts)) return false;
-    const daysLeft = (ts - Date.now()) / 86400000;
-    return daysLeft >= 0 && daysLeft <= 7;
+    if (text && !/open until filled|n\/a|not specified/i.test(text)) {
+      const ts = Date.parse(text);
+      if (!Number.isNaN(ts)) {
+        const daysLeft = (ts - Date.now()) / 86400000;
+        if (daysLeft >= 0 && daysLeft <= 7) return true;
+      }
+    }
+    const ageSource = (job as any)?.first_seen_at || (job as any)?.posted_at || (job as any)?.created_at;
+    if (!ageSource) return false;
+    const ageMs = Date.parse(String(ageSource));
+    if (!Number.isFinite(ageMs)) return false;
+    const ageDays = (Date.now() - ageMs) / 86400000;
+    return ageDays >= 21 && ageDays < 30;
   };
 
   const isStale30d = (job: JobRecord): boolean => {
@@ -1739,7 +1747,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.15
+                  v3.9.16
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
