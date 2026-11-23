@@ -1651,7 +1651,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.4
+                  v3.9.5
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -2871,7 +2871,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
             {/* Right Detail Inspector */}
             {activeItem && (
-              <div role="button" tabIndex={0} onClick={() => setActiveKpiFilter((prev) => (prev === "REMOTE" ? "ALL" : "REMOTE"))} className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-4 lg:sticky lg:top-32 max-h-[calc(100vh-255px)] overflow-y-auto">
+              <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-4 lg:sticky lg:top-32 max-h-[calc(100vh-255px)] overflow-y-auto">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
                   <div className="space-y-1 max-w-xl">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
