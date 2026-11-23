@@ -1404,7 +1404,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const activeItem = useMemo(() => {
     if (filtered.length === 0) return null;
-    return filtered.find((x) => x.job.id === selectedId) || filtered[0];
+    const matched = filtered.find((x) => x.job.id === selectedId);
+    return matched || filtered[0] || null;
   }, [filtered, selectedId, enriched]);
 
   useEffect(() => {
@@ -1424,7 +1425,14 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       .then((r) => r.json())
       .then((res) => {
         if (res?.closed) {
-          setLiveJobs((prev) => prev.filter((item) => item.id !== currentJob.id));
+          setLiveJobs((prev) => {
+            const remaining = prev.filter((item) => item.id !== currentJob.id);
+            if (selectedId === currentJob.id) {
+              const nextJob = remaining.find((r) => r.id !== currentJob.id);
+              setSelectedId(nextJob ? nextJob.id : "");
+            }
+            return remaining;
+          });
         } else if (res?.description && typeof res.description === "string" && res.description.length > 140) {
           setLiveJobs((prev) =>
             prev.map((item) => (item.id === currentJob.id ? { ...item, description: res.description } : item))
@@ -2901,6 +2909,19 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                       }`}
                     >
                       {appliedMap[activeItem.job.id] ? "✓ Applied" : "Mark Applied"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextId = filtered.find((x) => x.job.id !== activeItem.job.id)?.job?.id || "";
+                        handleMarkJobClosed(activeItem.job.id);
+                        setSelectedId(nextId);
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                      title="Remove if posting link is Not Found or closed"
+                    >
+                      Link Not Found
                     </button>
 
                     <a
