@@ -1,4 +1,4 @@
-import { isValidJobMetadata, verifyLiveJobStatus } from "@/lib/jobValidator";
+import { isValidJobMetadata, resolveLinkedInRowToDirectAts, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { extractSalaryRangeFromText, inspectAndFetchJobPosting, isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     if (jobId) {
       const { data: row, error } = await supabase
         .from("verified_jobs")
-        .select("id, title, url, description, salary_range")
+        .select("id, company, title, url, source, description, salary_range")
         .eq("id", jobId)
         .maybeSingle();
 
@@ -45,8 +45,61 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
       }
 
+      // Always verify live URL liveness & upgrade LinkedIn external links to direct ATS URLs on selection
+      let activeUrl = String(row.url || "").trim();
+      let upgradedUrl: string | null = null;
+      let upgradedSource: string | null = null;
+
+      if (/linkedin\.com\/jobs\/view\//i.test(activeUrl)) {
+        const resolved = await resolveLinkedInRowToDirectAts({
+          company: row.company || "",
+          title: row.title || "",
+          url: activeUrl,
+        });
+        if (resolved.kind === "closed") {
+          await supabase
+            .from("verified_jobs")
+            .update({ is_active: false, last_verified_at: new Date().toISOString() })
+            .eq("id", row.id);
+          return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
+        }
+        if (resolved.kind === "direct_ats" && resolved.directUrl) {
+          activeUrl = resolved.directUrl;
+          upgradedUrl = resolved.directUrl;
+          upgradedSource = resolved.sourceLabel || "LinkedIn Direct ATS";
+        }
+      }
+
+      const liveCheck = await verifyLiveJobStatus(activeUrl);
+      if (liveCheck.status === "CLOSED") {
+        await supabase
+          .from("verified_jobs")
+          .update({ is_active: false, last_verified_at: new Date().toISOString() })
+          .eq("id", row.id);
+        return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
+      }
+
+      if (upgradedUrl) {
+        await supabase
+          .from("verified_jobs")
+          .update({
+            url: upgradedUrl,
+            ...(upgradedSource ? { source: upgradedSource } : {}),
+            last_verified_at: new Date().toISOString(),
+          })
+          .eq("id", row.id);
+      }
+
       if (!isPlaceholderDescription(row.description)) {
-        return NextResponse.json({ ok: true, id: row.id, status: "OK", description: row.description, updated: false });
+        return NextResponse.json({
+          ok: true,
+          id: row.id,
+          status: "OK",
+          description: row.description,
+          url: upgradedUrl || activeUrl,
+          source: upgradedSource || row.source,
+          updated: Boolean(upgradedUrl),
+        });
       }
 
       const outcome = await inspectAndFetchJobPosting(row.url || "");

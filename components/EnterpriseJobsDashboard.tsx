@@ -1433,9 +1433,18 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             }
             return remaining;
           });
-        } else if (res?.description && typeof res.description === "string" && res.description.length > 140) {
+        } else if (res?.url || (res?.description && typeof res.description === "string" && res.description.length > 140)) {
           setLiveJobs((prev) =>
-            prev.map((item) => (item.id === currentJob.id ? { ...item, description: res.description } : item))
+            prev.map((item) =>
+              item.id === currentJob.id
+                ? {
+                    ...item,
+                    ...(res.description && res.description.length > 140 ? { description: res.description } : {}),
+                    ...(res.url ? { url: res.url } : {}),
+                    ...(res.source ? { source: res.source } : {}),
+                  }
+                : item
+            )
           );
         } else if (res?.status === "UNAVAILABLE") {
           setUnavailableJobIds((prev) => ({ ...prev, [currentJob.id]: true }));
@@ -1636,7 +1645,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.8.4
+                  v3.8.5
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">

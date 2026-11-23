@@ -221,3 +221,128 @@ export async function verifyLiveJobStatus(rawUrl: string): Promise<{
     return { status: "UNKNOWN" };
   }
 }
+
+
+const ATS_HOST_RX =
+  /(myworkdayjobs\.com|greenhouse\.io|ashbyhq\.com|lever\.co|smartrecruiters\.com|icims\.com|taleo\.net|jobvite\.com|bamboohr\.com|workable\.com|brassring\.com|usajobs\.gov|careers\.|jobs\.)/i;
+
+function appendLinkedInSourceParam(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    if (!u.searchParams.has("source")) u.searchParams.set("source", "LinkedIn");
+    return u.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+export async function resolveLinkedInRowToDirectAts(row: {
+  company: string;
+  title: string;
+  url: string;
+}): Promise<{
+  kind: "direct_ats" | "easy_apply" | "closed" | "unresolved";
+  directUrl?: string;
+  description?: string;
+  sourceLabel?: string;
+}> {
+  const rawUrl = String(row?.url || "").trim();
+  const idMatch = rawUrl.match(/linkedin\.com\/jobs\/view\/(?:[^/?#]+-)?(\d{6,})/i);
+  if (!idMatch) return { kind: "unresolved" };
+
+  let guestBlocked = false;
+  try {
+    const res = await fetch(
+      `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${idMatch[1]}`,
+      {
+        headers: {
+          "User-Agent": UA,
+          Accept: "text/html,application/xhtml+xml",
+          Referer: "https://www.linkedin.com/jobs/search/",
+        },
+        signal: AbortSignal.timeout(5500),
+      }
+    );
+
+    if (res.status === 404 || res.status === 410) {
+      return { kind: "closed" };
+    }
+
+    if (res.ok) {
+      const html = await res.text();
+      if (CLOSED_TEXT_RX.test(html) || html.includes("closed-job")) {
+        return { kind: "closed" };
+      }
+
+      const descMatch =
+        html.match(/<div[^>]*class=["'][^"']*show-more-less-html__markup[^"']*["'][^>]*>([\s\S]*?)<\/div>/i) ||
+        html.match(/<section[^>]*class=["'][^"']*description[^"']*["'][^>]*>([\s\S]*?)<\/section>/i);
+      const description = descMatch?.[1] ? stripHtml(descMatch[1]) : "";
+
+      const applyMatch = html.match(
+        /<code[^>]*id=["']applyUrl["'][^>]*><!--"?(https?:\/\/[^"<>\s]+)"?--><\/code>/i
+      );
+      if (applyMatch?.[1]) {
+        const decoded = applyMatch[1].replace(/&amp;/g, "&");
+        const parsed = new URL(decoded);
+        const inner = parsed.searchParams.get("url");
+        const external = inner ? decodeURIComponent(inner) : decoded;
+        if (external && !external.includes("linkedin.com")) {
+          return {
+            kind: "direct_ats",
+            directUrl: appendLinkedInSourceParam(external),
+            description,
+            sourceLabel: "LinkedIn Direct ATS",
+          };
+        }
+      }
+
+      if (html.includes("topcard") || description.length > 100) {
+        return {
+          kind: "easy_apply",
+          description,
+          sourceLabel: "LinkedIn Easy Apply",
+        };
+      }
+    } else if (res.status === 429 || res.status === 999 || res.status === 403) {
+      guestBlocked = true;
+    }
+  } catch {
+    guestBlocked = true;
+  }
+
+  const serperKey = process.env.SERPER_API_KEY || "";
+  if (guestBlocked && serperKey && row.company && row.title) {
+    try {
+      const cleanTitle = row.title.replace(/\s*[-–|]\s*(remote|hybrid|onsite).*$/i, "").trim();
+      const q = `(site:myworkdayjobs.com OR site:greenhouse.io OR site:ashbyhq.com OR site:lever.co OR site:smartrecruiters.com OR site:icims.com) "${row.company}" "${cleanTitle}"`;
+      const sRes = await fetch("https://google.serper.dev/search", {
+        method: "POST",
+        headers: {
+          "X-API-KEY": serperKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ q, num: 5 }),
+        signal: AbortSignal.timeout(5500),
+      });
+      if (sRes.ok) {
+        const sJson = await sRes.json().catch(() => null);
+        const hit = (sJson?.organic || []).find(
+          (item: { link?: string }) =>
+            typeof item?.link === "string" &&
+            !item.link.includes("linkedin.com") &&
+            ATS_HOST_RX.test(item.link)
+        );
+        if (hit?.link) {
+          return {
+            kind: "direct_ats",
+            directUrl: appendLinkedInSourceParam(hit.link),
+            sourceLabel: "LinkedIn Direct ATS",
+          };
+        }
+      }
+    } catch {}
+  }
+
+  return { kind: "unresolved" };
+}
