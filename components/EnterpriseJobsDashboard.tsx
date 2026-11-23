@@ -1,3 +1,4 @@
+import { parseSalaryRange } from "@/lib/hydrateJobDetails";
 "use client";
 import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 
@@ -1311,6 +1312,18 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     return ages[idx];
   }, [roleScopedJobs]);
 
+    const matchesSalaryFilter = (job: JobRecord, minFilter?: number | null, maxFilter?: number | null): boolean => {
+    if (!minFilter && !maxFilter) return true;
+    const rawSal = (job as any)?.salary_range || (job as any)?.salary || "";
+    const parsed = parseSalaryRange(String(rawSal));
+    const low = parsed.min ?? parsed.max;
+    const high = parsed.max ?? parsed.min;
+    if (low === null && high === null) return false;
+    if (minFilter && (high ?? 0) < minFilter) return false;
+    if (maxFilter && (low ?? Infinity) > maxFilter) return false;
+    return true;
+  };
+
   const isExpiringSoon = (job: JobRecord): boolean => {
     const raw = (job as any)?.closing_date || (job as any)?.expires_at || (job as any)?.close_date || "";
     const text = String(raw).trim();
@@ -1776,7 +1789,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v4.1.0
+                  v4.2.0
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">

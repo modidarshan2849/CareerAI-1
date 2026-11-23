@@ -40,6 +40,88 @@ export function extractSalaryFromText(text: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+
+export interface ParsedSalaryRange {
+  min: number | null;
+  max: number | null;
+  formatted: string | null;
+}
+
+function normalizeSalaryToken(raw: string, assumeThousands = false): number | null {
+  const cleaned = String(raw || "")
+    .replace(/[$,s]/g, "")
+    .trim();
+  if (!cleaned) return null;
+
+  const hasK = /k$/i.test(cleaned);
+  const num = Number(cleaned.replace(/k$/i, ""));
+  if (!Number.isFinite(num) || num <= 0) return null;
+
+  if (hasK) return Math.round(num * 1000);
+  if (assumeThousands && num < 1000) return Math.round(num * 1000);
+  return Math.round(num);
+}
+
+function formatCompactK(val: number): string {
+  if (val >= 1000) {
+    const kVal = val / 1000;
+    return Number.isInteger(kVal) ? `$${kVal}k` : `$${kVal.toFixed(1)}k`;
+  }
+  return `$${val.toLocaleString("en-US")}`;
+}
+
+export function parseSalaryRange(input?: string | null): ParsedSalaryRange {
+  const text = String(input || "").trim();
+  if (!text) return { min: null, max: null, formatted: null };
+
+  const rangeMatch = text.match(/\$?\s*([\d,]+(?:\.\d+)?\s*[kK]?)\s*(?:[-–—]|to)\s*\$?\s*([\d,]+(?:\.\d+)?\s*[kK]?)/i);
+
+  if (rangeMatch) {
+    const minHasK = /[kK]$/.test(rangeMatch[1].trim());
+    const maxHasK = /[kK]$/.test(rangeMatch[2].trim());
+    const assumeK = minHasK || maxHasK;
+
+    let minVal = normalizeSalaryToken(rangeMatch[1], assumeK);
+    let maxVal = normalizeSalaryToken(rangeMatch[2], assumeK);
+
+    if (minVal && maxVal && minVal > maxVal) {
+      const tmp = minVal;
+      minVal = maxVal;
+      maxVal = tmp;
+    }
+
+    if (minVal && maxVal) {
+      return {
+        min: minVal,
+        max: maxVal,
+        formatted: `${formatCompactK(minVal)} – ${formatCompactK(maxVal)}`,
+      };
+    }
+    if (minVal) {
+      return {
+        min: minVal,
+        max: minVal,
+        formatted: formatCompactK(minVal),
+      };
+    }
+  }
+
+  const singleMatch = text.match(/\$\s*([\d,]+(?:\.\d+)?\s*[kK]?)|([\d,]{2,3}\s*[kK])/i);
+  if (singleMatch) {
+    const token = singleMatch[1] || singleMatch[2];
+    const val = normalizeSalaryToken(token, false);
+    if (val) {
+      return {
+        min: val,
+        max: val,
+        formatted: formatCompactK(val),
+      };
+    }
+  }
+
+  return { min: null, max: null, formatted: text };
+}
+
 export interface HydratedJobDetails {
   description: string;
   salary_range?: string | null;
