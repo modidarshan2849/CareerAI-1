@@ -1,3 +1,4 @@
+import { hydrateFromKnownApis } from "@/lib/hydrateJobDetails";
 import { isValidJobMetadata, resolveLinkedInRowToDirectAts, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -5,6 +6,17 @@ import { extractSalaryRangeFromText, inspectAndFetchJobPosting, isPlaceholderDes
 import { CLOSED_POSTING_REGEX, ERROR_REDIRECT_URL_REGEX } from "@/lib/linkValidator";
 
 export const dynamic = "force-dynamic";
+
+
+async function tryHydrateRowWithApi(supabase: any, job: any): Promise<boolean> {
+  if (!job?.id || !job?.url) return false;
+  const apiData = await hydrateFromKnownApis(job.url);
+  if (!apiData || !apiData.description || apiData.description.length < 220) return false;
+  const patch: Record<string, any> = { description: apiData.description };
+  if (apiData.salary_text && !job.salary_text) patch.salary_text = apiData.salary_text;
+  const { error } = await supabase.from("verified_jobs").update(patch).eq("id", job.id);
+  return !error;
+}
 
 export async function POST(req: NextRequest) {
   try {
