@@ -1,5 +1,5 @@
-import { parseSalaryRange } from "@/lib/hydrateJobDetails";
 "use client";
+import { parseSalaryRange } from "@/lib/hydrateJobDetails";
 import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 
 import React, { useEffect, useMemo, useState } from "react";
