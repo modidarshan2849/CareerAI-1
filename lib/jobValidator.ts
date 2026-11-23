@@ -79,11 +79,13 @@ export async function verifyLiveJobStatus(rawUrl: string): Promise<{
         const site = parts[jobIdx - 1];
         const jobPath = parts.slice(jobIdx).join("/");
         const cxsUrl = `https://${host}/wday/cxs/${tenant}/${site}/${jobPath}`;
+        const refererToUse = urlStr;
         const res = await fetch(cxsUrl, {
           headers: {
             "User-Agent": UA,
             Accept: "application/json",
             "Content-Type": "application/json",
+            Referer: refererToUse,
           },
           signal: AbortSignal.timeout(6500),
         });
