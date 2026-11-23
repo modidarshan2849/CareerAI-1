@@ -11,7 +11,7 @@ const SYNTHETIC_DESC_RX =
   /(blocks automated description retrieval|click apply direct above to open the posting|unable to retrieve job description|javascript is required to view|enable cookies to continue)/i;
 
 const CLOSED_TEXT_RX =
-  /(no longer accepting applications|this job is no longer available|the page you are looking for doesn['’]?t exist|job posting is closed|requisition has been closed|position has been filled|error 404)/i;
+  /(not\s+currently\s+accepting\s+applications|no\s+longer\s+accepting\s+applications|applications\s+are\s+closed|this\s+job\s+is\s+no\s+longer\s+available|the\s+page\s+you\s+are\s+looking\s+for\s+doesn['’]?t\s+exist|job\s+posting\s+is\s+closed|requisition\s+has\s+been\s+closed|position\s+has\s+been\s+filled|closed-job|error\s+404)/i;
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -297,7 +297,9 @@ export async function resolveLinkedInRowToDirectAts(row: {
         }
       }
 
-      if (html.includes("topcard") || description.length > 100) {
+      const isTrueEasyApply =
+        /apply-button--easy-apply|onsite-apply|aria-label=["'][^"']*easy apply/i.test(html);
+      if (isTrueEasyApply) {
         return {
           kind: "easy_apply",
           description,
