@@ -296,6 +296,32 @@ function isLinkedInDirectAts(job: JobRecord): boolean {
   }
 }
 
+function normalizeDollarSalaryLabel(raw?: string | null): string {
+  const txt = String(raw || "").trim();
+  if (!txt || /^(not available|not specified|n\/a|none|—|-|salary not listed)$/i.test(txt)) {
+    return "Salary not listed";
+  }
+
+  const parsed = parseSalaryRange(txt);
+  if (parsed && typeof parsed.min === "number" && typeof parsed.max === "number") {
+    const fmt = (n: number) => {
+      if (n >= 1000) {
+        const k = n / 1000;
+        return Number.isInteger(k) ? `${k}k` : `${k.toFixed(1)}k`;
+      }
+      return `${n.toLocaleString("en-US")}`;
+    };
+    return parsed.min === parsed.max ? fmt(parsed.min) : `${fmt(parsed.min)} – ${fmt(parsed.max)}`;
+  }
+
+  return txt
+    .replace(/\s*-\s*|\s*[–—]\s*/g, " – ")
+    .replace(/(^|[\s(–—~])(\d+(?:,\d{3})*(?:\.\d+)?\s*[kK]?)(?=$|[\s)–—a-zA-Z])/g, (_m, prefix, numToken) => {
+      const cleanToken = String(numToken).trim();
+      return cleanToken.startsWith("$") ? `${prefix}${cleanToken}` : `${prefix}${cleanToken}`;
+    });
+}
+
 function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number | null } {
   const combinedSource = [job.salary_range, job.description].filter(Boolean).join("\n");
   const rawPrimary = (job.salary_range || "").trim();
@@ -352,13 +378,13 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
   const cleanLabel = !rawCandidate || /^(not available|not specified|n\/a|none|—|-)$/i.test(rawCandidate)
     ? "Salary not listed"
     : (parsedRange.formatted || rawCandidate);
-  return { label: cleanLabel || rawPrimary, minAnnual: null };
+  return { label: normalizeDollarSalaryLabel(cleanLabel || rawPrimary), minAnnual: null };
   }
 
   const parsedFromDesc = parseFromText(combinedSource);
   if (parsedFromDesc) return parsedFromDesc;
 
-  return { label: "Not available", minAnnual: null };
+  return { label: normalizeDollarSalaryLabel("Not available"), minAnnual: null };
 }
 
 function getRoleTrack(title: string): "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST" {
@@ -1481,7 +1507,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       }
 
       if (q) {
-        const hay = `${job.title || ""} ${job.company || ""} ${job.location || ""} ${job.req_id || ""} ${fit.salaryLabel} ${fit.formattedBlocks.join(" ")}`.toLowerCase();
+        const hay = `${job.title || ""} ${job.company || ""} ${job.location || ""} ${job.req_id || ""} ${normalizeDollarSalaryLabel(fit.salaryLabel)} ${fit.formattedBlocks.join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -3007,7 +3033,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                         <div className="text-xs text-slate-500 mt-0.5 truncate">
                           {job.location || "United States"}{fit.distanceLabel ? ` (${fit.distanceLabel})` : ""} •{" "}
                           {job.work_mode || (job.is_remote ? "Remote" : "Hybrid")} •{" "}
-                          <span className="font-semibold text-slate-700">{fit.salaryLabel}</span>
+                          <span className="font-semibold text-slate-700">{normalizeDollarSalaryLabel(fit.salaryLabel)}</span>
                         </div>
                       </div>
 
