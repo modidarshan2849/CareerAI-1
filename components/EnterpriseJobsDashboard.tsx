@@ -784,7 +784,24 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [hideGreenCard, setHideGreenCard] = useState<boolean>(false);
   const [hideMandatoryMasters, setHideMandatoryMasters] = useState<boolean>(false);
   const [hideStale30d, setHideStale30d] = useState<boolean>(false);
-  const [freshnessFilter, setFreshnessFilter] = useState<"ALL" | "24H" | "48H" | "EXPIRING">("ALL");
+  const [freshnessFilter, setFreshnessFilter] = useState<"ALL" | "NEW" | "24H" | "48H" | "EXPIRING">("ALL");
+  const [newJobStamps, setNewJobStamps] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("careerai_new_job_stamps_v1");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) || {};
+      const cutoff = Date.now() - 48 * 3600000;
+      const pruned: Record<string, number> = {};
+      for (const [id, ts] of Object.entries(parsed)) {
+        if (typeof ts === "number" && ts >= cutoff) pruned[id] = ts;
+      }
+      setNewJobStamps(pruned);
+      window.localStorage.setItem("careerai_new_job_stamps_v1", JSON.stringify(pruned));
+    } catch {}
+  }, []);
+
   const [hydratingJobId, setHydratingJobId] = useState<string | null>(null);
   const [unavailableJobIds, setUnavailableJobIds] = useState<Record<string, boolean>>({});
     const handleMarkJobClosed = async (jobId: string) => {
@@ -1210,6 +1227,34 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const fortune500Count = useMemo(() => roleScopedJobs.filter((x) => x.fit.isFortune500).length, [roleScopedJobs]);
 
+
+  const recordNewlySyncedJobs = (jobsList: JobRecord[], explicitNewIds?: string[]) => {
+    const now = Date.now();
+    setNewJobStamps((prev) => {
+      const cutoff = now - 48 * 3600000;
+      const next: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (typeof v === "number" && v >= cutoff) next[k] = v;
+      }
+      if (Array.isArray(explicitNewIds) && explicitNewIds.length > 0) {
+        for (const id of explicitNewIds) {
+          if (id) next[String(id)] = now;
+        }
+      } else {
+        for (const j of jobsList || []) {
+          if (j?.id && !next[String(j.id)]) {
+            const ageHrs = (now - Date.parse(String((j as any).first_seen_at || (j as any).created_at || ""))) / 3600000;
+            if (!Number.isFinite(ageHrs) || ageHrs <= 1) next[String(j.id)] = now;
+          }
+        }
+      }
+      try {
+        window.localStorage.setItem("careerai_new_job_stamps_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   const isPostedWithinHours = (job: JobRecord, hours: number): boolean => {
     const raw = (job as any)?.posted_at || (job as any)?.posted_date || (job as any)?.date_posted || (job as any)?.first_seen_at || (job as any)?.created_at || "";
     const text = String(raw).trim();
@@ -1223,6 +1268,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (!Number.isNaN(ts)) {
       const diffHrs = (Date.now() - ts) / 3600000;
       return diffHrs >= -2 && diffHrs <= hours;
+    }
+    return false;
+  };
+
+
+  const isFreshNew = (job: JobRecord): boolean => {
+    const id = String(job?.id || "");
+    const stampedAt = id ? newJobStamps[id] : undefined;
+    if (typeof stampedAt === "number") {
+      return (Date.now() - stampedAt) / 3600000 <= 24;
     }
     return false;
   };
@@ -1303,6 +1358,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
     if (hideMandatoryMasters && classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY") return false;
     if (hideStale30d && isStale30d(job)) return false;
+    if (freshnessFilter === "NEW" && !isFreshNew(job)) return false;
     if (freshnessFilter === "24H" && !isPostedWithinHours(job, 24)) return false;
     if (freshnessFilter === "48H" && !isPostedWithinHours(job, 48)) return false;
     if (freshnessFilter === "EXPIRING" && !isExpiringSoon(job)) return false;
@@ -1367,7 +1423,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
       return true;
     });
-  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, selectedJobTitles, selectedCities, activeKpiFilter]);
+  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter]);
 
   useEffect(() => {
     if (autoBatchHydratingRef.current) return;
@@ -1683,7 +1739,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.14
+                  v3.9.15
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -2169,6 +2225,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 {(
                   [
                     { id: "ALL", label: "All" },
+                    { id: "NEW", label: "New" },
                     { id: "24H", label: "<24h" },
                     { id: "48H", label: "<48h" },
                     { id: "EXPIRING", label: "Expiring Soon" },
