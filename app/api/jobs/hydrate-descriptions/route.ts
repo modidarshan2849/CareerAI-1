@@ -1,3 +1,4 @@
+import { isValidJobMetadata, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { extractSalaryRangeFromText, inspectAndFetchJobPosting, isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";

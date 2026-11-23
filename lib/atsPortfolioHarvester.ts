@@ -1,3 +1,4 @@
+import { isValidJobMetadata } from "@/lib/jobValidator";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -439,6 +440,7 @@ export async function runPortfolioSync(options?: {
       const combined = `${j.title} ${j.location}`;
       if (NON_US_RX.test(combined)) return false;
       if (EXCLUDE_ROLE_RX.test(j.title)) return false;
+      if (!isValidJobMetadata(j).valid) return false;
       return ROLE_FILTER_RX.test(j.title);
     });
 
