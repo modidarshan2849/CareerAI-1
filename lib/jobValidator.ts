@@ -173,6 +173,38 @@ export async function verifyLiveJobStatus(rawUrl: string): Promise<{
       return { status: "UNKNOWN" };
     }
 
+    const ghParamId = u.searchParams.get("gh_jid");
+    if (ghParamId && /^\d{5,}$/.test(ghParamId)) {
+      const orgSlug = host.replace(/^www\./, "").split(".")[0];
+      try {
+        const ghRes = await fetch(
+          `https://boards-api.greenhouse.io/v1/boards/${orgSlug}/jobs/${ghParamId}`,
+          { signal: AbortSignal.timeout(5000) }
+        );
+        if (ghRes.status === 404 || ghRes.status === 410) return { status: "CLOSED" };
+        if (ghRes.ok) {
+          const gData = await ghRes.json().catch(() => null);
+          if (gData?.id) return { status: "OPEN", title: gData.title };
+        }
+      } catch {}
+    }
+
+    if (/\/(careers|jobs|positions)\/[^/]+/i.test(u.pathname)) {
+      try {
+        const pageRes = await fetch(urlStr, {
+          headers: { "User-Agent": UA, Accept: "text/html" },
+          signal: AbortSignal.timeout(5500),
+          redirect: "follow",
+        });
+        if (pageRes.status === 404 || pageRes.status === 410) return { status: "CLOSED" };
+        if (pageRes.ok) {
+          const html = await pageRes.text();
+          if (CLOSED_TEXT_RX.test(html)) return { status: "CLOSED" };
+          return { status: "OPEN" };
+        }
+      } catch {}
+    }
+
     return { status: "UNKNOWN" };
   } catch {
     return { status: "UNKNOWN" };
