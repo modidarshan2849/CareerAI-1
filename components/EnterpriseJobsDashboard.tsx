@@ -1412,9 +1412,13 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, [filtered, selectedId]);
 
   const activeItem = useMemo(() => {
-    if (filtered.length === 0) return null;
-    const matched = filtered.find((x) => x.job.id === selectedId);
-    return matched || filtered[0] || null;
+    if (selectedId) {
+      const inFiltered = filtered.find((x) => x.job.id === selectedId);
+      if (inFiltered) return inFiltered;
+      const inEnriched = enriched.find((x) => x.job.id === selectedId);
+      if (inEnriched) return inEnriched;
+    }
+    return filtered[0] || null;
   }, [filtered, selectedId, enriched]);
 
   useEffect(() => {
@@ -1647,7 +1651,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.3
+                  v3.9.4
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
