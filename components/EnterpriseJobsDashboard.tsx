@@ -1244,7 +1244,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         for (const j of jobsList || []) {
           if (j?.id && !next[String(j.id)]) {
             const ageHrs = (now - Date.parse(String((j as any).first_seen_at || (j as any).created_at || ""))) / 3600000;
-            if (!Number.isFinite(ageHrs) || ageHrs <= 1) next[String(j.id)] = now;
+            if (!Number.isFinite(ageHrs) || ageHrs <= 24) next[String(j.id)] = now;
           }
         }
       }
@@ -1274,10 +1274,21 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
 
   const isFreshNew = (job: JobRecord): boolean => {
+    if (!job || (job as any)?.is_active === false || (job as any)?.applied === true) {
+      return false;
+    }
     const id = String(job?.id || "");
     const stampedAt = id ? newJobStamps[id] : undefined;
     if (typeof stampedAt === "number") {
       return (Date.now() - stampedAt) / 3600000 <= 24;
+    }
+    const firstSeenRaw = (job as any)?.first_seen_at;
+    if (firstSeenRaw) {
+      const ms = Date.parse(String(firstSeenRaw));
+      if (Number.isFinite(ms)) {
+        const ageHours = (Date.now() - ms) / 3600000;
+        if (ageHours >= 0 && ageHours <= 48) return true;
+      }
     }
     return false;
   };
@@ -1765,7 +1776,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.20
+                  v4.1.0
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
