@@ -784,6 +784,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [hideGreenCard, setHideGreenCard] = useState<boolean>(false);
   const [hideMandatoryMasters, setHideMandatoryMasters] = useState<boolean>(false);
   const [hideStale30d, setHideStale30d] = useState<boolean>(false);
+  const [freshnessFilter, setFreshnessFilter] = useState<"ALL" | "24H" | "48H" | "EXPIRING">("ALL");
   const [hydratingJobId, setHydratingJobId] = useState<string | null>(null);
   const [unavailableJobIds, setUnavailableJobIds] = useState<Record<string, boolean>>({});
     const handleMarkJobClosed = async (jobId: string) => {
@@ -1209,6 +1210,33 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const fortune500Count = useMemo(() => roleScopedJobs.filter((x) => x.fit.isFortune500).length, [roleScopedJobs]);
 
+  const isPostedWithinHours = (job: JobRecord, hours: number): boolean => {
+    const raw = (job as any)?.posted_at || (job as any)?.posted_date || (job as any)?.date_posted || (job as any)?.first_seen_at || (job as any)?.created_at || "";
+    const text = String(raw).trim();
+    if (!text) return false;
+    if (/just now|today|minutes? ago|mins? ago/i.test(text)) return true;
+    const hrMatch = text.match(/(\d+)\s*(?:h|hr|hrs|hour|hours)\s*ago/i);
+    if (hrMatch) return Number(hrMatch[1]) <= hours;
+    const dayMatch = text.match(/(\d+)\s*(?:d|day|days)\s*ago/i);
+    if (dayMatch) return Number(dayMatch[1]) * 24 <= hours;
+    const ts = Date.parse(text);
+    if (!Number.isNaN(ts)) {
+      const diffHrs = (Date.now() - ts) / 3600000;
+      return diffHrs >= -2 && diffHrs <= hours;
+    }
+    return false;
+  };
+
+  const isExpiringSoon = (job: JobRecord): boolean => {
+    const raw = (job as any)?.closing_date || (job as any)?.expires_at || (job as any)?.close_date || "";
+    const text = String(raw).trim();
+    if (!text || /open until filled|n\/a|not specified/i.test(text)) return false;
+    const ts = Date.parse(text);
+    if (Number.isNaN(ts)) return false;
+    const daysLeft = (ts - Date.now()) / 86400000;
+    return daysLeft >= 0 && daysLeft <= 7;
+  };
+
   const isStale30d = (job: JobRecord): boolean => {
     const rawDate = (job as any).first_seen_at || (job as any).posted_at || (job as any).created_at;
     if (!rawDate) return false;
@@ -1275,6 +1303,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
     if (hideMandatoryMasters && classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY") return false;
     if (hideStale30d && isStale30d(job)) return false;
+    if (freshnessFilter === "24H" && !isPostedWithinHours(job, 24)) return false;
+    if (freshnessFilter === "48H" && !isPostedWithinHours(job, 48)) return false;
+    if (freshnessFilter === "EXPIRING" && !isExpiringSoon(job)) return false;
     if (selectedJobTitles.length > 0) {
       const jt = (job.title || "").toLowerCase();
       if (!selectedJobTitles.some((sel) => jt.includes(sel.toLowerCase()))) return false;
@@ -1336,7 +1367,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
       return true;
     });
-  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, selectedJobTitles, selectedCities, activeKpiFilter]);
+  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, selectedJobTitles, selectedCities, activeKpiFilter]);
 
   useEffect(() => {
     if (autoBatchHydratingRef.current) return;
@@ -1635,6 +1666,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     setSelectedCities([]);
     setOpenDropdown(null);
     setActiveKpiFilter("ALL");
+    setFreshnessFilter("ALL");
     try { localStorage.removeItem("careerai_prefs_v32"); } catch {}
     setValidationMessage(null);
   };
@@ -1651,7 +1683,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.13
+                  v3.9.14
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -2132,6 +2164,32 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                   />
                   Hide Stale 30d+ ({stale30dCount})
                 </label>
+              <div className="inline-flex items-center gap-1 ml-1 pl-2 border-l border-slate-200">
+                <span className="text-[11px] font-medium text-slate-500">Freshness:</span>
+                {(
+                  [
+                    { id: "ALL", label: "All" },
+                    { id: "24H", label: "<24h" },
+                    { id: "48H", label: "<48h" },
+                    { id: "EXPIRING", label: "Expiring Soon" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFreshnessFilter((prev) => (prev === opt.id ? "ALL" : opt.id))}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition ${
+                      freshnessFilter === opt.id
+                        ? opt.id === "EXPIRING"
+                          ? "bg-amber-600 text-white"
+                          : "bg-indigo-600 text-white"
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
 
               </div>
             </div>
