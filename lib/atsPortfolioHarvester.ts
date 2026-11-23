@@ -522,6 +522,10 @@ export function isSpecificJobPostingUrl(rawUrl: string): boolean {
     const host = u.hostname.toLowerCase();
     if (host.includes("linkedin.com")) return false;
 
+    // Custom-domain Greenhouse embeds with ?gh_jid=<id> are specific job postings
+    const ghJid = u.searchParams.get("gh_jid");
+    if (ghJid && /^\d{5,}$/.test(ghJid)) return true;
+
     const pathname = u.pathname.replace(/\/+$/, "");
     const lowerPath = pathname.toLowerCase();
 
