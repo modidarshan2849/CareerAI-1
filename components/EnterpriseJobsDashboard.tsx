@@ -1405,10 +1405,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
 
   useEffect(() => {
-    if (!selectedId) return;
-    const exists = filtered.some((item) => item.job.id === selectedId);
-    if (!exists) {
-      setSelectedId(filtered[0]?.job.id ?? null);
+    if (selectedId !== null) return;
+    if (filtered.length > 0) {
+      setSelectedId(filtered[0].job.id);
     }
   }, [filtered, selectedId]);
 
@@ -1435,14 +1434,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       .then((r) => r.json())
       .then((res) => {
         if (res?.closed) {
-          setLiveJobs((prev) => {
-            const remaining = prev.filter((item) => item.id !== currentJob.id);
-            if (selectedId === currentJob.id) {
-              const nextJob = remaining.find((r) => r.id !== currentJob.id);
-              setSelectedId(nextJob ? nextJob.id : "");
-            }
-            return remaining;
-          });
+          // Keep active list & selection stable during browsing
         } else if (res?.url || (res?.description && typeof res.description === "string" && res.description.length > 140)) {
           setLiveJobs((prev) =>
             prev.map((item) =>
@@ -1655,7 +1647,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v3.9.2
+                  v3.9.3
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
