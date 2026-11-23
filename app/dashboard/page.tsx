@@ -2,6 +2,7 @@ import React from "react";
 import { createClient } from "@supabase/supabase-js";
 import EnterpriseJobsDashboard, { JobRecord } from "@/components/EnterpriseJobsDashboard";
 import { deduplicateJobRows } from "@/lib/jobDeduplication";
+import { isValidJobMetadata } from "@/lib/jobValidator";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
       if (data.length < pageSize) break;
     }
 
-    jobs = deduplicateJobRows(rawRows);
+    jobs = deduplicateJobRows(rawRows).filter((r) => isValidJobMetadata(r).valid);
   }
 
   return <EnterpriseJobsDashboard initialJobs={jobs} />;
