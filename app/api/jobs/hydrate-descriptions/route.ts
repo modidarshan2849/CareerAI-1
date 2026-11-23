@@ -13,8 +13,7 @@ async function tryHydrateRowWithApi(supabase: any, job: any): Promise<boolean> {
   const apiData = await hydrateFromKnownApis(job.url);
   if (!apiData || !apiData.description || apiData.description.length < 220) return false;
   const patch: Record<string, any> = { description: apiData.description };
-  if (apiData.salary_text && !job.salary_text) patch.salary_text = apiData.salary_text;
-  const { error } = await supabase.from("verified_jobs").update(patch).eq("id", job.id);
+    const { error } = await supabase.from("verified_jobs").update(patch).eq("id", job.id);
   return !error;
 }
 
