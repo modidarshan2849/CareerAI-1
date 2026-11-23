@@ -16,6 +16,9 @@ export default async function DashboardPage() {
     const supabase = createClient(supabaseUrl, supabaseKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       db: { schema: "public" },
+      global: {
+        fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+      },
     });
 
     const rawRows: JobRecord[] = [];

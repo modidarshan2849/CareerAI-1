@@ -1,4 +1,4 @@
-import { runPortfolioSync } from "@/app/api/jobs/sync-portfolio/route";
+import { runPortfolioSync } from "@/lib/atsPortfolioHarvester";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { validateJobUrl } from "@/lib/linkValidator";
