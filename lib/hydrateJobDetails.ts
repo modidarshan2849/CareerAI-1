@@ -117,5 +117,46 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
     }
   } catch {}
 
+  const wd = await fetchWorkdayJobDescription(url);
+  if (wd) return wd;
+
   return null;
 }
+
+export async function fetchWorkdayJobDescription(rawUrl: string): Promise<HydratedJobDetails | null> {
+  try {
+    const u = new URL(rawUrl);
+    if (!u.hostname.toLowerCase().includes("myworkdayjobs.com")) return null;
+    if (!/\/job\//i.test(u.pathname)) return null;
+
+    const tenant = u.hostname.split(".")[0];
+    const parts = u.pathname.split("/").filter(Boolean);
+    const jobIdx = parts.findIndex((p) => p.toLowerCase() === "job");
+    if (jobIdx < 1 || jobIdx >= parts.length - 1) return null;
+
+    // Handle optional locale prefix like /en-US/External/job/...
+    const site = jobIdx >= 2 && /^[a-z]{2}-[A-Z]{2}$/.test(parts[0]) ? parts[1] : parts[jobIdx - 1];
+    const jobSlug = parts.slice(jobIdx + 1).join("/");
+    const apiUrl = `${u.origin}/wday/cxs/${tenant}/${site}/job/${jobSlug}`;
+
+    const res = await fetch(apiUrl, {
+      headers: {
+        "User-Agent": UA,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+
+    const json = await res.json();
+    const info = json?.jobPostingInfo || {};
+    const desc = cleanHtmlToText(info?.jobDescription || "");
+    if (desc.length < 220) return null;
+
+    const sal = extractSalaryFromText(`${info?.title || ""} ${desc}`);
+    return { description: desc, salary_range: sal, source: "workday-cxs" };
+  } catch {
+    return null;
+  }
+}
+
