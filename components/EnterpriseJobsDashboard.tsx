@@ -347,7 +347,12 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
   if (rawPrimary && !/^not\s+(available|specified|disclosed)$/i.test(rawPrimary)) {
     const parsedPrimary = parseFromText(rawPrimary);
     if (parsedPrimary) return parsedPrimary;
-    return { label: rawPrimary, minAnnual: null };
+    const rawCandidate = (job.salary_range || "").trim();
+  const parsedRange = parseSalaryRange(rawCandidate);
+  const cleanLabel = !rawCandidate || /^(not available|not specified|n\/a|none|—|-)$/i.test(rawCandidate)
+    ? "Salary not listed"
+    : (parsedRange.formatted || rawCandidate);
+  return { label: cleanLabel || rawPrimary, minAnnual: null };
   }
 
   const parsedFromDesc = parseFromText(combinedSource);
@@ -3000,7 +3005,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                         
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5 truncate">
-                          {job.location || "United States"} ({fit.distanceLabel}) •{" "}
+                          {job.location || "United States"}{fit.distanceLabel ? ` (${fit.distanceLabel})` : ""} •{" "}
                           {job.work_mode || (job.is_remote ? "Remote" : "Hybrid")} •{" "}
                           <span className="font-semibold text-slate-700">{fit.salaryLabel}</span>
                         </div>
@@ -3063,9 +3068,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                       <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">
                         {activeItem.job.work_mode || (activeItem.job.is_remote ? "Remote" : "Hybrid")}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 text-[11px] font-medium">
-                        {activeItem.fit.distanceLabel}
-                      </span>
+                      {activeItem.fit.distanceLabel ? (<span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 text-[11px] font-medium">{activeItem.fit.distanceLabel}</span>) : null}
                     </div>
 
                     <h2 className="text-lg font-bold text-slate-900 leading-snug">
