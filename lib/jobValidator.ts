@@ -301,9 +301,13 @@ export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle 
     const isKnownAtsHost = /(myworkdayjobs\.com|greenhouse\.io|icims\.com|lever\.co|ashbyhq\.com|rippling\.com|smartrecruiters\.com|paylocity\.com|jobvite\.com|applicantpro\.com|taleo\.net|oraclecloud\.com)/i.test(host);
     const tokens = companyTokens(company);
     if (tokens.length > 0 && (!isKnownAtsHost || resultTitle.length > 0)) {
-      const hay = `${host} ${path} ${resultTitle}`.toLowerCase().replace(/[^a-z0-9]/g, "");
-      const matched = tokens.some((t) => hay.includes(t));
-      if (!matched) return false;
+      const urlHay = `${host} ${path}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const titleHay = `${resultTitle}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const matchedUrl = tokens.some((t) => urlHay.includes(t));
+      const matchedTitle = tokens.some((t) => titleHay.includes(t));
+      // For known ATS hosts during search, require company match in the ATS tenant/URL itself to prevent cross-company hits
+      if (isKnownAtsHost && resultTitle.length > 0 && !matchedUrl) return false;
+      if (!matchedUrl && !matchedTitle) return false;
     }
 
     return true;
