@@ -236,6 +236,79 @@ function appendLinkedInSourceParam(rawUrl: string): string {
   }
 }
 
+
+const STRICT_BLOCKED_HOSTS_RX =
+  /(linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com|theladders\.com|monster\.com|careerbuilder\.com|jobright\.ai|bandana\.com|oneroadmap\.io|builtin\.com|hiring\.cafe|simplify\.jobs|dice\.com|flexjobs\.com|snagajob\.com|adzuna\.|jobilize\.com|learn4good\.com|wellfound\.com|remotive\.com|weworkremotely\.com|find\.jobsjobsjobs\.app)/i;
+
+const GENERIC_LANDING_PATH_RX =
+  /^\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/(overview|search|search-results|home|index|careers\.html|all-jobs)\/?$|\/search-results\/?$|\/careers\.html$/i;
+
+const COMPANY_STOPWORDS = new Set([
+  "inc", "llc", "ltd", "corp", "corporation", "company", "co", "group", "the",
+  "and", "of", "for", "us", "usa", "america", "american", "global", "international",
+  "services", "solutions", "technologies", "technology", "systems", "holdings", "partners"
+]);
+
+export function companyTokens(company: string): string[] {
+  return String(company || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !COMPANY_STOPWORDS.has(w));
+}
+
+export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle = ""): boolean {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.toLowerCase();
+    const path = u.pathname;
+    const full = rawUrl.toLowerCase();
+
+    if (STRICT_BLOCKED_HOSTS_RX.test(full)) return false;
+    if (GENERIC_LANDING_PATH_RX.test(path)) return false;
+
+    // ATS-specific deep-link checks (reject portal roots)
+    if (host.includes("myworkdayjobs.com")) {
+      if (!/\/job\//i.test(path)) return false;
+    } else if (host.includes("greenhouse.io")) {
+      if (!/\/jobs\/\d+/i.test(path)) return false;
+    } else if (host.includes("icims.com")) {
+      if (!/\/jobs\/\d+\//i.test(path)) return false;
+    } else if (host.includes("lever.co") || host.includes("ashbyhq.com")) {
+      if (!/\/[a-f0-9-]{8,}/i.test(path)) return false;
+    } else if (host.includes("rippling.com")) {
+      if (!/\/jobs\/[a-f0-9-]{8,}/i.test(path)) return false;
+    } else if (host.includes("smartrecruiters.com")) {
+      if (!/\/\d{6,}/i.test(path)) return false;
+    } else if (host.includes("paylocity.com")) {
+      if (!/\/details\/\d+/i.test(path)) return false;
+    } else if (host.includes("jobvite.com")) {
+      if (!/\/job\//i.test(path)) return false;
+    } else if (host.includes("oraclecloud.com") || host.includes("taleo.net")) {
+      if (!/(job|requisition|careersection\/[^/]+\/jobdetail)/i.test(full)) return false;
+    } else {
+      // Direct company career portal must have a specific job detail path/ID
+      const hasJobDetailPath =
+        /\/(job|jobs|careers|position|positions|requisition|opening|openings|opportunity)\/[^/]+/i.test(path) &&
+        !/\/(search|search-results|overview|about|benefits|culture|teams|locations|students|internships)\/?$/i.test(path);
+      const hasIdSegment = /\d{4,}|[a-f0-9]{8}-[a-f0-9]{4}/i.test(path);
+      if (!hasJobDetailPath && !hasIdSegment) return false;
+    }
+
+    // Company match sanity check against URL host/path or search result title
+    const tokens = companyTokens(company);
+    if (tokens.length > 0) {
+      const hay = `${host} ${path} ${resultTitle}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const matched = tokens.some((t) => hay.includes(t));
+      if (!matched) return false;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function resolveLinkedInRowToDirectAts(row: {
   company: string;
   title: string;
@@ -337,11 +410,9 @@ export async function resolveLinkedInRowToDirectAts(row: {
       if (sRes.ok) {
         const sJson = await sRes.json().catch(() => null);
         const hit = (sJson?.organic || []).find(
-          (item: { link?: string }) =>
+          (item: { link?: string; title?: string }) =>
             typeof item?.link === "string" &&
-            !item.link.includes("linkedin.com") &&
-            !/(indeed\.com|glassdoor\.com|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com)/i.test(item.link) &&
-            (ATS_HOST_RX.test(item.link) || /(careers\.|jobs\.|\/careers\/|\/jobs\/|capitalonecareers\.com)/i.test(item.link))
+            isDirectJobLandingUrl(item.link, row.company || "", item.title || "")
         );
         if (hit?.link) {
           return {
