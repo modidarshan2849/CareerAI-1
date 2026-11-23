@@ -1342,7 +1342,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     const pendingVisibleIds = filtered
       .map((item) => item.job)
       .filter((j) => j.url && isPlaceholderDescription(j.description) && !attemptedBatchIdsRef.current.has(j.id))
-      .slice(0, 30)
+      .slice(0, 6)
       .map((j) => j.id);
     if (pendingVisibleIds.length === 0) return;
 
@@ -1351,7 +1351,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     fetch("/api/jobs/hydrate-descriptions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: pendingVisibleIds, limit: 30, pruneStoredErrors: true }),
+      body: JSON.stringify({ ids: pendingVisibleIds, limit: 6, pruneStoredErrors: true }),
     })
       .then((r) => r.json())
       .then((res) => {

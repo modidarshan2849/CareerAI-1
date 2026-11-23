@@ -362,3 +362,12 @@ export async function fetchFullJobDescription(rawUrl: string): Promise<string> {
   const res = await inspectAndFetchJobPosting(rawUrl);
   return res.status === "OK" ? res.description : "";
 }
+
+
+export function extractLinkedInGuestMarkup(html: string): string {
+  const m =
+    html.match(/<div[^>]*class=["'][^"']*show-more-less-html__markup[^"']*["'][^>]*>([\s\S]*?)<\/div>/i) ||
+    html.match(/<section[^>]*class=["'][^"']*description[^"']*["'][^>]*>([\s\S]*?)<\/section>/i);
+  if (!m?.[1]) return "";
+  return decodeHtmlToCleanText(m[1]);
+}
