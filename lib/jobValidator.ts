@@ -238,7 +238,7 @@ function appendLinkedInSourceParam(rawUrl: string): string {
 
 
 const STRICT_BLOCKED_HOSTS_RX =
-  /(linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com|theladders\.com|monster\.com|careerbuilder\.com|jobright\.ai|bandana\.com|oneroadmap\.io|builtin\.com|hiring\.cafe|simplify\.jobs|dice\.com|flexjobs\.com|snagajob\.com|adzuna\.|jobilize\.com|learn4good\.com|wellfound\.com|remotive\.com|weworkremotely\.com|find\.jobsjobsjobs\.app)/i;
+  /(linkedin\.com|indeed\.|glassdoor\.|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com|theladders\.com|monster\.com|careerbuilder\.com|jobright\.ai|bandana\.com|oneroadmap\.io|builtin\.com|hiring\.cafe|hiringcafe\.com|simplify\.jobs|dice\.com|flexjobs\.com|flexwork\.co\.za|snagajob\.com|adzuna\.|jobilize\.com|learn4good\.com|wellfound\.com|remotive\.com|weworkremotely\.com|find\.jobsjobsjobs\.app|nomondays\.io|poachdev\.com|trabajo\.org|bespree\.com|karmyajobs\.com|skilledtrades\.com)/i;
 
 const GENERIC_LANDING_PATH_RX =
   /^\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/(overview|search|search-results|home|index|careers\.html|all-jobs)\/?$|\/search-results\/?$|\/careers\.html$/i;
@@ -265,6 +265,8 @@ export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle 
     const full = rawUrl.toLowerCase();
 
     if (STRICT_BLOCKED_HOSTS_RX.test(full)) return false;
+    if (host.endsWith("usajobs.gov") && /\/job\/\d+/i.test(path)) return true;
+    if (u.searchParams.get("gh_jid") && /^\d+$/.test(u.searchParams.get("gh_jid") || "")) return true;
     if (GENERIC_LANDING_PATH_RX.test(path)) return false;
 
     // ATS-specific deep-link checks (reject portal roots)
@@ -295,9 +297,10 @@ export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle 
       if (!hasJobDetailPath && !hasIdSegment) return false;
     }
 
-    // Company match sanity check against URL host/path or search result title
+    // Company match sanity check (skip for official ATS deep links when resultTitle is empty/stored row)
+    const isKnownAtsHost = /(myworkdayjobs\.com|greenhouse\.io|icims\.com|lever\.co|ashbyhq\.com|rippling\.com|smartrecruiters\.com|paylocity\.com|jobvite\.com|applicantpro\.com|taleo\.net|oraclecloud\.com)/i.test(host);
     const tokens = companyTokens(company);
-    if (tokens.length > 0) {
+    if (tokens.length > 0 && (!isKnownAtsHost || resultTitle.length > 0)) {
       const hay = `${host} ${path} ${resultTitle}`.toLowerCase().replace(/[^a-z0-9]/g, "");
       const matched = tokens.some((t) => hay.includes(t));
       if (!matched) return false;
