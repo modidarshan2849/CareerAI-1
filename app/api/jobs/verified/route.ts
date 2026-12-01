@@ -1,5 +1,40 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+const FAST_VERIFIED_COLUMNS = [
+  "id",
+  "req_id",
+  "title",
+  "company",
+  "location",
+  "url",
+  "score",
+  "is_remote",
+  "miles_from_home",
+  "work_mode",
+  "zone",
+  "sponsorship_status",
+  "sponsorship_code",
+  "posted_label",
+  "last_date",
+  "salary_range",
+  "source",
+  "is_active",
+  "applied",
+  "first_seen_at",
+  "last_verified_at",
+  "slug",
+  "city",
+  "state",
+  "country_code",
+  "experience_level",
+  "date_posted",
+  "job_type",
+  "view_count",
+  "country"
+].join(",");
 
 export async function GET() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -13,20 +48,46 @@ export async function GET() {
   }
 
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from('verified_jobs')
-    .select('*')
-    .eq('is_active', true)
-    .gte('score', 80)
-    .order('score', { ascending: false })
-    .order('first_seen_at', { ascending: false });
+  const allRows: any[] = [];
+  const pageSize = 1000;
+  const maxRows = 15000;
+  const concurrency = 4;
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  for (let batchStart = 0; batchStart < maxRows; batchStart += pageSize * concurrency) {
+    const offsets = Array.from({ length: concurrency }, (_, i) => batchStart + i * pageSize).filter(
+      (o) => o < maxRows
+    );
+
+    const results = await Promise.all(
+      offsets.map((from) =>
+        supabase
+          .from("verified_jobs")
+          .select(FAST_VERIFIED_COLUMNS)
+          .order("first_seen_at", { ascending: false, nullsFirst: false })
+          .range(from, from + pageSize - 1)
+      )
+    );
+
+    let reachedEnd = false;
+    for (const { data, error } of results) {
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+      if (!data || data.length === 0) {
+        reachedEnd = true;
+        break;
+      }
+      allRows.push(...data);
+      if (data.length < pageSize) {
+        reachedEnd = true;
+        break;
+      }
+    }
+    if (reachedEnd) break;
   }
 
   const now = Date.now();
-  const enriched = (data || []).map((job, idx) => {
+  const enriched = allRows.map((job, idx) => {
     const seenMs = job.first_seen_at ? Date.parse(job.first_seen_at) : now;
     const hoursOld = Math.max(1, Math.round((now - seenMs) / 3600000));
     return {
@@ -39,5 +100,5 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json(enriched);
+  return NextResponse.json(enriched, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
 }

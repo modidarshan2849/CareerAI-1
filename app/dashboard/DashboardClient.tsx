@@ -762,9 +762,6 @@ export function DashboardClient({
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 text-xs font-mono font-bold bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-md">
-                      Rank #{activeJob.rank}
-                    </span>
                     <span className="px-2 py-0.5 text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 rounded-md">
                       {activeJob.matchScore >= 80 ? "Tier 1: Prime Target" : activeJob.matchScore >= 70 ? "Tier 2: Strategic Fit" : "Tier 3: Lateral Extension"}
                     </span>

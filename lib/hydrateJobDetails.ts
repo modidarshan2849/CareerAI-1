@@ -231,26 +231,83 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
       }
     }
 
-    // 2. Greenhouse direct or custom domain
+    // 2. Greenhouse direct or custom domain (with pay_transparency=true + metadata extraction)
     const directGh = url.match(/greenhouse\.io\/([^/?#]+)\/jobs\/(\d+)/i);
     const ghId = directGh?.[2] || u.searchParams.get("gh_jid") || url.match(/\/jobs\/(\d+)/i)?.[1];
     const ghBoard = directGh?.[1] || CUSTOM_GH_BOARDS[host];
 
     if (ghBoard && ghId) {
       const res = await fetch(
-        `https://boards-api.greenhouse.io/v1/boards/${ghBoard}/jobs/${ghId}`,
+        `https://boards-api.greenhouse.io/v1/boards/${ghBoard}/jobs/${ghId}?pay_transparency=true`,
         { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(7000) }
       );
       if (res.ok) {
         const json = await res.json();
         const desc = cleanHtmlToText(json?.content || "");
+        let structuredSal: string | null = null;
+        if (Array.isArray(json?.pay_input_ranges) && json.pay_input_ranges.length > 0) {
+          const pr = json.pay_input_ranges.find((p: any) => p?.min_cents && p?.max_cents) || json.pay_input_ranges[0];
+          if (pr?.min_cents && pr?.max_cents) {
+            const sym = pr.currency_type === "GBP" ? "£" : pr.currency_type === "EUR" ? "€" : "$";
+            structuredSal = `${sym}${Math.round(pr.min_cents / 100).toLocaleString("en-US")} - ${sym}${Math.round(pr.max_cents / 100).toLocaleString("en-US")}`;
+          }
+        }
+        if (!structuredSal && Array.isArray(json?.metadata)) {
+          const payMeta = json.metadata.find((m: any) => /salary|compensation|pay/i.test(String(m?.name || "")) && m?.value);
+          if (payMeta) {
+            structuredSal = extractSalaryFromText(String(Array.isArray(payMeta.value) ? payMeta.value.join(" ") : payMeta.value));
+          }
+        }
         if (desc.length >= 220) {
-          const sal = extractSalaryFromText(desc);
+          const sal = structuredSal || extractSalaryFromText(desc);
           return { description: desc, salary_range: sal, source: "greenhouse-api" };
         }
       }
     }
 
+    // 2b. SmartRecruiters public JSON API
+    const srMatch = url.match(/jobs\.smartrecruiters\.com\/([^/?#]+)\/(\d+)/i);
+    if (srMatch) {
+      const [, companySlug, postingId] = srMatch;
+      const res = await fetch(
+        `https://api.smartrecruiters.com/v1/companies/${companySlug}/postings/${postingId}`,
+        { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(7000) }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const sections = json?.jobAd?.sections || {};
+        const rawHtml = [
+          sections?.companyDescription?.text || "",
+          sections?.jobDescription?.text || "",
+          sections?.qualifications?.text || "",
+          sections?.additionalInformation?.text || "",
+        ].join("\n\n");
+        const desc = cleanHtmlToText(rawHtml);
+        if (desc.length >= 220) {
+          const sal = extractSalaryFromText(desc);
+          return { description: desc, salary_range: sal, source: "smartrecruiters-api" };
+        }
+      }
+    }
+
+    // 2c. Rippling ATS public JSON API
+    const ripMatch = url.match(/ats\.rippling\.com\/([^/?#]+)\/jobs\/([a-f0-9-]{8,})/i);
+    if (ripMatch) {
+      const [, boardSlug, jobUuid] = ripMatch;
+      const res = await fetch(
+        `https://api.rippling.com/platform/api/ats/v1/board/${boardSlug}/jobs/${jobUuid}`,
+        { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(7000) }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const desc = cleanHtmlToText(json?.description?.role || json?.description || "");
+        if (desc.length >= 220) {
+          const sal = extractSalaryFromText(desc);
+          return { description: desc, salary_range: sal, source: "rippling-api" };
+        }
+      }
+    }
+    
     // 3. Lever posting API
     const leverMatch = url.match(/jobs\.lever\.co\/([^/?#]+)\/([a-f0-9-]{8,})/i);
     if (leverMatch) {

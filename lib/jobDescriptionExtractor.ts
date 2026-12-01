@@ -44,14 +44,18 @@ export function extractSalaryRangeFromText(text?: string | null): string | null 
 
   const rangeMatches = [
     ...text.matchAll(
-      /\$\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?\s*(?:-|–|—|to)\s*\$?\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?(?:\s*(?:per\s+year|\/\s*yr|annually|annual|usd))?/gi
+      /\$\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?(?:\s*\([^)]{1,60}\))?\s*(?:-|–|—|to)\s*\$?\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?(?:\s*\([^)]{1,60}\))?(?:\s*(?:per\s+year|\/\s*yr|annually|annual|usd))?/gi
     ),
   ];
   for (const m of rangeMatches) {
+    const hasExplicitK = Boolean(m[2] || m[4]);
     const toNum = (v: string, k?: string) => {
-      const n = parseFloat(v.replace(/,/g, ""));
+      const clean = v.replace(/,/g, "");
+      const n = parseFloat(clean);
       if (Number.isNaN(n)) return null;
-      return k || n < 1000 ? Math.round(n * 1000) : Math.round(n);
+      if (k) return Math.round(n * 1000);
+      if (hasExplicitK && !clean.includes(",") && n < 1000) return Math.round(n * 1000);
+      return Math.round(n);
     };
     const lo = toNum(m[1], m[2]);
     const hi = toNum(m[3], m[4]);
@@ -74,7 +78,7 @@ export function extractSalaryRangeFromText(text?: string | null): string | null 
   }
 
   const singleMatch = text.match(
-    /(?:base\s+salary|annual\s+salary|starting\s+at|compensation|pay\s+rate|salary\s+of)[:\s]+\$\s*(\d{2,3}(?:,\d{3})+|\d{3}k)\b/i
+    /(?:base\s+salary|annual\s+salary|starting\s+at|up\s+to|compensation|pay\s+rate|salary\s+of)[:\s]+\$?\s*(\d{2,3}(?:,\d{3})+|\d{2,3}k)\b/i
   );
   if (singleMatch) {
     const raw = singleMatch[1].toLowerCase();

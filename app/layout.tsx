@@ -1,26 +1,62 @@
+import Script from "next/script";
+import { LiveJobsListener } from "@/components/LiveJobsListener";
+import { PageViewTracker } from "@/components/PageViewTracker";
 import type { Metadata } from "next";
-import type { CSSProperties, ReactNode } from "react";
+import { LegalFooter } from "@/components/LegalFooter";
+import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
+import type { ReactNode } from "react";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "CareerAI — Stop applying everywhere",
-  description:
-    "Target the jobs you can actually win, backed by evidence from your own career history.",
-};
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-display",
+  display: "swap",
+});
 
-const fontVars: CSSProperties = {
-  "--font-fraunces": 'Fraunces, Georgia, Cambria, "Times New Roman", Times, serif',
-  "--font-plex-sans":
-    '"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-  "--font-plex-mono":
-    '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-} as CSSProperties;
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  verification: { google: "aLnQc1o0S6GGa9c6n6Bg5glKbFyAuHY80Ncu58nuyXU" },
+  title: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
+  description:
+    "Discover verified, active roles straight from employer ATS feeds, evaluate true fit, and generate role-tailored resumes.",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" style={fontVars}>
-      <body className="font-body bg-paper text-ink antialiased">
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="font-sans bg-[#F4F6FA] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
         {children}
+        <div className="mx-auto max-w-[1480px] px-6 pb-10">
+          <LegalFooter />
+        </div>
+        <LiveJobsListener />
+        <PageViewTracker />
+        {process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID ? (
+          <Script
+            id="google-adsense-init"
+            async
+            strategy="afterInteractive"
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID}`}
+            crossOrigin="anonymous"
+          />
+        ) : null}
       </body>
     </html>
   );

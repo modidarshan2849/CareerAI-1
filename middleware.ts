@@ -1,66 +1,79 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerClient } from "@supabase/ssr";
 
-export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-  const host = req.headers.get("host") || "";
-  const isLocalhost = host.startsWith("localhost") || host.startsWith("127.0.0.1");
+const ALLOWED_BOTS =
+  /googlebot|bingbot|applebot|duckduckbot|slurp|perplexitybot|oai-searchbot|chatgpt-user|claudebot|linkedinbot|twitterbot/i;
 
-  const isProtected =
-    pathname.startsWith("/dashboard") || pathname.startsWith("/profile");
+const BLOCKED_SCRAPERS =
+  /curl\/|python-requests|python-urllib|scrapy|httpclient|go-http-client|java\/|wget\/|headlesschrome|puppeteer|playwright|phantomjs|mechanize|aiohttp|node-fetch|undici/i;
 
-  if (!isProtected) {
-    return NextResponse.next();
-  }
+const ipWindowMap = new Map<string, { count: number; resetAt: number }>();
 
-  // Allow local dev access without forcing /login loop unless explicitly disabled
+function getClientIp(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
+  return "unknown";
+}
+
+export function middleware(request: NextRequest) {
+  if (request.nextUrl?.pathname?.endsWith(".html") && request.nextUrl?.pathname?.includes("google")) return NextResponse.next();
+  if (request.nextUrl?.pathname?.startsWith("/api/cron/")) return NextResponse.next();
+  const { pathname, hostname } = request.nextUrl;
+
   if (
-    process.env.NEXT_PUBLIC_ALLOW_LOCAL_BYPASS === "true" ||
-    (process.env.NODE_ENV === "development" &&
-      isLocalhost &&
-      process.env.NEXT_PUBLIC_REQUIRE_AUTH !== "true")
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api/tarpit") ||
+    pathname.startsWith("/api/stripe/webhook") ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/llms.txt" ||
+    pathname === "/ads.txt" ||
+    pathname.startsWith("/google") ||
+    request.headers.get("rsc") === "1" ||
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch"
   ) {
     return NextResponse.next();
   }
 
-  const supabaseUrl =
-    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  const ua = request.headers.get("user-agent") || "";
 
-  if (!supabaseUrl || !supabaseKey) {
+  if (ALLOWED_BOTS.test(ua)) {
     return NextResponse.next();
   }
 
-  let res = NextResponse.next({ request: req });
-
-  const supabase = createServerClient(supabaseUrl, supabaseKey, {
-    cookies: {
-      getAll() {
-        return req.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        res = NextResponse.next({ request: req });
-        cookiesToSet.forEach(({ name, value, options }) => {
-          res.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    const loginUrl = req.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+  if (
+    (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/guides") || pathname.startsWith("/api") || pathname.startsWith("/search")) &&
+    (!ua || BLOCKED_SCRAPERS.test(ua))
+  ) {
+    return NextResponse.rewrite(new URL("/api/tarpit", request.url));
   }
 
-  return res;
+  // Skip IP burst throttling on local development hosts
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    return NextResponse.next();
+  }
+
+  if (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/guides") || pathname.startsWith("/api")) {
+    const ip = getClientIp(request);
+    if (ip !== "unknown") {
+      const now = Date.now();
+      const entry = ipWindowMap.get(ip);
+      if (!entry || now > entry.resetAt) {
+        ipWindowMap.set(ip, { count: 1, resetAt: now + 60_000 });
+      } else {
+        entry.count += 1;
+        if (entry.count > 120) {
+          return NextResponse.rewrite(new URL("/api/tarpit", request.url));
+        }
+      }
+    }
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/profile/:path*"],
+  matcher: ["/jobs/:path*", "/roles/:path*", "/locations/:path*", "/visa/:path*", "/guides/:path*", "/search/:path*", "/api/:path*"]
 };

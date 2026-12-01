@@ -5,7 +5,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { decodeHtmlToCleanText, extractSalaryRangeFromText } from "@/lib/jobDescriptionExtractor";
 
-export type AtsProvider = "greenhouse" | "ashby" | "lever" | "smartrecruiters" | "unknown";
+export type AtsProvider = "greenhouse" | "ashby" | "lever" | "smartrecruiters" | "workday" | "unknown";
 
 export interface PortfolioCompany {
   company_key: string;
@@ -175,7 +175,7 @@ export async function harvestBoardJobs(
   try {
     if (company.ats_provider === "greenhouse") {
       const res = await fetch(
-        `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?content=true`,
+        `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?content=true&pay_transparency=true`,
         { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(5500) }
       );
       if (!res.ok) return { ok: false, jobs: [] };
@@ -196,6 +196,92 @@ export async function harvestBoardJobs(
           company: company.company_name,
           location: loc,
           url: urlWithSource,
+          description: cleanDesc.slice(0, 15000),
+          salary_range: (() => {
+            if (Array.isArray(j?.pay_input_ranges)) {
+              const pr = j.pay_input_ranges.find((p: any) => p?.min_cents && p?.max_cents);
+              if (pr) {
+                const sym = pr.currency_type === "GBP" ? "£" : pr.currency_type === "EUR" ? "€" : "$";
+                return `${sym}${Math.round(pr.min_cents / 100).toLocaleString("en-US")} - ${sym}${Math.round(pr.max_cents / 100).toLocaleString("en-US")}`;
+              }
+            }
+            return extractSalaryRangeFromText(cleanDesc);
+          })(),
+          source: sourceLabel,
+        });
+      }
+      return { ok: true, jobs };
+    }
+
+    if (company.ats_provider === "smartrecruiters") {
+      const res = await fetch(
+        `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(company.board_slug)}/postings?limit=100`,
+        { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(6500) }
+      );
+      if (!res.ok) return { ok: false, jobs: [] };
+      const data = await res.json().catch(() => null);
+      const list = Array.isArray(data?.content) ? data.content : [];
+      const jobs: HarvestedBoardJob[] = [];
+      for (const j of list) {
+        if (!j?.id || !j?.name) continue;
+        const jobUrl = `https://jobs.smartrecruiters.com/${company.board_slug}/${j.id}`;
+        const locParts = [j.location?.city, j.location?.region, j.location?.country].filter(Boolean);
+        const loc = locParts.length > 0 ? locParts.join(", ") : "United States";
+        const detailRes = await fetch(
+          `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(company.board_slug)}/postings/${encodeURIComponent(j.id)}`,
+          { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(4500) }
+        ).catch(() => null);
+        const detail = detailRes?.ok ? await detailRes.json().catch(() => null) : null;
+        const sec = detail?.jobAd?.sections || {};
+        const cleanDesc = decodeHtmlToCleanText(
+          [sec.jobDescription?.text || "", sec.qualifications?.text || "", sec.additionalInformation?.text || ""].join("\n\n")
+        );
+        if (cleanDesc.length < 160) continue;
+        jobs.push({
+          external_id: String(j.id),
+          title: String(j.name).trim(),
+          company: company.company_name,
+          location: loc,
+          url: jobUrl,
+          description: cleanDesc.slice(0, 15000),
+          salary_range: extractSalaryRangeFromText(cleanDesc),
+          source: sourceLabel,
+        });
+      }
+      return { ok: true, jobs };
+    }
+
+    if (company.ats_provider === "workday") {
+      const [wdHost, wdSite] = String(company.board_slug).split("|");
+      const tenant = wdHost?.split(".")[0];
+      if (!wdHost || !wdSite || !tenant) return { ok: false, jobs: [] };
+      const cxsBase = `https://${wdHost}/wday/cxs/${tenant}/${wdSite}`;
+      const res = await fetch(`${cxsBase}/jobs`, {
+        method: "POST",
+        headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText: "data analyst" }),
+        signal: AbortSignal.timeout(6500),
+      });
+      if (!res.ok) return { ok: false, jobs: [] };
+      const data = await res.json().catch(() => null);
+      const list = Array.isArray(data?.jobPostings) ? data.jobPostings : [];
+      const jobs: HarvestedBoardJob[] = [];
+      for (const j of list) {
+        if (!j?.title || !j?.externalPath) continue;
+        const detailRes = await fetch(`${cxsBase}${j.externalPath}`, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: AbortSignal.timeout(4500),
+        }).catch(() => null);
+        const detail = detailRes?.ok ? await detailRes.json().catch(() => null) : null;
+        const cleanDesc = decodeHtmlToCleanText(detail?.jobPostingInfo?.jobDescription || "");
+        if (cleanDesc.length < 160) continue;
+        const jobUrl = `https://${wdHost}/${wdSite}${j.externalPath}`;
+        jobs.push({
+          external_id: String(j.bulletFields?.[0] || j.externalPath),
+          title: String(j.title).trim(),
+          company: company.company_name,
+          location: String(j.locationsText || "United States"),
+          url: jobUrl,
           description: cleanDesc.slice(0, 15000),
           salary_range: extractSalaryRangeFromText(cleanDesc),
           source: sourceLabel,

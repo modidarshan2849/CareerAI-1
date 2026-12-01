@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useState, Suspense, useEffect }  from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createBrowserClient } from "@supabase/ssr";
@@ -11,6 +11,43 @@ function LoginForm() {
   const nextPath = searchParams.get("next") || "/dashboard";
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
+
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
+  const handleResendVerification = async () => {
+    const targetEmail = String(email || "").trim();
+    if (!targetEmail || resendCooldown > 0 || resendingEmail) return;
+    setResendingEmail(true);
+    setResendNotice(null);
+    try {
+      if (!supabase) {
+        setResendNotice("Authentication service is not configured.");
+        return;
+      }
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email: targetEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (resendErr) {
+        setResendNotice(resendErr.message);
+      } else {
+        setResendNotice(`Verification link resent to ${targetEmail}. Check Inbox & Spam.`);
+        setResendCooldown(60);
+      }
+    } finally {
+      setResendingEmail(false);
+    }
+  };
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -197,7 +234,23 @@ function LoginForm() {
               ? "Sign In"
               : "Create Account"}
           </button>
-        </form>
+        
+      <div className="mt-3 flex flex-col gap-1 text-xs">
+        <button
+          type="button"
+          onClick={handleResendVerification}
+          disabled={resendingEmail || resendCooldown > 0 || !String(email || "").trim()}
+          className="self-start font-medium text-blue-600 hover:underline disabled:opacity-50"
+        >
+          {resendingEmail
+            ? "Resending verification email..."
+            : resendCooldown > 0
+              ? `Resend verification email in ${resendCooldown}s`
+              : "Didn't get the email? Resend verification link"}
+        </button>
+        {resendNotice && <p className="text-slate-600">{resendNotice}</p>}
+      </div>
+    </form>
 
         <div className="border-t border-slate-800 pt-4 flex items-center justify-between text-xs text-slate-400">
           <Link href="/profile/upload" className="hover:text-slate-200">

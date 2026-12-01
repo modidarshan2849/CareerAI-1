@@ -1335,16 +1335,18 @@ async function discoverOffsiteJobsViaJSearchAndSerper(
   }
 
   // 2. High-Volume Search Provider: Serper.dev (2,500 free credits) targeting direct ATS boards
-  if (serperKey) {
+  if (serperKey && String(query || "").trim().length > 0) {
     try {
-      const atsQuery = `(site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com) "${query}" ("${locationHint}" OR "Remote")`;
+      const safeQuery = String(query).replace(/["()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+      const safeLoc = String(locationHint || "United States").replace(/["()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+      const atsQuery = `${safeQuery} ${safeLoc} greenhouse OR lever OR ashby OR workday jobs`.trim();
       const sRes = await fetch("https://google.serper.dev/search", {
         method: "POST",
         headers: {
           "X-API-KEY": serperKey,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ q: atsQuery, num: 30, gl: "us" }),
+        body: JSON.stringify({ q: atsQuery, num: 20, gl: "us" }),
         signal: AbortSignal.timeout(6000),
       });
       await logApiUsage({ provider: "serper", endpoint: "/search", unitsUsed: 1, unitType: "search", statusCode: sRes.status });

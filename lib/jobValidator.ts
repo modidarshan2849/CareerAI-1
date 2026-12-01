@@ -241,7 +241,7 @@ const STRICT_BLOCKED_HOSTS_RX =
   /(linkedin\.com|indeed\.|glassdoor\.|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com|theladders\.com|monster\.com|careerbuilder\.com|jobright\.ai|bandana\.com|oneroadmap\.io|builtin\.com|hiring\.cafe|hiringcafe\.com|simplify\.jobs|dice\.com|flexjobs\.com|flexwork\.co\.za|snagajob\.com|adzuna\.|jobilize\.com|learn4good\.com|wellfound\.com|remotive\.com|weworkremotely\.com|find\.jobsjobsjobs\.app|nomondays\.io|poachdev\.com|trabajo\.org|bespree\.com|karmyajobs\.com|skilledtrades\.com)/i;
 
 const GENERIC_LANDING_PATH_RX =
-  /^\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/(overview|search|search-results|home|index|careers\.html|all-jobs)\/?$|\/search-results\/?$|\/careers\.html$/i;
+  /^\/?$|^\/(en(-us)?\/)?(careers?|jobs?|search-jobs|job-search|find-jobs|browse-jobs)\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/(overview|search|search-jobs|search-results|home|index|careers\.html|all-jobs)\/?$|\/(search-jobs|search-results|job-search|find-jobs|browse-jobs)\/?$|\/careers\.html$/i;
 
 const COMPANY_STOPWORDS = new Set([
   "inc", "llc", "ltd", "corp", "corporation", "company", "co", "group", "the",
@@ -289,12 +289,19 @@ export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle 
     } else if (host.includes("oraclecloud.com") || host.includes("taleo.net")) {
       if (!/(job|requisition|careersection\/[^/]+\/jobdetail)/i.test(full)) return false;
     } else {
-      // Direct company career portal must have a specific job detail path/ID
+      // Reject Radancy/TMP multi-value facet & taxonomy browse paths (e.g. /business/multivaluefield1/.../33647/5)
+      if (/\/(multivaluefield\d*|business|category|categories|job-titles|talent-areas|department|departments)\//i.test(path)) {
+        return false;
+      }
+      // Direct company career portal must have a specific job detail slug or requisition ID (not a section/program landing page)
+      const isSectionOrProgramPath =
+        /\/(search|search-jobs|search-results|job-search|find-jobs|browse-jobs|overview|about|benefits|culture|teams|locations|students|internships|why-[^/]+|departments|programs|all-jobs|job-opportunities|job-listings|current-openings)\/?$/i.test(path) ||
+        /students-early-careers\.html$/i.test(path);
       const hasJobDetailPath =
-        /\/(job|jobs|careers|position|positions|requisition|opening|openings|opportunity)\/[^/]+/i.test(path) &&
-        !/\/(search|search-results|overview|about|benefits|culture|teams|locations|students|internships)\/?$/i.test(path);
-      const hasIdSegment = /\d{4,}|[a-f0-9]{8}-[a-f0-9]{4}/i.test(path);
-      if (!hasJobDetailPath && !hasIdSegment) return false;
+        !isSectionOrProgramPath &&
+        (/\/(job|jobs|position|positions|requisition|opening|openings|opportunity|jobdetail|details)\/[^/]+/i.test(path) ||
+          /\/careers\/(?:[^/]+\/)?[^/?#]*(?:\d{4,}|[a-z0-9]+-[a-z0-9]+-[a-z0-9-]+)[^/?#]*$/i.test(path));
+      if (!hasJobDetailPath) return false;
     }
 
     // Company match sanity check (skip for official ATS deep links when resultTitle is empty/stored row)
@@ -403,8 +410,9 @@ export async function resolveLinkedInRowToDirectAts(row: {
   const serperKey = process.env.SERPER_API_KEY || "";
   if (guestBlocked && serperKey && row.company && row.title) {
     try {
-      const cleanTitle = row.title.replace(/\s*[-–|]\s*(remote|hybrid|onsite).*$/i, "").trim();
-      const q = `(site:myworkdayjobs.com OR site:greenhouse.io OR site:ashbyhq.com OR site:lever.co OR site:smartrecruiters.com OR site:icims.com OR site:jobvite.com OR site:taleo.net OR site:capitalonecareers.com OR inurl:careers OR inurl:jobs) "${row.company}" "${cleanTitle}"`;
+      const cleanTitle = row.title.replace(/\s*[-–|]\s*(remote|hybrid|onsite).*$/i, "").replace(/["()]/g, " ").trim().slice(0, 70);
+      const cleanCompany = String(row.company || "").replace(/["()]/g, " ").trim().slice(0, 50);
+      const q = `${cleanCompany} ${cleanTitle} careers job`.trim();
       const sRes = await fetch("https://google.serper.dev/search", {
         method: "POST",
         headers: {

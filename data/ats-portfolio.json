@@ -106,5 +106,53 @@
     "ats_provider": "greenhouse",
     "board_slug": "cloudflare",
     "discovery_source": "linkedin"
+  },
+  {
+    "company_name": "NVIDIA",
+    "ats_provider": "workday",
+    "board_slug": "nvidia.wd5.myworkdayjobs.com|NVIDIAExternalCareerSite",
+    "discovery_source": "fortune500_seed"
+  },
+  {
+    "company_name": "Capital One",
+    "ats_provider": "workday",
+    "board_slug": "capitalone.wd12.myworkdayjobs.com|Capital_One",
+    "discovery_source": "fortune500_seed"
+  },
+  {
+    "company_name": "Salesforce",
+    "ats_provider": "workday",
+    "board_slug": "salesforce.wd12.myworkdayjobs.com|External_Career_Site",
+    "discovery_source": "fortune500_seed"
+  },
+  {
+    "company_name": "Target",
+    "ats_provider": "workday",
+    "board_slug": "target.wd5.myworkdayjobs.com|targetcareers",
+    "discovery_source": "fortune500_seed"
+  },
+  {
+    "company_name": "Walmart",
+    "ats_provider": "workday",
+    "board_slug": "walmart.wd5.myworkdayjobs.com|WalmartExternal",
+    "discovery_source": "fortune500_seed"
+  },
+  {
+    "company_name": "Bank of America",
+    "ats_provider": "workday",
+    "board_slug": "ghr.wd1.myworkdayjobs.com|Lateral-US",
+    "discovery_source": "fortune500_seed"
+  },
+  {
+    "company_name": "Visa",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "Visa",
+    "discovery_source": "fortune500_seed"
+  },
+  {
+    "company_name": "ServiceNow",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "ServiceNow",
+    "discovery_source": "fortune500_seed"
   }
 ]

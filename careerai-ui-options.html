@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareerAI — 10 Visual UI Templates</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .switcher-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #090d16;
+      color: #fff;
+      border-bottom: 1px solid #1e293b;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .switcher-title {
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .switcher-title span {
+      background: #4f46e5;
+      color: #fff;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .tab-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      border: 1px solid #334155;
+      background: #111827;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: #1e293b; color: #fff; }
+    .tab-btn.active {
+      background: #4f46e5;
+      border-color: #6366f1;
+      color: #fff;
+    }
+    .preview-shell {
+      max-width: 1360px;
+      margin: 20px auto 40px;
+      padding: 0 16px;
+    }
+    .caption-banner {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .caption-banner h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .caption-banner p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: #475569;
+    }
+    .choose-btn {
+      background: #059669;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .choose-btn:hover { background: #047857; }
+    .template-frame {
+      display: none;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+      border: 1px solid #cbd5e1;
+    }
+    .template-frame.active { display: block; }
+    .mono { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+    .serif { font-family: 'Fraunces', Georgia, serif; }
+  </style>
+</head>
+<body>
+  <div class="switcher-bar">
+    <div class="switcher-title">
+      CareerAI UI Gallery <span>10 TEMPLATES</span>
+    </div>
+    <div class="tab-strip" id="tabStrip"></div>
+  </div>
+
+  <div class="preview-shell">
+    <div class="caption-banner">
+      <div>
+        <h2 id="tplHeading">1. Executive Split-Pane (Bloomberg / Ramp Command)</h2>
+        <p id="tplDesc">Light workspace with high-contrast left job feed and sticky right match + 1-click ATS Resume action pane.</p>
+      </div>
+      <button class="choose-btn" onclick="copyChoice()">Copy Selection Prompt</button>
+    </div>
+
+    <!-- TEMPLATE 1: Executive Split-Pane -->
+    <section id="tpl-1" class="template-frame active" style="background:#f8fafc;color:#0f172a;">
+      <div style="background:#0b1120;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="background:#4f46e5;color:#fff;font-weight:700;padding:6px 10px;border-radius:8px;font-size:12px;" class="mono">CA</div>
+          <strong>CareerAI Hub</strong>
+          <span style="background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(16,185,129,0.35);padding:2px 9px;border-radius:999px;font-size:11px;" class="mono">8,240 LIVE</span>
+        </div>
+        <div style="display:flex;gap:8px;font-size:12px;">
+          <span style="background:#1e293b;padding:6px 12px;border-radius:7px;">All US</span>
+          <span style="background:#1e293b;padding:6px 12px;border-radius:7px;">VA / DMV</span>
+          <span style="background:#1e293b;padding:6px 12px;border-radius:7px;">Remote</span>
+          <span style="background:#4f46e5;padding:6px 14px;border-radius:7px;font-weight:600;">+ Sync Live</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:20px;padding:24px;">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="background:#fff;border:2px solid #4f46e5;border-radius:12px;padding:16px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <strong style="color:#4f46e5;">Performance Food Group</strong>
+              <span style="background:#ecfdf5;color:#047857;padding:2px 8px;border-radius:999px;font-weight:700;" class="mono">94% FIT</span>
+            </div>
+            <div style="font-size:16px;font-weight:700;margin-top:6px;">Senior Data Analyst II</div>
+            <div style="font-size:12px;color:#64748b;margin-top:4px;">Remote / VA • Full-Time • <span class="mono" style="color:#0f172a;">$120k–$145k</span></div>
+            <div style="display:flex;gap:6px;margin-top:10px;font-size:11px;" class="mono">
+              <span style="background:#f1f5f9;padding:3px 8px;border-radius:6px;">SQL</span>
+              <span style="background:#f1f5f9;padding:3px 8px;border-radius:6px;">Snowflake</span>
+              <span style="background:#f1f5f9;padding:3px 8px;border-radius:6px;">ETL</span>
+            </div>
+          </div>
+          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <strong>Capital One</strong>
+              <span style="background:#eef2ff;color:#4338ca;padding:2px 8px;border-radius:999px;font-weight:700;" class="mono">89% FIT</span>
+            </div>
+            <div style="font-size:15px;font-weight:700;margin-top:6px;">Principal Business Intelligence Analyst</div>
+            <div style="font-size:12px;color:#64748b;margin-top:4px;">McLean, VA • Hybrid • <span class="mono">$135k–$160k</span></div>
+          </div>
+        </div>
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
+          <div style="display:flex;justify-content:space-between;align-items:start;">
+            <div>
+              <div style="font-size:12px;color:#4f46e5;font-weight:700;">PERFORMANCE FOOD GROUP</div>
+              <h3 style="margin:4px 0 0;font-size:20px;">Senior Data Analyst II</h3>
+            </div>
+            <span style="background:#ecfdf5;color:#047857;padding:4px 10px;border-radius:8px;font-weight:700;font-size:12px;" class="mono">VERIFIED ATS</span>
+          </div>
+          <p style="font-size:13px;color:#475569;line-height:1.55;margin-top:12px;">
+            Build enterprise Snowflake data marts, optimize high-volume SQL pipelines, and partner with supply chain and finance leaders.
+          </p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-top:14px;font-size:12px;">
+            <strong>Evidence Alignment:</strong> SQL • Snowflake • Enterprise Data Marts • ETL Pipelines
+          </div>
+          <div style="display:flex;gap:10px;margin-top:18px;">
+            <button style="background:#4f46e5;color:#fff;border:none;padding:10px 16px;border-radius:9px;font-weight:600;font-size:13px;">Tailor ATS Resume</button>
+            <button style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:10px 16px;border-radius:9px;font-weight:600;font-size:13px;">Apply on ATS ↗</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 2: Obsidian Terminal -->
+    <section id="tpl-2" class="template-frame" style="background:#09090b;color:#f4f4f5;">
+      <div style="padding:16px 24px;border-bottom:1px solid #27272a;display:flex;justify-content:space-between;align-items:center;">
+        <div class="mono" style="font-size:13px;color:#a1a1aa;">
+          <strong style="color:#fff;">CAREERAI // TERMINAL</strong> &nbsp;•&nbsp; <span style="color:#34d399;">8,240 ACTIVE REQS</span>
+        </div>
+        <div class="mono" style="background:#18181b;border:1px solid #3f3f46;padding:6px 14px;border-radius:8px;font-size:12px;color:#d4d4d8;">⌘K Quick Search &amp; Filter</div>
+      </div>
+      <div style="padding:24px;display:grid;gap:12px;">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;" class="mono">
+          <div style="background:#111115;border:1px solid #27272a;padding:14px;border-radius:10px;"><div style="font-size:11px;color:#71717a;">VERIFIED TOTAL</div><div style="font-size:22px;font-weight:700;margin-top:4px;">8,240</div></div>
+          <div style="background:#111115;border:1px solid #27272a;padding:14px;border-radius:10px;"><div style="font-size:11px;color:#71717a;">DATA / BI / SQL</div><div style="font-size:22px;font-weight:700;color:#818cf8;margin-top:4px;">1,380</div></div>
+          <div style="background:#111115;border:1px solid #27272a;padding:14px;border-radius:10px;"><div style="font-size:11px;color:#71717a;">FRESH &lt; 24H</div><div style="font-size:22px;font-weight:700;color:#34d399;margin-top:4px;">312</div></div>
+          <div style="background:#111115;border:1px solid #27272a;padding:14px;border-radius:10px;"><div style="font-size:11px;color:#71717a;">DIRECT ATS</div><div style="font-size:22px;font-weight:700;color:#fbbf24;margin-top:4px;">443</div></div>
+        </div>
+        <div style="background:#111115;border:1px solid #3f3f46;border-radius:10px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;" class="mono">
+          <div><span style="color:#34d399;">▸</span> <strong>PFG</strong> &nbsp;Senior Data Analyst II &nbsp;<span style="color:#71717a;">// Remote</span></div>
+          <div style="display:flex;gap:10px;align-items:center;"><span style="color:#818cf8;">94% MATCH</span><span style="background:#6366f1;color:#fff;padding:4px 10px;border-radius:6px;font-size:11px;">TAILOR</span></div>
+        </div>
+        <div style="background:#111115;border:1px solid #27272a;border-radius:10px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;" class="mono">
+          <div><span style="color:#71717a;">02</span> <strong>CAPITAL ONE</strong> &nbsp;Lead Data Analyst &nbsp;<span style="color:#71717a;">// VA/DMV</span></div>
+          <div style="display:flex;gap:10px;align-items:center;"><span style="color:#34d399;">89% MATCH</span><span style="background:#27272a;color:#e4e4e7;padding:4px 10px;border-radius:6px;font-size:11px;">TAILOR</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 3: Editorial Case File -->
+    <section id="tpl-3" class="template-frame" style="background:#f3f5f6;color:#12161c;">
+      <div style="padding:36px 32px;border-bottom:1px solid #dde1e6;background:#f3f5f6;">
+        <div class="mono" style="font-size:11px;color:#1f6f62;font-weight:600;letter-spacing:0.08em;">EVIDENCE DOSSIER • VERIFIED REQUISITION ARCHIVE</div>
+        <h3 class="serif" style="font-size:34px;margin:10px 0 8px;line-height:1.15;">Target roles backed by proof from your actual career history.</h3>
+        <p style="color:#4b5563;font-size:14px;max-width:620px;margin:0;">Every requisition is verified against live employer career portals and mapped to concrete skill evidence.</p>
+      </div>
+      <div style="padding:24px 32px;display:grid;gap:14px;">
+        <div style="background:#fff;border:1px solid #dde1e6;border-radius:10px;padding:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <span class="mono" style="font-size:11px;background:#e4f0ee;color:#164f45;padding:2px 8px;border-radius:4px;">SOURCE VERIFIED</span>
+            <div style="font-weight:700;font-size:16px;margin-top:6px;">Senior Data Analyst II — Performance Food Group</div>
+            <div style="font-size:12px;color:#4b5563;margin-top:4px;">Evidence chips: <span class="mono">[SQL: HIGH]</span> <span class="mono">[Snowflake: HIGH]</span> <span class="mono">[ETL: HIGH]</span></div>
+          </div>
+          <button style="background:#1f6f62;color:#fff;border:none;padding:9px 15px;border-radius:6px;font-weight:600;font-size:12px;">Open Dossier →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 4: Minimalist Swiss Grid -->
+    <section id="tpl-4" class="template-frame" style="background:#ffffff;color:#111827;">
+      <div style="display:grid;grid-template-columns:230px 1fr;min-height:300px;">
+        <div style="border-right:1px solid #e5e7eb;padding:20px;background:#fafafa;font-size:13px;">
+          <div style="font-weight:700;margin-bottom:14px;">FILTERS</div>
+          <div style="display:flex;flex-direction:column;gap:8px;color:#374151;">
+            <div>☑ Remote / Hybrid</div>
+            <div>☑ VA / DMV Zone</div>
+            <div>☐ Posted &lt; 24h</div>
+            <div>☐ $120k+ Salary</div>
+          </div>
+        </div>
+        <div style="padding:20px 24px;">
+          <div style="font-weight:700;font-size:15px;padding-bottom:12px;border-bottom:1px solid #e5e7eb;display:grid;grid-template-columns:2fr 1fr 1fr 90px;" class="mono">
+            <span>ROLE</span><span>COMPANY</span><span>FIT</span><span>ACTION</span>
+          </div>
+          <div style="padding:14px 0;border-bottom:1px solid #f3f4f6;display:grid;grid-template-columns:2fr 1fr 1fr 90px;align-items:center;font-size:13px;">
+            <strong>Senior Data Analyst II</strong><span>Performance Food Group</span><span class="mono" style="color:#059669;font-weight:700;">94%</span><span style="color:#2563eb;font-weight:600;">Tailor →</span>
+          </div>
+          <div style="padding:14px 0;border-bottom:1px solid #f3f4f6;display:grid;grid-template-columns:2fr 1fr 1fr 90px;align-items:center;font-size:13px;">
+            <strong>Analytics &amp; BI Lead</strong><span>Capital One</span><span class="mono" style="color:#059669;font-weight:700;">89%</span><span style="color:#2563eb;font-weight:600;">Tailor →</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 5: Bento Metric Showcase -->
+    <section id="tpl-5" class="template-frame" style="background:#f1f5f9;padding:24px;color:#0f172a;">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;">
+        <div style="background:#fff;border-radius:20px;padding:22px;border:1px solid #e2e8f0;">
+          <div style="font-size:12px;color:#64748b;font-weight:600;">VERIFIED ACTIVE JOBS</div>
+          <div class="mono" style="font-size:32px;font-weight:700;margin-top:6px;">8,240+</div>
+          <div style="font-size:12px;color:#059669;margin-top:4px;">Updated from 443 ATS feeds</div>
+        </div>
+        <div style="background:#4f46e5;color:#fff;border-radius:20px;padding:22px;">
+          <div style="font-size:12px;color:#c7d2fe;font-weight:600;">TOP MATCH RIGHT NOW</div>
+          <div style="font-size:20px;font-weight:700;margin-top:6px;">Sr. Data Analyst II</div>
+          <div style="font-size:12px;color:#e0e7ff;margin-top:4px;">94% Fit • Remote / VA</div>
+        </div>
+        <div style="background:#fff;border-radius:20px;padding:22px;border:1px solid #e2e8f0;">
+          <div style="font-size:12px;color:#64748b;font-weight:600;">1-CLICK ATS RESUME</div>
+          <div style="font-size:18px;font-weight:700;margin-top:6px;">PDF &amp; DOCX Ready</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">Keyword-matched per role</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 6: Warm Daylight SaaS -->
+    <section id="tpl-6" class="template-frame" style="background:#fafbfd;color:#0f172a;">
+      <div style="background:#fff;border-bottom:1px solid #e5e7eb;padding:36px 28px;text-align:center;">
+        <span style="background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;">Direct Employer Feeds • Zero Dead Links</span>
+        <h3 style="font-size:32px;margin:14px 0 10px;letter-spacing:-0.02em;">Find your highest-fit role in under 60 seconds.</h3>
+        <div style="max-width:520px;margin:18px auto 0;display:flex;gap:8px;background:#f8fafc;border:1px solid #cbd5e1;padding:6px;border-radius:12px;">
+          <input style="flex:1;border:none;background:transparent;padding:8px 12px;font-size:13px;" placeholder="Data Analyst, Snowflake, VA, Remote..." readonly />
+          <button style="background:#2563eb;color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:600;font-size:13px;">Explore</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 7: High-Contrast FinTech Ledger -->
+    <section id="tpl-7" class="template-frame" style="background:#ffffff;padding:22px;color:#0f172a;">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid #e2e8f0;font-size:12px;" class="mono">
+        <div>SORT: <strong style="color:#059669;">[BEST FIT]</strong> &nbsp; [NEWEST] &nbsp; [SALARY ↓]</div>
+        <div style="color:#64748b;">SHOWING VERIFIED LIVE ROWS</div>
+      </div>
+      <div style="padding:14px 0;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center;">
+        <div><strong>Senior Data Analyst II</strong> <span style="color:#64748b;">• Performance Food Group</span></div>
+        <div style="display:flex;gap:14px;align-items:center;" class="mono">
+          <span style="color:#059669;font-weight:700;">$132k AVG</span>
+          <span style="background:#ecfdf5;color:#047857;padding:3px 8px;border-radius:6px;font-weight:700;">94%</span>
+          <span style="background:#0f172a;color:#fff;padding:5px 10px;border-radius:6px;font-size:11px;">TAILOR</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 8: Focused Copilot Drawer -->
+    <section id="tpl-8" class="template-frame" style="background:#f9fafb;color:#111827;">
+      <div style="display:grid;grid-template-columns:1.3fr 0.9fr;min-height:280px;">
+        <div style="padding:20px;">
+          <div style="font-size:12px;font-weight:700;color:#6b7280;margin-bottom:10px;">JOB STREAM</div>
+          <div style="background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;">
+            <div><strong>Senior Data Analyst II</strong><div style="font-size:12px;color:#6b7280;">PFG • Remote</div></div>
+            <span class="mono" style="color:#059669;font-weight:700;">94%</span>
+          </div>
+          <div style="background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px;display:flex;justify-content:space-between;">
+            <div><strong>BI Analyst</strong><div style="font-size:12px;color:#6b7280;">Capital One • McLean, VA</div></div>
+            <span class="mono" style="color:#4f46e5;font-weight:700;">88%</span>
+          </div>
+        </div>
+        <div style="background:#ffffff;border-left:1px solid #e5e7eb;padding:20px;">
+          <div style="font-size:11px;font-weight:700;color:#4f46e5;" class="mono">AI COPILOT DRAWER</div>
+          <h4 style="margin:6px 0;font-size:16px;">Tailor Resume: Sr. Data Analyst II</h4>
+          <p style="font-size:12px;color:#4b5563;">Highlights SQL, Snowflake, ETL pipelines, and finance/supply-chain impact.</p>
+          <button style="width:100%;background:#4f46e5;color:#fff;border:none;padding:10px;border-radius:8px;font-weight:600;font-size:12px;margin-top:10px;">Generate Tailored ATS Resume</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 9: Modern Glass & Aurora -->
+    <section id="tpl-9" class="template-frame" style="background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#064e3b 100%);color:#fff;padding:36px 28px;">
+      <span style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);padding:4px 12px;border-radius:999px;font-size:11px;" class="mono">8,240 VERIFIED ROLES • LIVE ATS SYNC</span>
+      <h3 style="font-size:32px;margin:14px 0 10px;max-width:680px;">Turn verified ATS openings into tailored interviews.</h3>
+      <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;">
+        <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 18px;font-size:13px;">⚡ 1-Click ATS Resume</div>
+        <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px 18px;font-size:13px;">✓ Zero Dead Links</div>
+        <div style="background:#10b981;color:#052e16;font-weight:700;border-radius:12px;padding:14px 20px;font-size:13px;">Launch Hub →</div>
+      </div>
+    </section>
+
+    <!-- TEMPLATE 10: Compact Kanban / Pipeline Tracker -->
+    <section id="tpl-10" class="template-frame" style="background:#f1f5f9;padding:20px;color:#0f172a;">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+        <div style="background:#e2e8f0;border-radius:12px;padding:12px;">
+          <div style="font-size:11px;font-weight:700;margin-bottom:8px;" class="mono">HIGH FIT (24)</div>
+          <div style="background:#fff;padding:10px;border-radius:8px;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,0.06);"><strong>Sr. Data Analyst II</strong><div style="color:#64748b;">PFG • 94% Fit</div></div>
+        </div>
+        <div style="background:#e2e8f0;border-radius:12px;padding:12px;">
+          <div style="font-size:11px;font-weight:700;margin-bottom:8px;" class="mono">RESUME READY (6)</div>
+          <div style="background:#fff;padding:10px;border-radius:8px;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,0.06);"><strong>BI Lead</strong><div style="color:#059669;">ATS PDF Exported</div></div>
+        </div>
+        <div style="background:#e2e8f0;border-radius:12px;padding:12px;">
+          <div style="font-size:11px;font-weight:700;margin-bottom:8px;" class="mono">APPLIED (11)</div>
+          <div style="background:#fff;padding:10px;border-radius:8px;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,0.06);"><strong>Data Analyst II</strong><div style="color:#4f46e5;">Submitted Today</div></div>
+        </div>
+        <div style="background:#e2e8f0;border-radius:12px;padding:12px;">
+          <div style="font-size:11px;font-weight:700;margin-bottom:8px;" class="mono">OUTREACH (4)</div>
+          <div style="background:#fff;padding:10px;border-radius:8px;font-size:12px;box-shadow:0 1px 2px rgba(0,0,0,0.06);"><strong>Analytics Mgr</strong><div style="color:#64748b;">Note Sent</div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const templates = [
+      { id: 1, label: "1. Split-Pane", heading: "1. Executive Split-Pane (Bloomberg / Ramp Command)", desc: "Crisp light workspace with a high-contrast left job feed and sticky right match + 1-click ATS Resume action pane." },
+      { id: 2, label: "2. Obsidian Dark", heading: "2. Obsidian Terminal (Linear / Vercel Dark)", desc: "Deep #09090B dark surfaces, crisp 1px zinc borders, monospace telemetry counters, and keyboard-first row actions." },
+      { id: 3, label: "3. Editorial", heading: "3. Editorial Case File (Evidence Dossier)", desc: "Alabaster paper (#F3F5F6) with Fraunces display typography, verdigris (#1F6F62) accents, and proof-backed skill chips." },
+      { id: 4, label: "4. Swiss Grid", heading: "4. Minimalist Swiss Grid (Clean Table + Sidebar)", desc: "Pure white layout with clean 1px dividers, left filter column, and scannable multi-column job rows." },
+      { id: 5, label: "5. Bento Cards", heading: "5. Bento Metric Showcase (Raycast Style)", desc: "Rounded modular stat and highlight cards with crisp visual hierarchy and instant action entry points." },
+      { id: 6, label: "6. Warm Daylight", heading: "6. Warm Daylight SaaS (Mercury / Brex Style)", desc: "Airy off-white canvas, deep blue primary actions, and centered search-first onboarding." },
+      { id: 7, label: "7. FinTech Ledger", heading: "7. High-Contrast FinTech Ledger", desc: "Tabular numbers, instant sort controls (Best Fit, Newest, Salary), and rapid inline tailoring triggers." },
+      { id: 8, label: "8. Copilot Drawer", heading: "8. Focused Copilot Drawer (Arc / Superhuman)", desc: "Clean main job feed paired with a dedicated AI Resume & Cover Letter panel on the right." },
+      { id: 9, label: "9. Aurora Glass", heading: "9. Modern Glass & Aurora", desc: "Rich indigo-to-emerald atmospheric backdrop with translucent cards and bold SaaS launch styling." },
+      { id: 10, label: "10. Kanban Board", heading: "10. Compact Kanban Pipeline Tracker", desc: "Stage-by-stage view across High Fit, Resume Ready, Applied, and Outreach." }
+    ];
+
+    let currentId = 1;
+    const strip = document.getElementById("tabStrip");
+    templates.forEach((t) => {
+      const btn = document.createElement("button");
+      btn.className = "tab-btn" + (t.id === 1 ? " active" : "");
+      btn.textContent = t.label;
+      btn.onclick = () => selectTemplate(t.id);
+      btn.id = "tab-btn-" + t.id;
+      strip.appendChild(btn);
+    });
+
+    function selectTemplate(id) {
+      currentId = id;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.getElementById("tab-btn-" + id).classList.add("active");
+      document.querySelectorAll(".template-frame").forEach((f) => f.classList.remove("active"));
+      document.getElementById("tpl-" + id).classList.add("active");
+      const meta = templates.find((x) => x.id === id);
+      document.getElementById("tplHeading").textContent = meta.heading;
+      document.getElementById("tplDesc").textContent = meta.desc;
+    }
+
+    function copyChoice() {
+      const text = `Use Template ${currentId} (${templates.find(x => x.id === currentId).heading}) for CareerAI`;
+      navigator.clipboard?.writeText(text);
+      alert("Copied: " + text);
+    }
+  </script>
+</body>
+</html>
