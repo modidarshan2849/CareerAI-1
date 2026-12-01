@@ -27,23 +27,7 @@ export async function GET(request: Request) {
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
   if (!token) {
-  
-
-
-  const recentLogsRes = await fetch(
-        (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "") +
-          "/rest/v1/api_usage_logs?select=provider,endpoint,status_code,units_used,created_at&order=created_at.desc&limit=20",
-        {
-          headers: {
-            apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-            Authorization: "Bearer " + (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""),
-          },
-        }
-      ).catch(() => null);
-      const recentLogs = recentLogsRes && recentLogsRes.ok ? await recentLogsRes.json().catch(() => []) : [];
-      return NextResponse.json({ error: "Missing bearer token." }, { status: 401 });
-      return NextResponse.json({
- error: "Missing bearer token." }, { status: 401 });
+    return NextResponse.json({ error: "Missing bearer token." }, { status: 401 });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -296,7 +280,20 @@ export async function GET(request: Request) {
     topViewedJobs = [];
   }
 
+  const rawUsageRows = Array.isArray(usageLogsRes?.data) ? usageLogsRes.data : [];
+  const recentApiLogs = [...rawUsageRows]
+    .sort((a: any, b: any) => String(b?.created_at || "").localeCompare(String(a?.created_at || "")))
+    .slice(0, 12);
+  const pipelineWarnings = recentApiLogs.filter(
+    (l: any) =>
+      Number(l?.status_code || 200) >= 400 ||
+      String(l?.endpoint || "").includes("warn") ||
+      String(l?.endpoint || "").includes("err")
+  );
+
   return NextResponse.json({
+    recentApiLogs,
+    pipelineWarnings,
     traffic: {
       todayPageviews: todayStats.pageviews,
       todayUniqueUsers: todayStats.uniqueUsers,
@@ -389,3 +386,4 @@ export async function GET(request: Request) {
     directory: userRows,
   });
 }
+
