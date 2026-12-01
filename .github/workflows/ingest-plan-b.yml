@@ -1,4 +1,4 @@
-name: Plan B Scheduled Job Ingestion
+name: Plan B Off-Worker Job Ingestion
 
 on:
   schedule:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  ingest:
+  ingest-plan-b:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
