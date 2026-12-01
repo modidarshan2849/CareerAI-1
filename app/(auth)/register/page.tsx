@@ -2,11 +2,48 @@
 
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState , useEffect } from "react";
 
 export default function RegisterPage() {
   const supabase = createClient();
   const [email, setEmail] = useState("");
+
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
+  const handleResendVerification = async () => {
+    const targetEmail = String(email || "").trim();
+    if (!targetEmail || resendCooldown > 0 || resendingEmail) return;
+    setResendingEmail(true);
+    setResendNotice(null);
+    try {
+      if (!supabase) {
+        setResendNotice("Authentication service is not configured.");
+        return;
+      }
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email: targetEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (resendErr) {
+        setResendNotice(resendErr.message);
+      } else {
+        setResendNotice(`Verification link resent to ${targetEmail}. Check Inbox & Spam.`);
+        setResendCooldown(60);
+      }
+    } finally {
+      setResendingEmail(false);
+    }
+  };
+
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -94,7 +131,23 @@ export default function RegisterPage() {
           <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? "Creating account…" : "Create account"}
           </button>
-        </form>
+        
+      <div className="mt-3 flex flex-col gap-1 text-xs">
+        <button
+          type="button"
+          onClick={handleResendVerification}
+          disabled={resendingEmail || resendCooldown > 0 || !String(email || "").trim()}
+          className="self-start font-medium text-blue-600 hover:underline disabled:opacity-50"
+        >
+          {resendingEmail
+            ? "Resending verification email..."
+            : resendCooldown > 0
+              ? `Resend verification email in ${resendCooldown}s`
+              : "Didn't get the email? Resend verification link"}
+        </button>
+        {resendNotice && <p className="text-slate-600">{resendNotice}</p>}
+      </div>
+    </form>
 
         <p className="text-sm text-slate mt-8 text-center">
           Already have an account?{" "}

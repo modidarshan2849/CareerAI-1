@@ -1,0 +1,20 @@
+name: Free Job Ingestion & Alert Scheduler
+
+on:
+  schedule:
+    - cron: "*/30 * * * *" # Ingest fresh jobs every 30 mins
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Job Ingestion
+        run: |
+          curl -fsS --max-time 180 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron/ingest"
+      - name: Trigger Pro Alert & Hygiene Sync
+        run: |
+          curl -fsS --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron/sync-jobs"
+      - name: Trigger Pro Job Alert Digest
+        run: |
+          curl -fsS --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron/daily-digest?hours=24"

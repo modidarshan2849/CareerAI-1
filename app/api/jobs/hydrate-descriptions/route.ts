@@ -8,11 +8,111 @@ import { CLOSED_POSTING_REGEX, ERROR_REDIRECT_URL_REGEX } from "@/lib/linkValida
 export const dynamic = "force-dynamic";
 
 
+
+function extractHydrationSalary(text: string): string | null {
+  if (!text) return null;
+  const cleaned = String(text)
+    .replace(/&mdash;|&#8212;|&#x2014;/gi, " — ")
+    .replace(/&ndash;|&#8211;|&#x2013;/gi, " – ")
+    .replace(/&amp;/gi, "&");
+  const base = extractSalaryRangeFromText(cleaned);
+  if (base) return base;
+
+  const flexCurrencyRe =
+    /(?:(USD|CAD|AUD|GBP|EUR)\s*)?([\$£€])\s*(\d{2,3}(?:,\d{3})+|\d{5,7})(?:\.\d{1,2})?\s*(?:[-–—]+|\bto\b|\s+and\s+)\s*(?:(USD|CAD|AUD|GBP|EUR)\s*)?([\$£€])?\s*(\d{2,3}(?:,\d{3})+|\d{5,7})(?:\.\d{1,2})?/i;
+  const m1 = cleaned.match(flexCurrencyRe);
+  if (m1) {
+    const code = (m1[1] || m1[4] || "").toUpperCase();
+    const sym = m1[2] || m1[5] || (code === "GBP" ? "£" : code === "EUR" ? "€" : "$");
+    const lo = parseInt(m1[3].replace(/,/g, ""), 10);
+    const hi = parseInt(m1[6].replace(/,/g, ""), 10);
+    if (lo >= 30000 && hi >= lo && hi <= 1500000) {
+      const prefix = code && code !== "USD" ? `${code} ` : "";
+      return `${prefix}${sym}${lo.toLocaleString("en-US")} - ${prefix}${sym}${hi.toLocaleString("en-US")}`;
+    }
+  }
+
+  const noSymbolPayRe =
+    /(?:pay\s+range|salary\s+range|base\s+salary|compensation|annual\s+salary)[^0-9]{0,45}(\d{2,3},\d{3}|\d{5,7})\s*(?:[-–—]+|\bto\b)\s*(\d{2,3},\d{3}|\d{5,7})/i;
+  const m2 = cleaned.match(noSymbolPayRe);
+  if (m2) {
+    const lo = parseInt(m2[1].replace(/,/g, ""), 10);
+    const hi = parseInt(m2[2].replace(/,/g, ""), 10);
+    if (lo >= 30000 && hi >= lo && hi <= 1500000) {
+      return `${lo.toLocaleString("en-US")} - ${hi.toLocaleString("en-US")}`;
+    }
+  }
+
+  return null;
+}
+
+
+async function fetchCustomAtsOrAmazon(company: string, url: string): Promise<{ description: string; salary_range: string | null } | null> {
+  const u = String(url || "").trim();
+  const ghJid = u.match(/[?&]gh_jid=(\d+)/i)?.[1] || u.match(/\/jobs?\/(\d{6,})(?:[/?#]|$)/i)?.[1];
+  const boardMap: Array<[string, string]> = [
+    ["careerpuck.com/job-board/lyft", "lyft"], ["lyft", "lyft"],
+    ["block.xyz", "block"], ["block", "block"], ["square", "block"],
+    ["upstart", "upstart"], ["datadog", "datadog"],
+    ["chime", "chime"], ["stripe", "stripe"], ["mongodb", "mongodb"],
+    ["sofi", "sofi"], ["asana", "asana"], ["brex", "brex"], ["samsara", "samsara"],
+  ];
+  const hay = `${company} ${u}`.toLowerCase();
+  const matchedBoard = boardMap.find(([needle]) => hay.includes(needle))?.[1];
+
+  if (matchedBoard && ghJid) {
+    try {
+      const res = await fetch(
+        `https://boards-api.greenhouse.io/v1/boards/${matchedBoard}/jobs/${ghJid}?pay_transparency=true`,
+        { signal: AbortSignal.timeout(6000) }
+      );
+      if (res.ok) {
+        const j = await res.json();
+        const desc = String(j?.content || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        let sal: string | null = null;
+        if (Array.isArray(j?.pay_input_ranges) && j.pay_input_ranges[0]?.min_cents && j.pay_input_ranges[0]?.max_cents) {
+          const pr = j.pay_input_ranges[0];
+          const sym = pr.currency_type === "GBP" ? "£" : pr.currency_type === "EUR" ? "€" : "$";
+          sal = `${sym}${Math.round(pr.min_cents / 100).toLocaleString("en-US")} - ${sym}${Math.round(pr.max_cents / 100).toLocaleString("en-US")}`;
+        }
+        if (desc.length >= 160) {
+          return { description: desc.slice(0, 12000), salary_range: sal || extractHydrationSalary(desc) };
+        }
+      }
+    } catch {}
+  }
+
+  const amzMatch = u.match(/amazon\.jobs\/(?:en\/)?jobs\/(\d+)/i);
+  if (amzMatch) {
+    try {
+      const res = await fetch(`https://www.amazon.jobs/en/jobs/${amzMatch[1]}.json`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const desc = `${j?.description || ""} ${j?.basic_qualifications || ""} ${j?.preferred_qualifications || ""}`
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (desc.length >= 160) {
+          return { description: desc.slice(0, 12000), salary_range: extractHydrationSalary(desc) };
+        }
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
 async function tryHydrateRowWithApi(supabase: any, job: any): Promise<boolean> {
   if (!job?.id || !job?.url) return false;
   const apiData = await hydrateFromKnownApis(job.url);
   if (!apiData || !apiData.description || apiData.description.length < 220) return false;
   const patch: Record<string, any> = { description: apiData.description };
+  if (apiData.salary_range && (!job.salary_range || /not disclosed/i.test(String(job.salary_range)))) {
+    patch.salary_range = apiData.salary_range;
+  }
     const { error } = await supabase.from("verified_jobs").update(patch).eq("id", job.id);
   return !error;
 }
@@ -123,7 +223,8 @@ export async function POST(req: NextRequest) {
       }
 
       if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
-        const extractedSalary = !row.salary_range ? extractSalaryRangeFromText(outcome.description) : null;
+        const isMissingSal = !row.salary_range || /^(salary not disclosed|not available|not specified|n\/a|none|salary not listed)$/i.test(String(row.salary_range).trim());
+        const extractedSalary = isMissingSal ? extractHydrationSalary(outcome.description) : null;
         await supabase
           .from("verified_jobs")
           .update({
@@ -210,7 +311,10 @@ export async function POST(req: NextRequest) {
       const slice = targets.slice(i, i + 8);
       await Promise.all(
         slice.map(async (item) => {
-          const outcome = await inspectAndFetchJobPosting(item.url);
+          const customApi = await fetchCustomAtsOrAmazon("", item.url);
+          const outcome = customApi
+            ? { status: "OK" as const, description: customApi.description }
+            : await inspectAndFetchJobPosting(item.url);
           if (outcome.status === "CLOSED") {
             const { error: closeErr } = await supabase
               .from("verified_jobs")
@@ -218,7 +322,7 @@ export async function POST(req: NextRequest) {
               .eq("id", item.id);
             if (!closeErr) liveClosedIds.push(item.id);
           } else if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
-            const extractedSalary = !item.salary_range ? extractSalaryRangeFromText(outcome.description) : null;
+            const extractedSalary = !item.salary_range ? extractHydrationSalary(outcome.description) : null;
             const { error: updErr } = await supabase
               .from("verified_jobs")
               .update({

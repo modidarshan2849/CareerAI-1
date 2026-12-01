@@ -110,3 +110,33 @@ export async function logApiUsage(params: {
     // Non-blocking telemetry: never break core app flows
   }
 }
+
+
+export async function checkProviderQuota(
+  provider: ProviderKey,
+  thresholdRatio = 0.9
+): Promise<{ allowed: boolean; used: number; limit: number; pct: number }> {
+  const cfg = PROVIDER_CONFIGS[provider];
+  const limit = cfg?.monthlyFreeLimit || 0;
+  if (!limit) return { allowed: true, used: 0, limit: 0, pct: 0 };
+
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!url || !key) return { allowed: true, used: 0, limit, pct: 0 };
+
+  try {
+    const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    const { count } = await sb
+      .from("api_usage_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("provider", provider)
+      .gte("created_at", monthStart);
+    const used = count || 0;
+    const pct = Math.round((used / limit) * 100);
+    return { allowed: used < limit * thresholdRatio, used, limit, pct };
+  } catch {
+    return { allowed: true, used: 0, limit, pct: 0 };
+  }
+}

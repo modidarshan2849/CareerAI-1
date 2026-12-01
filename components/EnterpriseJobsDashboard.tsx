@@ -1,10 +1,15 @@
 "use client";
+import SplitPaneCommandView from "./SplitPaneCommandView";
+import GoogleAdBanner from "@/components/GoogleAdBanner";
 import { parseSalaryRange } from "@/lib/hydrateJobDetails";
 import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 
+import { AdSlot } from "@/components/AdSlot";
+import { createClient } from "@/lib/supabase/client";
 import React, { useEffect, useMemo, useState } from "react";
 
 export interface JobRecord {
+  view_count?: number;
   id: string;
   req_id?: string | null;
   title: string;
@@ -15,6 +20,7 @@ export interface JobRecord {
   is_remote?: boolean | null;
   miles_from_home?: number | null;
   work_mode?: string | null;
+  job_type?: string | null;
   zone?: string | null;
   sponsorship_status?: string | null;
   sponsorship_code?: string | null;
@@ -117,22 +123,34 @@ function formatUniformDate(input?: string | null, fallback = "Not Listed"): stri
 
 
 const FORTUNE_500_PATTERNS = [
+  /\b(google|alphabet|microsoft|amazon|apple|meta|facebook|nvidia|jpmorgan|bank of america|wells fargo|citigroup|citi|capital one|american express|goldman sachs|morgan stanley|unitedhealth|cvs|cigna|elevance|humana|walmart|target|costco|home depot|lowes|cisco|oracle|salesforce|adobe|intel|ibm|qualcomm|broadcom|servicenow|workday|intuit|paypal|uber|airbnb|netflix|tesla|ford|general motors|boeing|lockheed|northrop|general dynamics|rtx|raytheon|att|verizon|comcast|t-mobile|disney|delta|united airlines|american airlines|fedex|ups|s&p global|synchrony|freddie mac|fannie mae|dominion|carmax|altria)\b/i,
+
   /\b(performance food group|\bpfg\b|capital one|carmax|dominion energy|dollar tree|hilton|general dynamics|northrop grumman|booz allen|leidos|saic|altria|markel|norfolk southern|huntington ingalls|dxc technology|aes corp|\bnvr\b)\b/i,
-  /\b(walmart|amazon|apple|microsoft|alphabet|google|meta platforms|facebook|berkshire hathaway|unitedhealth|optum|mckesson|cencora|amerisourcebergen|cardinal health|cvs health|aetna|cigna|elevance|anthem|humana|centene|molina)\b/i,
-    /\b(s&p global|spgi|s and p global)\b/i,
-/\b(jpmorgan|jp morgan|bank of america|wells fargo|citigroup|citi\b|goldman sachs|morgan stanley|american express|visa\b|mastercard|charles schwab|blackrock|state street|truist|pnc\b|u\.s\. bank|us bank|discover|synchrony|ally financial)\b/i,
+  /\b(walmart|amazon|amazon web services|\baws\b|apple|microsoft|alphabet|google|waymo|verily|meta platforms|meta\b|facebook|instagram|whatsapp|berkshire hathaway|unitedhealth|optum|mckesson|cencora|amerisourcebergen|cardinal health|cvs health|aetna|cigna|elevance|anthem|humana|centene|molina)\b/i,
+  /\b(s&p global|spgi|s and p global)\b/i,
+  /\b(jpmorgan|jp morgan|jpmorganchase|bank of america|wells fargo|citigroup|citi\b|goldman sachs|morgan stanley|american express|visa\b|mastercard|charles schwab|blackrock|fidelity|state street|truist|pnc\b|u\.?s\.? bank|us bank|discover|synchrony|ally financial|progressive|allstate|travelers|chubb|liberty mutual|nationwide|hartford|aflac|metlife|prudential)\b/i,
   /\b(exxon|chevron|conocophillips|marathon petroleum|valero|phillips 66|duke energy|southern company|nextera|exelon|american electric power|sempra)\b/i,
   /\b(lockheed martin|boeing|\brtx\b|raytheon|honeywell|caterpillar|john deere|deere & company|general electric|\bge aerospace\b|3m\b|ford motor|general motors|tesla|paccar|cummins)\b/i,
-  /\b(cisco|oracle|ibm\b|salesforce|intel\b|nvidia|amd\b|qualcomm|broadcom|texas instruments|adobe|servicenow|workday|intuit|paycom|adp\b|cognizant|accenture|hp inc|hewlett packard|dell technologies)\b/i,
+  /\b(cisco|oracle|ibm\b|salesforce|intel\b|nvidia|amd\b|qualcomm|broadcom|texas instruments|adobe|servicenow|workday|intuit|paycom|adp\b|cognizant|accenture|hp inc|hewlett packard|dell technologies|micron|applied materials)\b/i,
   /\b(verizon|at&t|t-mobile|comcast|charter communications|walt disney|netflix|warner bros|paramount)\b/i,
-  /\b(target|costco|home depot|lowe.s|walgreens|kroger|albertsons|best buy|tjx|ross stores|autozone|o.reilly|starbucks|mcdonald.s|yum! brands|marriott|delta air lines|united airlines|american airlines|southwest airlines|\bups\b|fedex)\b/i,
+  /\b(target|costco|home depot|lowe.?s|walgreens|kroger|albertsons|publix|best buy|tjx|ross stores|autozone|o.?reilly|starbucks|mcdonald.?s|yum! brands|marriott|delta air lines|united airlines|american airlines|southwest airlines|\bups\b|fedex)\b/i,
   /\b(procter & gamble|\bp&g\b|johnson & johnson|pfizer|merck|abbvie|bristol-myers|eli lilly|amgen|gilead|abbott|thermo fisher|danaher|medtronic|stryker|becton dickinson|pepsico|coca-cola|mondelez|kraft heinz|general mills|tyson foods|sysco|us foods)\b/i
 ];
+
+function isNonUsJobLocation(job: any): boolean {
+  const loc = String(job?.location || "").toLowerCase();
+  if (/\b(canada|toronto|vancouver|montreal|ottawa|calgary|waterloo|halifax|united kingdom|\buk\b|london|england|scotland|manchester|edinburgh|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|noida|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|emea|apac|latam)\b/i.test(loc)) {
+    return true;
+  }
+  const cc = String(job?.country_code || "").trim().toUpperCase();
+  return Boolean(cc && cc !== "US" && cc !== "GL");
+}
 
 function isFortune500Company(company?: string | null): boolean {
   const c = (company || "").trim();
   if (!c) return false;
-  return FORTUNE_500_PATTERNS.some((re) => re.test(c));
+  const spaced = c.replace(/([a-z])([A-Z])/g, "$1 $2");
+  return FORTUNE_500_PATTERNS.some((re) => re.test(c) || re.test(spaced));
 }
 
 function decodeAndFormatDescription(raw?: string | null): string[] {
@@ -328,9 +346,9 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
 
   const parseFromText = (txt: string): { label: string; minAnnual: number | null } | null => {
     if (!txt) return null;
-    // Match annual dollar ranges like $120,000 - $165,000 or $120k - $150k
+    // Match annual ranges like $120,000 - $165,000, 100,000 - 125,000, or $120k - $150k
     const annualRange = txt.match(
-      /\$\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?\s*(?:-|–|—|to)\s*\$?\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?(?:\s*(?:per\s+year|\/\s*yr|annually|annual|usd))?/i
+      /(?:\$|USD\s*)?\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?\s*(?:-|–|—|to)\s*(?:\$|USD\s*)?\s*(\d{2,3}(?:,\d{3})*(?:\.\d+)?|\d{2,3})\s*(k)?(?:\s*(?:per\s+year|per\s+annum|\/?\s*yr|annually|annual|usd))?/i
     );
     if (annualRange) {
       const toNum = (val: string, hasK?: string) => {
@@ -449,7 +467,35 @@ function workStatusDisplay(key: WorkStatusKey): string {
     return nums.length ? Math.min(...nums) : null;
   };
 
+function getAtsProviderBadge(url?: string | null): string {
+  const u = (url || "").toLowerCase();
+  if (u.includes("myworkdayjobs.com")) return "Workday";
+  if (u.includes("greenhouse.io")) return "Greenhouse";
+  if (u.includes("lever.co")) return "Lever";
+  if (u.includes("ashbyhq.com")) return "Ashby";
+  if (u.includes("icims.com")) return "iCIMS";
+  if (u.includes("smartrecruiters.com")) return "SmartRecruiters";
+  if (u.includes("taleo.net")) return "Taleo";
+  return "Direct ATS";
+}
+
+function normalizeCityFacetLabel(rawLocation?: string | null, isRemote?: boolean | null): string {
+  const raw = String(rawLocation || "").trim();
+  if (!raw) return isRemote ? "Remote" : "";
+  const segments = raw.split(/[;|•]/).map((s) => s.trim()).filter(Boolean);
+  for (const seg of segments) {
+    const cleaned = seg.replace(/\s*-\s*(remote|hybrid|onsite|on-site)$/i, "").trim();
+    if (/^(san francisco|sf|san francisco bay area)(\s*,.*)?$/i.test(cleaned) || /^ca\s*-\s*san francisco/i.test(cleaned)) {
+      return "San Francisco, CA";
+    }
+  }
+  const first = segments[0].replace(/\s*-\s*(remote|hybrid|onsite|on-site)$/i, "").trim();
+  if (isRemote && /^remote$/i.test(first)) return "Remote";
+  return first;
+}
+
 function formatReqBadge(reqId?: string | null): string | null {
+  if (!reqId || /^eyJ[A-Za-z0-9+/=_-]{8,}/.test(String(reqId).trim())) return null;
   if (!reqId) return null;
   const clean = reqId.trim();
   if (!clean || /^(EXT|GJ|LI|LI-IDX|WD)$/i.test(clean)) return null;
@@ -744,6 +790,130 @@ const DEFAULT_ROLES: ResumeExperienceRole[] = [
   }
 ];
 
+function resolveCleanWorkMode(job: { work_mode?: string | null; is_remote?: boolean | null; location?: string | null; description?: string | null }): "Remote" | "Hybrid" | "On-site" {
+  const raw = String(job.work_mode || "").trim().toLowerCase();
+  const locDesc = `${job.location || ""} ${job.description || ""}`.toLowerCase();
+  if (raw.includes("remote") || job.is_remote || /\bremote\b/.test(String(job.location || "").toLowerCase())) {
+    return "Remote";
+  }
+  if (raw.includes("hybrid") || /\bhybrid\b/.test(locDesc)) {
+    return "Hybrid";
+  }
+  if (raw.includes("on-?site") || raw.includes("onsite") || raw.includes("in-office") || raw.includes("in office") || /\b(on-?site|onsite)\b/.test(locDesc)) {
+    return "On-site";
+  }
+  return "On-site";
+}
+
+function resolveCleanJobType(job: { job_type?: string | null; title?: string | null; description?: string | null }): "Full-time" | "Contract" | "Internship" | "Part-time" {
+  const raw = String(job.job_type || "").trim().toLowerCase();
+  const title = String(job.title || "").trim().toLowerCase();
+  const desc = String(job.description || "").slice(0, 1200).toLowerCase();
+  if (/\b(intern|internship|co-op|coop)\b/.test(raw) || /\b(intern|internship|co-op|coop)\b/.test(title)) {
+    return "Internship";
+  }
+  if (/\b(contract|contractor|c2c|corp-to-corp|w2 contract|temporary|temp\b)\b/.test(raw) || /\b(contract|contractor|c2c|temporary)\b/.test(title)) {
+    return "Contract";
+  }
+  if (/\b(part-?time)\b/.test(raw) || /\b(part-?time)\b/.test(title)) {
+    return "Part-time";
+  }
+  if (/\b(contract|corp-to-corp|c2c)\b/.test(desc) && !/\bfull-?time\b/.test(desc)) {
+    return "Contract";
+  }
+  if (/\b(part-?time)\b/.test(desc) && !/\bfull-?time\b/.test(desc)) {
+    return "Part-time";
+  }
+  return "Full-time";
+}
+
+const US_STATE_NAMES: Record<string, string> = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA",
+  colorado: "CO", connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA",
+  hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
+  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD",
+  massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO",
+  montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH",
+  oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC",
+  "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT",
+  virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+  "district of columbia": "DC", "washington, d.c.": "DC", "washington dc": "DC"
+};
+
+function resolveJobCountryAndState(job: any): { country: string; state: string } {
+  const rawCountry = String(job.country_code || "").trim().toUpperCase();
+  const rawState = String(job.state || "").trim().toUpperCase();
+  const loc = String(job.location || "").trim();
+  const locLower = loc.toLowerCase();
+
+  let state = rawState;
+  if (!state && loc) {
+    const abbrMatch = loc.match(/(?:,\s*|\b)(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)(?:\b|,|\s|$)/);
+    if (abbrMatch) {
+      state = abbrMatch[1];
+    } else {
+      for (const [fullName, abbr] of Object.entries(US_STATE_NAMES)) {
+        if (new RegExp(`\\b${fullName}\\b`, "i").test(locLower)) {
+          state = abbr;
+          break;
+        }
+      }
+    }
+    if (!state) {
+      if (/\b(new york|nyc|manhattan|brooklyn)\b/i.test(locLower)) state = "NY";
+      else if (/\b(san francisco|san jose|sunnyvale|mountain view|palo alto|menlo park|cupertino|santa clara|los angeles|san diego|irvine|redwood city|san mateo)\b/i.test(locLower)) state = "CA";
+      else if (/\b(seattle|bellevue|redmond)\b/i.test(locLower)) state = "WA";
+      else if (/\b(austin|dallas|houston|san antonio|plano)\b/i.test(locLower)) state = "TX";
+      else if (/\b(chicago|deerfield)\b/i.test(locLower)) state = "IL";
+      else if (/\b(boston|cambridge|waltham)\b/i.test(locLower)) state = "MA";
+      else if (/\b(atlanta|alpharetta)\b/i.test(locLower)) state = "GA";
+      else if (/\b(charlotte|raleigh|durham)\b/i.test(locLower)) state = "NC";
+      else if (/\b(denver|boulder)\b/i.test(locLower)) state = "CO";
+      else if (/\b(miami|tampa|orlando)\b/i.test(locLower)) state = "FL";
+      else if (/\b(mclean|arlington|reston|tysons|herndon|richmond|norfolk|virginia beach|ashburn)\b/i.test(locLower)) state = "VA";
+      else if (/\b(bethesda|rockville|silver spring|baltimore)\b/i.test(locLower)) state = "MD";
+      else if (/\b(jersey city|hoboken|newark|princeton)\b/i.test(locLower)) state = "NJ";
+    }
+  }
+
+  let country = rawCountry;
+  if (!country) {
+    if (state || /\b(united states|usa|u\.s\.|remote\s*-\s*us|us\s*-\s*remote|remote,\s*us)\b/i.test(locLower) || String(job.zone || "").toUpperCase() === "VA_DMV") {
+      country = "US";
+    } else if (/\b(india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|noida|chennai)\b/i.test(locLower)) {
+      country = "IN";
+    } else if (/\b(united kingdom|\buk\b|london|england|scotland|manchester)\b/i.test(locLower)) {
+      country = "GB";
+    } else if (/\b(canada|toronto|vancouver|montreal|ottawa)\b/i.test(locLower)) {
+      country = "CA";
+    } else if (/\b(germany|berlin|munich)\b/i.test(locLower)) {
+      country = "DE";
+    } else if (/^remote$/i.test(loc)) {
+      country = "US";
+    } else if (loc) {
+      country = "GL";
+    }
+  }
+
+  return { country, state };
+}
+
+function formatAddedEasternTime(iso?: string | null): string | null {
+  if (!iso) return null;
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return null;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(dt);
+}
+
 export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [liveJobs, setLiveJobs] = useState<JobRecord[]>(initialJobs || []);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
@@ -751,6 +921,18 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   React.useEffect(() => {
     setLiveJobs(initialJobs || []);
+    let cancelled = false;
+    fetch("/api/jobs/verified", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data) && data.length > (initialJobs?.length || 0)) {
+          setLiveJobs(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [initialJobs]);
 
   const runLiveSync = React.useCallback(async (silent = false, roleOverride?: string) => {
@@ -810,12 +992,14 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [titleQuery, setTitleQuery] = useState<string>("");
   const [zone, setZone] = useState<"ALL" | "VA_DMV" | "REMOTE">("ALL");
   const [trackFilter, setTrackFilter] = useState<"ALL" | "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST">("ALL");
-  const [workMode, setWorkMode] = useState<"ALL" | "Remote" | "Hybrid">("ALL");
+  const [workMode, setWorkMode] = useState<"ALL" | "Remote" | "Hybrid" | "On-site">("ALL");
+  const [jobTypeFilter, setJobTypeFilter] = useState<"ALL" | "Full-time" | "Contract" | "Internship" | "Part-time">("ALL");
   const [workStatus, setWorkStatus] = useState<"ALL" | WorkStatusKey>("ALL");
   const [yearsExpFilter, setYearsExpFilter] = useState<"ALL" | "0-3" | "3-5" | "5-8" | "8+">("ALL");
   const [hideGreenCard, setHideGreenCard] = useState<boolean>(false);
   const [hideMandatoryMasters, setHideMandatoryMasters] = useState<boolean>(false);
   const [hideStale30d, setHideStale30d] = useState<boolean>(false);
+  const [showExpiredJobs, setShowExpiredJobs] = useState<boolean>(false);
   const [freshnessFilter, setFreshnessFilter] = useState<"ALL" | "NEW" | "24H" | "48H" | "EXPIRING">("ALL");
   const [newJobStamps, setNewJobStamps] = useState<Record<string, number>>({});
 
@@ -857,6 +1041,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
   const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500">("ALL");
+  const [dashCountryFilter, setDashCountryFilter] = useState<string>("ALL");
+  const [dashStateFilter, setDashStateFilter] = useState<string>("ALL");
+  const [dashCityFilter, setDashCityFilter] = useState<string>("");
   const [titleDropdownSearch, setTitleDropdownSearch] = useState<string>("");
   const [cityDropdownSearch, setCityDropdownSearch] = useState<string>("");
   const [minScore, setMinScore] = useState<number>(0);
@@ -872,6 +1059,41 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [appliedMap, setAppliedMap] = useState<Record<string, boolean>>({});
   const [historyLog, setHistoryLog] = useState<HistoryEntry[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isPro, setIsPro] = useState<boolean>(false);
+  const [subscriptionPlan, setSubscriptionPlan] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("trial_started") === "1") {
+        setIsPro(true);
+        setSubscriptionPlan("pro_trial");
+      }
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const supabase = createClient();
+        const { data: authData } = await supabase.auth.getUser();
+        const uid = authData?.user?.id;
+        if (!uid || cancelled) return;
+        const { data: prefs } = await supabase
+          .from("user_preferences")
+          .select("is_pro, subscription_plan, subscription_status")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (!cancelled && prefs) {
+          setIsPro(Boolean(prefs.is_pro));
+          setSubscriptionPlan(prefs.subscription_plan || null);
+        }
+      } catch {
+        // Ignore if unauthenticated or offline
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [candidateName, setCandidateName] = useState<string>("Darshan Modi");
   const [candidateHeadline, setCandidateHeadline] = useState<string>(
@@ -915,7 +1137,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         title: job.title || "Role",
         reqId: job.req_id ?? null,
         location: job.location ?? "United States",
-        workMode: job.work_mode || (job.is_remote ? "Remote" : "Hybrid"),
+        workMode: resolveCleanWorkMode(job),
         workStatus: workStatusText || workStatusDisplay(detectWorkStatus(job)),
         url: job.url || "#",
         status: status === "APPLIED" || existing?.status === "APPLIED" ? "APPLIED" : "VIEWED",
@@ -1053,7 +1275,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const validateAndSavePreferences = (next?: {
     zone?: "ALL" | "VA_DMV" | "REMOTE";
-    workMode?: "ALL" | "Remote" | "Hybrid";
+    workMode?: "ALL" | "Remote" | "Hybrid" | "On-site";
     workStatus?: "ALL" | WorkStatusKey;
     minSalaryFloor?: number;
     maxMiles?: number;
@@ -1210,6 +1432,17 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     }
   };
 
+  React.useEffect(() => {
+    try {
+      const lastTs = Number(localStorage.getItem("careerai_last_auto_sync_ts") || "0");
+      if (Date.now() - lastTs > 30 * 60 * 1000) {
+        localStorage.setItem("careerai_last_auto_sync_ts", String(Date.now()));
+        const roleHint = activeTitlesList[0] || (candidateHeadline || "").split("|")[0].trim();
+        void runLiveSync(false, roleHint || undefined);
+      }
+    } catch {}
+  }, []);
+
   const toggleApplied = (job: JobRecord, workStatusText?: string) => {
     setAppliedMap((prev) => {
       const nextVal = !prev[job.id];
@@ -1246,18 +1479,97 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   );
 
   const enriched = useMemo(() => {
-    return (liveJobs || [])
-      .filter((j) => j.is_active !== false && !/\bjobs\s*$/i.test((j.title || "").trim()))
-      .map((job) => ({ job, fit: evaluateCandidateScore(job, profileSkillsLower) }))
-      .sort((a, b) => b.fit.score - a.fit.score);
-  }, [liveJobs, profileSkillsLower]);
+    const seen = new Set<string>();
+    const out: Array<{ job: JobRecord; fit: ReturnType<typeof evaluateCandidateScore> }> = [];
+    for (const j of liveJobs || []) {
+      if (/\bjobs\s*$/i.test((j.title || "").trim())) continue;
+      if (dashCountryFilter === "ALL" && isNonUsJobLocation(j)) continue;
+      const dedupKey = [
+        String(j.company || "").trim().toLowerCase(),
+        String(j.title || "").replace(/\s*[-–—(].*$/, "").trim().toLowerCase(),
+        String(j.location || "").replace(/\s*\([^)]*\)/g, "").trim().toLowerCase(),
+      ].join("|");
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      out.push({ job: j, fit: evaluateCandidateScore(j, profileSkillsLower) });
+    }
+    return out.sort((a, b) => b.fit.score - a.fit.score);
+  }, [liveJobs, profileSkillsLower, dashCountryFilter]);
+
+  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(true);
+  const [visibleLimit, setVisibleLimit] = useState<number>(50);
+  const [viewCountsById, setViewCountsById] = useState<Record<string, number>>({});
+  const viewedSessionIdsRef = React.useRef<Set<string>>(new Set());
+
+  const recordJobView = React.useCallback((jobItem: JobRecord) => {
+    if (!jobItem?.id) return;
+    if (viewedSessionIdsRef.current.has(jobItem.id)) return;
+    viewedSessionIdsRef.current.add(jobItem.id);
+    const currentBase = viewCountsById[jobItem.id] ?? Number(jobItem.view_count || 0);
+    const nextVal = currentBase + 1;
+    setViewCountsById((prev) => ({ ...prev, [jobItem.id]: nextVal }));
+    void fetch("/api/jobs/view", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId: jobItem.id }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [viewCountsById]);
+  const bypassTitleScope = !scopeToTargetTitles;
+
+  React.useEffect(() => {
+    setVisibleLimit(50);
+  }, [scopeToTargetTitles, search, fortune500Only, activeKpiFilter, jobTypeFilter, dashCountryFilter, dashStateFilter, workMode, zone, selectedJobTitles]);
+
+  
+const ANALYTICAL_TITLE_RX = /\b(analyst|analytics|analytical|business intelligence|\bbi\b|data engineer|data science|data scientist|data platform|data governance|data quality|data management|mdm|etl|elt|snowflake|sql|reporting|insights|economist|quantitative|quant|fp&a|financial planning|decision science|operations research|metrics|statistician)\b/i;
+const NON_ANALYTICAL_EXCLUDE_RX = /\b(penetration test|infosec|cyber|account executive|inside sales|event marketing|talent acquisition|recruiter|reporter|graphic designer|product designer|ios|android|front[- ]?end|full[- ]?stack|java software|security architect)\b/i;
+
+function isProfileAnalyticalRelevant(job: JobRecord, fitScore: number, activeTitles: string[]): boolean {
+  const title = String(job.title || "");
+  if (activeTitles.length > 0 && matchesAnyUserTargetTitle(title, activeTitles)) {
+    return true;
+  }
+  if (ANALYTICAL_TITLE_RX.test(title) && !NON_ANALYTICAL_EXCLUDE_RX.test(title)) {
+    return true;
+  }
+  // Also include roles where description/stack has strong analytical relevance (SQL/Snowflake/BI/Analytics) and high fit score
+  const hay = `${title} ${String(job.description || "").slice(0, 1800)}`;
+  const hasCoreStack = /\b(sql|snowflake|data warehouse|etl|business intelligence|power bi|tableau|qlik|data analysis|analytical)\b/i.test(hay);
+  return hasCoreStack && fitScore >= 85 && !NON_ANALYTICAL_EXCLUDE_RX.test(title);
+}
 
   const roleScopedJobs = useMemo(() => {
-    if (activeTitlesList.length === 0) return enriched;
-    return enriched.filter(({ job }) => matchesAnyUserTargetTitle(job.title || "", activeTitlesList));
-  }, [enriched, activeTitlesList]);
+    if (bypassTitleScope) return enriched;
+    return enriched.filter(({ job, fit }) => (showExpiredJobs ? true : job.is_active !== false) && isProfileAnalyticalRelevant(job, fit.score, activeTitlesList));
+  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs]);
 
-  const fortune500Count = useMemo(() => roleScopedJobs.filter((x) => x.fit.isFortune500).length, [roleScopedJobs]);
+  const fortune500Count = useMemo(() => {
+    return roleScopedJobs.filter(({ job, fit }) => {
+      if (!fit.isFortune500) return false;
+      if (jobTypeFilter !== "ALL" && resolveCleanJobType(job) !== jobTypeFilter) return false;
+      if (dashCountryFilter !== "ALL") {
+        const { country } = resolveJobCountryAndState(job);
+        if (dashCountryFilter.toUpperCase() === "GL") {
+          if (country === "US") return false;
+        } else if (country !== dashCountryFilter.toUpperCase()) {
+          return false;
+        }
+      }
+      if (dashStateFilter !== "ALL") {
+        const { country, state } = resolveJobCountryAndState(job);
+        const isNationwideOrRemoteUs =
+          country === "US" &&
+          !state &&
+          /\b(united states|usa|remote,\s*us)\b/i.test(String(job.location || ""));
+        if (!isNationwideOrRemoteUs && state !== dashStateFilter.toUpperCase()) return false;
+      }
+      if (workMode !== "ALL" && String(job.work_mode || "").toLowerCase() !== workMode.toLowerCase()) return false;
+      if (zone === "REMOTE" && !job.is_remote && !/remote/i.test(`${job.location || ""} ${job.work_mode || ""}`)) return false;
+      if (zone === "VA_DMV" && !/virginia|\bva\b|dmv|richmond|mclean|arlington|reston|norfolk|virginia beach|dc|maryland/i.test(`${job.zone || ""} ${job.location || ""}`)) return false;
+      return true;
+    }).length;
+  }, [roleScopedJobs, jobTypeFilter, dashCountryFilter, dashStateFilter, workMode, zone]);
 
 
   const recordNewlySyncedJobs = (jobsList: JobRecord[], explicitNewIds?: string[]) => {
@@ -1412,38 +1724,27 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const jobTitleOptions = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const { job } of enriched) {
+    for (const { job } of roleScopedJobs) {
       const clean = (job.title || "").replace(/\s*[-–|]\s*(remote|hybrid|onsite|us|usa).*$/i, "").trim();
       if (clean) counts.set(clean, (counts.get(clean) || 0) + 1);
     }
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 60);
-  }, [enriched]);
-
-  const cityOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const { job } of enriched) {
-      const rawLoc = (job.location || "").split(";")[0].trim();
-      const city = job.is_remote && (!rawLoc || /^remote$/i.test(rawLoc)) ? "Remote" : rawLoc;
-      if (city) counts.set(city, (counts.get(city) || 0) + 1);
-    }
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 60);
-  }, [enriched]);
+  }, [roleScopedJobs]);
 
   const filtered = useMemo(() => {
     const q = (search || "").trim().toLowerCase();
     const tq = (titleQuery || "").trim().toLowerCase();
 
     return enriched.filter(({ job, fit }) => {
+      if (!showExpiredJobs && job.is_active === false) return false;
       if (hideApplied && appliedMap[job.id]) return false;
 
       if (tq && !(job.title || "").toLowerCase().includes(tq)) return false;
 
-      if (activeTitlesList.length > 0) {
-        if (!matchesAnyUserTargetTitle(job.title || "", activeTitlesList)) return false;
+      if (activeTitlesList.length > 0 && !bypassTitleScope) {
+        if (!bypassTitleScope && !isProfileAnalyticalRelevant(job, fit.score, activeTitlesList)) return false;
       }
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
     if (hideMandatoryMasters && classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY") return false;
@@ -1457,8 +1758,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       if (!selectedJobTitles.some((sel) => jt.includes(sel.toLowerCase()))) return false;
     }
     if (selectedCities.length > 0) {
-      const rawLoc = (job.location || "").split(";")[0].trim();
-      const city = job.is_remote && (!rawLoc || /^remote$/i.test(rawLoc)) ? "Remote" : rawLoc;
+      const city = normalizeCityFacetLabel(job.location, job.is_remote);
       if (!selectedCities.some((sel) => city.toLowerCase() === sel.toLowerCase())) return false;
     }
     if (yearsExpFilter !== "ALL") {
@@ -1485,14 +1785,39 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
       if (trackFilter !== "ALL" && fit.track !== trackFilter) return false;
 
+
+
       if (workMode !== "ALL") {
-        const mode = (job.work_mode || (job.is_remote ? "Remote" : "Hybrid")).toLowerCase();
-        if (mode !== workMode.toLowerCase()) return false;
+        const cleanMode = resolveCleanWorkMode(job).toLowerCase().replace(/[^a-z]/g, "");
+        const targetMode = workMode.toLowerCase().replace(/[^a-z]/g, "");
+        if (cleanMode !== targetMode) return false;
+      }
+
+      if (jobTypeFilter !== "ALL") {
+        if (resolveCleanJobType(job) !== jobTypeFilter) return false;
+      }
+
+      if (dashCountryFilter !== "ALL") {
+        const { country } = resolveJobCountryAndState(job);
+        if (dashCountryFilter.toUpperCase() === "GL") {
+          if (country === "US") return false;
+        } else if (country !== dashCountryFilter.toUpperCase()) {
+          return false;
+        }
+      }
+      if (dashStateFilter !== "ALL") {
+        const { state } = resolveJobCountryAndState(job);
+        if (state !== dashStateFilter.toUpperCase()) return false;
+      }
+      if (dashCityFilter.trim()) {
+        const needleCity = dashCityFilter.trim().toLowerCase();
+        const jCity = String((job as any).city || job.location || "").toLowerCase();
+        if (!jCity.includes(needleCity)) return false;
       }
 
       if (workStatus !== "ALL" && fit.workStatus !== workStatus) return false;
       if (minScore > 0 && fit.score < minScore) return false;
-      if (fortune500Only && !fit.isFortune500) return false;
+      if ((fortune500Only || activeKpiFilter === "FORTUNE_500") && !fit.isFortune500) return false;
       if (activeKpiFilter === "VA_DMV" && zone !== "VA_DMV" && !fit.distanceLabel?.toLowerCase().includes("va") && !fit.distanceLabel?.toLowerCase().includes("dmv") && !(typeof fit.miles === "number" && fit.miles <= 150)) return false;
       if (activeKpiFilter === "REMOTE" && !/remote/i.test(`${job.work_mode || ""} ${job.location || ""}`)) return false;
       if (activeKpiFilter === "TOP_MATCH" && fit.score < 90) return false;
@@ -1512,11 +1837,49 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       }
 
       return true;
+    }).sort((a, b) => {
+      const aTime = Date.parse(String((a.job as any).first_seen_at || a.job.created_at || a.job.posted_at || 0)) || 0;
+      const bTime = Date.parse(String((b.job as any).first_seen_at || b.job.created_at || b.job.posted_at || 0)) || 0;
+      if (bTime !== aTime) return bTime - aTime;
+      return b.fit.score - a.fit.score;
     });
-  }, [enriched, search, titleQuery, activeTitlesList, zone, trackFilter, workMode, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter]);
+  }, [enriched, search, titleQuery, activeTitlesList, bypassTitleScope, zone, trackFilter, workMode, jobTypeFilter, dashCountryFilter, dashStateFilter, dashCityFilter, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter]);
+
+  const facetCounts = useMemo(() => {
+    const countries = new Map<string, number>();
+    const states = new Map<string, number>();
+    const types = new Map<string, number>();
+    for (const { job } of roleScopedJobs) {
+      const { country, state } = resolveJobCountryAndState(job);
+      const cKey = country || "US";
+      countries.set(cKey, (countries.get(cKey) || 0) + 1);
+      if (state) states.set(state, (states.get(state) || 0) + 1);
+      const jt = resolveCleanJobType(job);
+      types.set(jt, (types.get(jt) || 0) + 1);
+    }
+    return {
+      total: roleScopedJobs.length,
+      countries,
+      states,
+      types,
+    };
+  }, [roleScopedJobs]);
+
+  const cityOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { job } of roleScopedJobs) {
+      const city = normalizeCityFacetLabel(job.location, job.is_remote);
+      if (city) counts.set(city, (counts.get(city) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 60);
+  }, [roleScopedJobs]);
+  const initialHydrationDoneRef = React.useRef<boolean>(false);
 
   useEffect(() => {
-    if (autoBatchHydratingRef.current) return;
+    if (autoBatchHydratingRef.current || initialHydrationDoneRef.current) return;
+    initialHydrationDoneRef.current = true;
     const pendingVisibleIds = filtered
       .map((item) => item.job)
       .filter((j) => j.url && isPlaceholderDescription(j.description) && !attemptedBatchIdsRef.current.has(j.id))
@@ -1752,7 +2115,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       </head>
       <body>
         <div class="header">
-          <div class="name">${candidateName}</div>
+          <div class="name">${String(candidateName || "Modi Darshan").replace(/\bmodidarshan\b/i, "Modi Darshan")}</div>
           <div class="headline">${candidateHeadline}</div>
           <div class="contact">${candidateContact}</div>
         </div>
@@ -1797,6 +2160,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     setZone("ALL");
     setTrackFilter("ALL");
     setWorkMode("ALL");
+    setJobTypeFilter("ALL");
+    setDashCountryFilter("ALL");
+    setDashStateFilter("ALL");
+    setDashCityFilter("");
+    setHideStale30d(false);
     setWorkStatus("ALL");
     setMinScore(0);
     setFortune500Only(false);
@@ -1819,38 +2187,47 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
-      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30">
-        <div className="max-w-[1480px] mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0F172A] text-white">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-6 py-3">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center font-extrabold text-sm">
+            <a href="/" className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-bold text-white shadow-sm hover:bg-indigo-500">
               CA
-            </div>
+            </a>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-base tracking-tight">CareerAI Intelligence</span>
-                <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  v4.2.0
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold tracking-tight text-white">CareerAI Hub</span>
+                {isPro ? (
+                  <a
+                    href="/pricing"
+                    className="rounded-md bg-amber-400/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 ring-1 ring-inset ring-amber-400/30"
+                  >
+                    PRO {subscriptionPlan ? subscriptionPlan.toUpperCase() : "ACTIVE"}
+                  </a>
+                ) : (
+                  <a
+                    href="/pricing"
+                    className="rounded-md bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white transition hover:bg-white/20"
+                  >
+                    Upgrade →
+                  </a>
+                )}
               </div>
-              <p className="text-[11px] text-slate-400">
-                Requisition Hub • Master Profile &amp; Resume Attachment • Uniform Dates • Per-Role ATS Resume
-              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-800">
+            <div className="inline-flex rounded-lg bg-slate-900 p-0.5 ring-1 ring-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   setTopView("ROLE_COMMAND");
                   setValidationMessage(null);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                  topView === "ROLE_COMMAND" ? "bg-indigo-600 text-white" : "text-slate-300 hover:text-white"
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  topView === "ROLE_COMMAND" ? "bg-white text-[#0F172A]" : "text-slate-300 hover:text-white"
                 }`}
               >
-                Requisition Hub ({filtered.length})
+                Jobs ({filtered.length.toLocaleString()})
               </button>
               <button
                 type="button"
@@ -1858,8 +2235,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                   setTopView("HISTORY");
                   setValidationMessage(null);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                  topView === "HISTORY" ? "bg-amber-600 text-white" : "text-slate-300 hover:text-white"
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  topView === "HISTORY" ? "bg-white text-[#0F172A]" : "text-slate-300 hover:text-white"
                 }`}
               >
                 History ({historyLog.length})
@@ -1870,8 +2247,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                   setTopView("PREFERENCES");
                   setValidationMessage(null);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                  topView === "PREFERENCES" ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  topView === "PREFERENCES" ? "bg-white text-[#0F172A]" : "text-slate-300 hover:text-white"
                 }`}
               >
                 Preferences
@@ -1882,27 +2259,49 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                   setTopView("PROFILE");
                   setValidationMessage(null);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                  topView === "PROFILE" ? "bg-violet-600 text-white" : "text-slate-300 hover:text-white"
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  topView === "PROFILE" ? "bg-white text-[#0F172A]" : "text-slate-300 hover:text-white"
                 }`}
               >
                 Profile
               </button>
             </div>
+            <button
+              type="button"
+              disabled={syncingLive}
+              onClick={() => runLiveSync(false)}
+              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-500 disabled:opacity-60"
+            >
+              {syncingLive ? "Syncing..." : "Sync"}
+            </button>
 
-            {topView === "ROLE_COMMAND" && (
+            {false && topView === "ROLE_COMMAND" && (
               <>
                 <input
                   type="text"
                   value={search ?? ""}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search company, salary, SQL, Req #..."
-                  className="w-56 sm:w-64 rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white placeholder-slate-400 focus:border-indigo-400 focus:outline-none"
+                  placeholder="Search role, company, SQL..."
+                  className="w-48 rounded-lg bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-400 ring-1 ring-slate-700 focus:ring-emerald-400 focus:outline-none sm:w-56"
                 />
                 <button
                   type="button"
+                  onClick={() => setScopeToTargetTitles((prev) => !prev)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    scopeToTargetTitles
+                      ? "bg-indigo-600 text-white hover:bg-indigo-500"
+                      : "bg-slate-800 text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700"
+                  }`}
+                  title="Toggle between profile-matched roles and all loaded open jobs"
+                >
+                  {scopeToTargetTitles
+                    ? `Profile (${roleScopedJobs.length.toLocaleString()})`
+                    : `All Open (${enriched.length.toLocaleString()})`}
+                </button>
+                <button
+                  type="button"
                   onClick={resetAll}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                  className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700"
                 >
                   Reset
                 </button>
@@ -1910,438 +2309,15 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                   type="button"
                   disabled={syncingLive}
                   onClick={() => runLiveSync(false)}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white"
+                  className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-slate-700 hover:bg-slate-700 disabled:opacity-60"
                 >
-                  {syncingLive ? "Syncing..." : "⟳ Sync Live"}
+                  {syncingLive ? "Syncing..." : "Sync"}
                 </button>
-                {syncStatusBanner && (
-                  <span className="text-[11px] font-medium text-emerald-300 bg-emerald-950/80 border border-emerald-700/60 px-2.5 py-1 rounded-md">
-                    {syncStatusBanner}
-                  </span>
-                )}
               </>
             )}
           </div>
         </div>
 
-        {/* Interactive Filter Strip + Dedicated Title Filter */}
-        {topView === "ROLE_COMMAND" && (
-          <div className="bg-white text-slate-700 border-b border-slate-200">
-            <div className="max-w-[1480px] mx-auto px-6 py-2.5 flex flex-wrap items-center gap-2.5 text-xs">
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Zone:</span>
-                {[
-                  { id: "ALL", label: "All" },
-                  { id: "VA_DMV", label: "VA / DMV" },
-                  { id: "REMOTE", label: "US Remote" }
-                ].map((z) => (
-                  <button
-                    key={z.id}
-                    type="button"
-                    onClick={() => setZone(z.id as "ALL" | "VA_DMV" | "REMOTE")}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      zone === z.id ? "bg-indigo-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {z.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Exp:</span>
-                {([
-                  { id: "ALL", label: "All" },
-                  { id: "0-3", label: "0–3y" },
-                  { id: "3-5", label: "3–5y" },
-                  { id: "5-8", label: "5–8y" },
-                  { id: "8+", label: "8+y" }
-                ] as const).map((yp) => (
-                  <button
-                    key={yp.id}
-                    type="button"
-                    onClick={() => setYearsExpFilter(yp.id)}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      yearsExpFilter === yp.id ? "bg-violet-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {yp.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Track:</span>
-                {[
-                  { id: "ALL", label: "All" },
-                  { id: "ANALYST", label: "Data Analyst" },
-                  { id: "BI", label: "BI" },
-                  { id: "ENGINEER", label: "Data Eng" },
-                  { id: "SCIENTIST", label: "Data Sci" }
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTrackFilter(t.id as "ALL" | "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST")}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      trackFilter === t.id ? "bg-slate-900 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Mode:</span>
-                {(["ALL", "Remote", "Hybrid"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setWorkMode(m)}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      workMode === m ? "bg-indigo-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {m === "ALL" ? "All" : m}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Distance:</span>
-                {[
-                  { val: 0, label: "All" },
-                  { val: 25, label: "≤ 25 mi" },
-                  { val: 50, label: "≤ 50 mi" },
-                  { val: 100, label: "≤ 100 mi" },
-                  { val: 200, label: "≤ 200 mi" }
-                ].map((d) => (
-                  <button
-                    key={d.val}
-                    type="button"
-                    onClick={() => setMaxMiles(d.val)}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      maxMiles === d.val ? "bg-cyan-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Salary:</span>
-                {[
-                  { val: 0, label: "All" },
-                  { val: 110000, label: "$110k+" },
-                  { val: 130000, label: "$130k+" },
-                  { val: 150000, label: "$150k+" }
-                ].map((sal) => (
-                  <button
-                    key={sal.val}
-                    type="button"
-                    onClick={() => setMinSalaryFloor(sal.val)}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      minSalaryFloor === sal.val ? "bg-blue-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {sal.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Work Status:</span>
-                {[
-                  { id: "ALL", label: "All" },
-                  { id: "NOT_SPECIFIED", label: `Not Specified (${statusCounts.notSpec})` },
-                  { id: "GC_OR_CITIZEN_REQ", label: `Green Card (${statusCounts.gcCitizen})` }
-                ].map((ws) => (
-                  <button
-                    key={ws.id}
-                    type="button"
-                    onClick={() => setWorkStatus(ws.id as "ALL" | WorkStatusKey)}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      workStatus === ws.id ? "bg-emerald-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {ws.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-slate-400 font-semibold mr-0.5">Match:</span>
-                {[
-                  { val: 0, label: "All" },
-                  { val: 85, label: "85%+" },
-                  { val: 90, label: "90%+" }
-                ].map((sc) => (
-                  <button
-                    key={sc.val}
-                    type="button"
-                    onClick={() => setMinScore(sc.val)}
-                    className={`px-2 py-1 rounded-md font-medium transition ${
-                      minScore === sc.val ? "bg-indigo-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-slate-300">|</span>
-
-              <button
-                type="button"
-                onClick={() => setFortune500Only((prev) => !prev)}
-                className={`px-2.5 py-1 rounded-md font-semibold transition border ${
-                  fortune500Only
-                    ? "bg-amber-500 text-slate-950 border-amber-600 shadow-2xs"
-                    : "bg-amber-50/70 hover:bg-amber-100 text-amber-900 border-amber-200"
-                }`}
-              >
-                ★ Fortune 500 ({fortune500Count})
-              </button>
-
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                {/* Multi-Select Job Title Dropdown */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setOpenDropdown((prev) => (prev === "TITLE" ? null : "TITLE"))}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                      selectedJobTitles.length > 0
-                        ? "border-indigo-500 bg-indigo-50 text-indigo-800"
-                        : "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span>
-                      {selectedJobTitles.length === 0
-                        ? `Job Title: All (${jobTitleOptions.length})`
-                        : `Job Title (${selectedJobTitles.length} selected)`}
-                    </span>
-                    <span className="text-[10px]">▼</span>
-                  </button>
-
-                  {openDropdown === "TITLE" && (
-                    <div className="absolute left-0 mt-1.5 w-72 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl z-40 space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <input
-                          type="text"
-                          value={titleDropdownSearch}
-                          onChange={(e) => setTitleDropdownSearch(e.target.value)}
-                          placeholder="Filter titles..."
-                          className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                        />
-                        {selectedJobTitles.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedJobTitles([])}
-                            className="shrink-0 text-[11px] font-semibold text-rose-600 hover:underline px-1"
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-                        {jobTitleOptions
-                          .filter(([t]) => t.toLowerCase().includes(titleDropdownSearch.trim().toLowerCase()))
-                          .map(([title, count]) => {
-                            const checked = selectedJobTitles.includes(title);
-                            return (
-                              <label
-                                key={title}
-                                className="flex items-center justify-between gap-2 py-1.5 px-1 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
-                              >
-                                <span className="flex items-center gap-2 truncate">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() =>
-                                      setSelectedJobTitles((prev) =>
-                                        checked ? prev.filter((x) => x !== title) : [...prev, title]
-                                      )
-                                    }
-                                    className="rounded border-slate-300 text-indigo-600"
-                                  />
-                                  <span className="truncate">{title}</span>
-                                </span>
-                                <span className="shrink-0 text-[11px] text-slate-400">({count})</span>
-                              </label>
-                            );
-                          })}
-                      </div>
-                      <div className="pt-1 border-t border-slate-100 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setOpenDropdown(null)}
-                          className="rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-600"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Multi-Select City Dropdown */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setOpenDropdown((prev) => (prev === "CITY" ? null : "CITY"))}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                      selectedCities.length > 0
-                        ? "border-indigo-500 bg-indigo-50 text-indigo-800"
-                        : "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span>
-                      {selectedCities.length === 0
-                        ? `City: All (${cityOptions.length})`
-                        : `City (${selectedCities.length} selected)`}
-                    </span>
-                    <span className="text-[10px]">▼</span>
-                  </button>
-
-                  {openDropdown === "CITY" && (
-                    <div className="absolute left-0 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xl z-40 space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <input
-                          type="text"
-                          value={cityDropdownSearch}
-                          onChange={(e) => setCityDropdownSearch(e.target.value)}
-                          placeholder="Filter cities..."
-                          className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                        />
-                        {selectedCities.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCities([])}
-                            className="shrink-0 text-[11px] font-semibold text-rose-600 hover:underline px-1"
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-                        {cityOptions
-                          .filter(([c]) => c.toLowerCase().includes(cityDropdownSearch.trim().toLowerCase()))
-                          .map(([city, count]) => {
-                            const checked = selectedCities.includes(city);
-                            return (
-                              <label
-                                key={city}
-                                className="flex items-center justify-between gap-2 py-1.5 px-1 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
-                              >
-                                <span className="flex items-center gap-2 truncate">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() =>
-                                      setSelectedCities((prev) =>
-                                        checked ? prev.filter((x) => x !== city) : [...prev, city]
-                                      )
-                                    }
-                                    className="rounded border-slate-300 text-indigo-600"
-                                  />
-                                  <span className="truncate">{city}</span>
-                                </span>
-                                <span className="shrink-0 text-[11px] text-slate-400">({count})</span>
-                              </label>
-                            );
-                          })}
-                      </div>
-                      <div className="pt-1 border-t border-slate-100 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setOpenDropdown(null)}
-                          className="rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-600"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <label className="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-100">
-                  <input
-                    type="checkbox"
-                    checked={hideGreenCard}
-                    onChange={(e) => setHideGreenCard(e.target.checked)}
-                    className="rounded border-slate-300 text-rose-600"
-                  />
-                  Hide Green Card ({statusCounts.gcCitizen})
-                </label>
-
-                <label className="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-100">
-                  <input
-                    type="checkbox"
-                    checked={hideMandatoryMasters}
-                    onChange={(e) => setHideMandatoryMasters(e.target.checked)}
-                    className="rounded border-slate-300 text-red-600"
-                  />
-                  Hide Mandatory Master&apos;s ({mandatoryMastersCount})
-                </label>
-
-                <label className="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-100">
-                  <input
-                    type="checkbox"
-                    checked={hideStale30d}
-                    onChange={(e) => setHideStale30d(e.target.checked)}
-                    className="rounded border-slate-300 text-amber-600"
-                  />
-                  Hide Stale 30d+ ({stale30dCount})
-                </label>
-              <div className="inline-flex items-center gap-1 ml-1 pl-2 border-l border-slate-200">
-                <span className="text-[11px] font-medium text-slate-500">Freshness:</span>
-                {(
-                  [
-                    { id: "ALL", label: "All" },
-                    { id: "NEW", label: "New" },
-                    { id: "24H", label: "<24h" },
-                    { id: "48H", label: "<48h" },
-                    { id: "EXPIRING", label: "Expiring Soon" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setFreshnessFilter((prev) => (prev === opt.id ? "ALL" : opt.id))}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition ${
-                      freshnessFilter === opt.id
-                        ? opt.id === "EXPIRING"
-                          ? "bg-amber-600 text-white"
-                          : "bg-indigo-600 text-white"
-                        : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              </div>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* POP-UP MODAL FOR PER-JOB ATS RESUME */}
@@ -2351,7 +2327,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           onClick={() => setResumeModalOpen(false)}
         >
           <div
-            className="bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-hidden"
+            className="bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-x-clip"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-slate-950 text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
@@ -2445,7 +2421,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
               <article className="lg:col-span-8 bg-white rounded-xl border border-slate-300 p-8 shadow-sm space-y-4">
                 <div className="border-b-2 border-indigo-600 pb-3">
-                  <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">{candidateName}</h2>
+                  <h2 className="text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 tracking-tight">{candidateName}</h2>
                   <div className="text-xs font-bold text-indigo-700 mt-0.5">{candidateHeadline}</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">{candidateContact}</div>
                 </div>
@@ -2524,8 +2500,10 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       )}
 
       <main className="max-w-[1480px] mx-auto px-6 py-4 space-y-4">
-        {/* KPI Strip */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <GoogleAdBanner />
+      <div data-frozen-kpi-strip="true" className="sticky top-[57px] z-30 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 shadow-sm p-2.5">
+        {/* Compact Template 1 Telemetry Strip */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -2533,7 +2511,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               setMinScore(0);
               setActiveKpiFilter("ALL");
             }}
-            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-indigo-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-indigo-600 transition cursor-pointer hover:shadow-md ${
               zone === "ALL" && minScore === 0 && activeKpiFilter === "ALL"
                 ? "border-indigo-400 ring-2 ring-indigo-500/20"
                 : "border-slate-200"
@@ -2545,8 +2523,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 {roleScopedJobs.length} Total
               </span>
             </div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.total}</div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 mt-1">{kpis.total}</div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-indigo-600 rounded-full"
                 style={{ width: `${roleScopedJobs.length ? Math.round((kpis.total / roleScopedJobs.length) * 100) : 0}%` }}
@@ -2557,18 +2535,18 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           <button
             type="button"
             onClick={() => setZone((prev) => (prev === "VA_DMV" ? "ALL" : "VA_DMV"))}
-            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-blue-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-blue-600 transition cursor-pointer hover:shadow-md ${
               zone === "VA_DMV" ? "border-blue-500 ring-2 ring-blue-500/25 bg-blue-50/20" : "border-slate-200"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Virginia / DMV</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Local / Target Area</span>
               <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
                 Target Corridor
               </span>
             </div>
-            <div className="text-2xl font-extrabold text-blue-600 mt-1">{kpis.vaCount}</div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-blue-600 mt-1">{kpis.vaCount}</div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-blue-600 rounded-full"
                 style={{ width: `${kpis.total ? Math.round((kpis.vaCount / kpis.total) * 100) : 0}%` }}
@@ -2579,7 +2557,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           <button
             type="button"
             onClick={() => setZone((prev) => (prev === "REMOTE" ? "ALL" : "REMOTE"))}
-            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-emerald-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-emerald-600 transition cursor-pointer hover:shadow-md ${
               zone === "REMOTE" ? "border-emerald-500 ring-2 ring-emerald-500/25 bg-emerald-50/20" : "border-slate-200"
             }`}
           >
@@ -2589,8 +2567,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 Remote Eligible
               </span>
             </div>
-            <div className="text-2xl font-extrabold text-emerald-600 mt-1">{kpis.remoteCount}</div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-emerald-600 mt-1">{kpis.remoteCount}</div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-emerald-600 rounded-full"
                 style={{ width: `${kpis.total ? Math.round((kpis.remoteCount / kpis.total) * 100) : 0}%` }}
@@ -2601,7 +2579,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           <button
             type="button"
             onClick={() => setMinScore((prev) => (prev === 90 ? 0 : 90))}
-            className={`text-left bg-white rounded-xl border p-4 border-t-4 border-t-violet-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-violet-600 transition cursor-pointer hover:shadow-md ${
               minScore === 90 ? "border-violet-500 ring-2 ring-violet-500/25 bg-violet-50/20" : "border-slate-200"
             }`}
           >
@@ -2611,8 +2589,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 Avg {kpis.avgScore}%
               </span>
             </div>
-            <div className="text-2xl font-extrabold text-violet-600 mt-1">{kpis.topTierCount}</div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-violet-600 mt-1">{kpis.topTierCount}</div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-violet-600 rounded-full"
                 style={{ width: `${kpis.total ? Math.round((kpis.topTierCount / kpis.total) * 100) : 0}%` }}
@@ -2620,6 +2598,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             </div>
           </button>
         </section>
+      </div>
+
+        {!isPro && topView === "ROLE_COMMAND" && process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID && (
+          <AdSlot slotId="dashboard-feed-banner" format="horizontal" isProUser={isPro} />
+        )}
 
         {validationMessage && (
           <div
@@ -2667,7 +2650,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 No history entries recorded yet. Click any requisition in Requisition Hub or mark a role Applied to start your log.
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-x-clip">
                 {historyLog.map((item) => (
                   <div key={item.id} className="p-4 flex flex-wrap items-center justify-between gap-3 bg-white hover:bg-slate-50">
                     <div className="space-y-0.5">
@@ -2682,7 +2665,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                           {item.status}
                         </span>
                         <span className="font-bold text-slate-800">{item.company}</span>
-                        {item.reqId && <span className="font-mono text-slate-500">Req #{item.reqId}</span>}
+                        {item.reqId && <span className="font-mono text-slate-500">Req </span>}
                         <span className="text-slate-400">• {formatUniformDate(item.timestamp)}</span>
                       </div>
                       <div className="text-sm font-bold text-slate-900">{item.title}</div>
@@ -2788,7 +2771,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
                 >
                   <option value="ALL">All Zones</option>
-                  <option value="VA_DMV">Virginia / DMV</option>
+                  <option value="VA_DMV">Local / Target Area</option>
                   <option value="REMOTE">US Remote</option>
                 </select>
               </div>
@@ -2958,318 +2941,62 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               </button>
             </div>
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-2">
-            <div className="text-sm font-bold text-slate-900">No roles match the selected filters</div>
-            <p className="text-xs text-slate-500">Click Reset to clear active filters and restore verified roles.</p>
-            <button
-              type="button"
-              onClick={resetAll}
-              className="mt-2 px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
-            >
-              Reset All Filters
-            </button>
-          </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Left Role Queue */}
-            <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 divide-y divide-slate-200 max-h-[calc(100vh-255px)] overflow-y-auto">
-              {filtered.map(({ job, fit }, idx) => {
-                const isSelected = activeItem?.job.id === job.id;
-                const isApplied = Boolean(appliedMap[job.id]);
-                const reqBadge = formatReqBadge(job.req_id);
-
-                return (
-                  <button
-                    key={job.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(job.id);
-                      recordHistory(job, "VIEWED", fit.workStatusText);
-                    }}
-                    className={`w-full text-left px-4 py-3 transition block ${
-                      isSelected
-                        ? "bg-indigo-50/80 border-l-4 border-l-indigo-600"
-                        : "hover:bg-slate-50 border-l-4 border-l-transparent"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs">
-                          <span className="font-mono text-slate-400">#{idx + 1}</span>
-                          <span className="font-bold text-slate-800 truncate">{job.company}</span>
-                          {fit.isFortune500 && (
-                            <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
-                              ★ F500
-                            </span>
-                          )}
-                          {isApplied && (
-                            <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">
-                              Applied
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-sm font-bold text-slate-900 mt-0.5 line-clamp-1">
-                          {(() => {
-        const req = classifyMastersRequirement(job.title || "", job.description || "");
-        if (req === "MANDATORY") {
-          return (
-            <span className="mr-1.5 inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-700 border border-red-300">
-              Mandatory Master&apos;s
-            </span>
-          );
-        }
-        if (req === "PREFERRED") {
-          return (
-            <span className="mr-1.5 inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-              Master&apos;s Preferred
-            </span>
-          );
-        }
-        return null;
-      })()}{job.title}
-                        
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 truncate">
-                          {job.location || "United States"}{fit.distanceLabel ? ` (${fit.distanceLabel})` : ""} •{" "}
-                          {job.work_mode || (job.is_remote ? "Remote" : "Hybrid")} •{" "}
-                          <span className="font-semibold text-slate-700">{normalizeDollarSalaryLabel(fit.salaryLabel)}</span>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-bold ${
-                          fit.score >= 90
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : fit.score >= 82
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                            : "bg-slate-100 text-slate-700 border border-slate-200"
-                        }`}
-                      >
-                        {fit.score}% Fit
-                      </span>
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                          fit.workStatus === "GC_OR_CITIZEN_REQ"
-                            ? "bg-amber-50 text-amber-800 border border-amber-200"
-                            : "bg-slate-100 text-slate-600 border border-slate-200"
-                        }`}
-                      >
-                        {fit.workStatusText}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-slate-50 text-slate-500 border border-slate-200 text-[10px]">
-                        Posted: {fit.dates.postedDate}
-                      </span>
-                      {reqBadge && (
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[11px]">
-                          {reqBadge}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right Detail Inspector */}
-            {activeItem && (
-              <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-4 lg:sticky lg:top-32 max-h-[calc(100vh-255px)] overflow-y-auto">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
-                  <div className="space-y-1 max-w-xl">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold text-indigo-700">{activeItem.job.company}</span>
-                      {activeItem.fit.isFortune500 && (
-                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
-                          ★ Fortune 500
-                        </span>
-                      )}
-                      {formatReqBadge(activeItem.job.req_id) && (
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">
-                          {formatReqBadge(activeItem.job.req_id)}
-                        </span>
-                      )}
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">
-                        {activeItem.job.work_mode || (activeItem.job.is_remote ? "Remote" : "Hybrid")}
-                      </span>
-                      {activeItem.fit.distanceLabel ? (<span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 text-[11px] font-medium">{activeItem.fit.distanceLabel}</span>) : null}
-                    </div>
-
-                    <h2 className="text-lg font-bold text-slate-900 leading-snug">
-                      {activeItem.job.title}
-                    </h2>
-
-                    <div className="text-xs text-slate-600">
-                      {activeItem.job.location || "United States"} •{" "}
-                      <strong className="text-emerald-700">{activeItem.fit.salaryLabel}</strong>
-                      {activeItem.job.source ? ` • Source: ${activeItem.job.source}` : ""}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setResumeModalOpen(true)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                    >
-                      ATS Resume
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleApplied(activeItem.job, activeItem.fit.workStatusText)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                        appliedMap[activeItem.job.id]
-                          ? "bg-slate-900 border-slate-900 text-white"
-                          : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      {appliedMap[activeItem.job.id] ? "✓ Applied" : "Mark Applied"}
-                    </button>
-
-                    <a
-                      href={activeItem.job.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => recordHistory(activeItem.job, "APPLIED", activeItem.fit.workStatusText)}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
-                    >
-                      Apply Direct →
-                    </a>
-                  </div>
-                </div>
-
-                {/* Uniform Dates Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Posted Date
-                    </span>
-                    <span className="font-semibold text-slate-800">{activeItem.fit.dates.postedDate}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Verified Date
-                    </span>
-                    <span className="font-semibold text-slate-800">{activeItem.fit.dates.verifiedDate}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Closing Date
-                    </span>
-                    <span className="font-semibold text-slate-800">{activeItem.fit.dates.closingDate}</span>
-                  </div>
-                </div>
-
-                {activeItem.fit.highlights.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeItem.fit.highlights.map((h, i) => (
-                      <span
-                        key={i}
-                        className="px-2.5 py-1 rounded-md bg-indigo-50/70 text-indigo-950 border border-indigo-200 text-[11px] font-medium"
-                      >
-                        {h}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                      Candidate Fit Visualization: {activeItem.fit.score}% Overall
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded text-xs font-semibold ${
-                        activeItem.fit.workStatus === "GC_OR_CITIZEN_REQ"
-                          ? "bg-amber-100 text-amber-900"
-                          : "bg-slate-200 text-slate-800"
-                      }`}
-                    >
-                      Work Status: {activeItem.fit.workStatusText}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                      <div className="flex justify-between font-medium text-slate-600 mb-1">
-                        <span>Track Fit</span>
-                        <span className="font-bold text-indigo-700">{activeItem.fit.trackPts}%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-indigo-600" style={{ width: `${activeItem.fit.trackPts}%` }} />
-                      </div>
-                    </div>
-
-                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                      <div className="flex justify-between font-medium text-slate-600 mb-1">
-                        <span>Stack Match</span>
-                        <span className="font-bold text-emerald-700">{activeItem.fit.skillMatchPct}%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-600" style={{ width: `${activeItem.fit.skillMatchPct}%` }} />
-                      </div>
-                    </div>
-
-                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                      <div className="flex justify-between font-medium text-slate-600 mb-1">
-                        <span>Location / Mode</span>
-                        <span className="font-bold text-blue-700">{activeItem.fit.geoMatchPct}%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-600" style={{ width: `${activeItem.fit.geoMatchPct}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
-                    <span>Original Requisition Description</span>
-                    {hydratingJobId === activeItem.job.id && (
-                      <span className="text-[11px] font-semibold text-indigo-600 normal-case animate-pulse">
-                        Fetching full description & verifying live status...
-                      </span>
-                    )}
-                  </div>
-                  {activeItem.fit.formattedBlocks.length > 0 ? (
-                    <div className="space-y-2.5 text-sm text-slate-700 leading-relaxed">
-                      {activeItem.fit.formattedBlocks.map((block, idx) => (
-                        <p key={idx} className="whitespace-pre-line">
-                          {block}
-                        </p>
-                      ))}
-                    </div>
-                  ) : hydratingJobId === activeItem.job.id ? (
-                    <p className="text-sm text-indigo-600 font-medium animate-pulse">
-                      Fetching full requisition description & verifying live status from employer portal...
-                    </p>
-                  ) : unavailableJobIds[activeItem.job.id] ? (
-                    <div className="space-y-2">
-                      <p className="text-sm text-slate-600">
-                        This employer portal (such as Workday/Cloudflare) blocks automated description retrieval. Click <strong>Apply Direct</strong> above to open the posting, or mark it closed if it is no longer accepting applications.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => handleMarkJobClosed(activeItem.job.id)}
-                        className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        Mark Closed / Remove
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-slate-600">
-                      Full requisition description is hosted directly on the employer portal. Click <strong>Apply Direct</strong> above to review complete job details.
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <SplitPaneCommandView
+            items={filtered}
+            totalFilteredCount={filtered.length}
+            visibleLimit={visibleLimit}
+            onLoadMore={() => setVisibleLimit((prev) => prev + 50)}
+            selectedId={selectedId}
+            onSelectJob={({ job, fit }) => {
+              setSelectedId(job.id);
+              recordHistory(job, "VIEWED", fit.workStatusText);
+              recordJobView(job);
+            }}
+            activeItem={activeItem}
+            appliedMap={appliedMap}
+            onToggleApplied={(job, statusText) => toggleApplied(job, statusText)}
+            onRecordApplyClick={(job, statusText) => recordHistory(job, "APPLIED", statusText)}
+            onOpenResumeModal={() => setResumeModalOpen(true)}
+            resolveWorkMode={resolveCleanWorkMode}
+            resolveJobType={resolveCleanJobType}
+            formatReqBadge={formatReqBadge}
+            formatAddedTime={formatAddedEasternTime}
+            viewCountsById={viewCountsById}
+            hydratingJobId={hydratingJobId}
+            unavailableJobIds={unavailableJobIds}
+            onMarkJobClosed={handleMarkJobClosed}
+            onResetFilters={resetAll}
+            zone={zone}
+            setZone={setZone}
+            workMode={workMode}
+            setWorkMode={setWorkMode}
+            jobTypeFilter={jobTypeFilter}
+            setJobTypeFilter={setJobTypeFilter}
+            minScore={minScore}
+            setMinScore={setMinScore}
+            workStatus={workStatus}
+            setWorkStatus={setWorkStatus}
+            fortune500Only={fortune500Only}
+            setFortune500Only={setFortune500Only}
+            freshnessFilter={freshnessFilter}
+            setFreshnessFilter={setFreshnessFilter}
+            hideGreenCard={hideGreenCard}
+            setHideGreenCard={setHideGreenCard}
+            hideMandatoryMasters={hideMandatoryMasters}
+            setHideMandatoryMasters={setHideMandatoryMasters}
+            hideApplied={hideApplied}
+            setHideApplied={setHideApplied}
+            showExpiredJobs={showExpiredJobs}
+            countryFilter={dashCountryFilter}
+            setCountryFilter={setDashCountryFilter}
+            setShowExpiredJobs={setShowExpiredJobs}
+            bypassTitleScope={bypassTitleScope}
+            onToggleTitleScope={() => setScopeToTargetTitles((prev) => !prev)}
+          />
         )}
       </main>
+
     </div>
   );
 }

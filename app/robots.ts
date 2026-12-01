@@ -1,0 +1,19 @@
+import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/seo";
+
+export default function robots(): MetadataRoute.Robots {
+  const baseUrl = getSiteUrl();
+  const allowPaths = ["/", "/jobs/", "/roles/", "/locations/", "/visa/", "/guides/", "/search", "/pricing", "/about", "/privacy", "/terms", "/llms.txt"];
+  const disallowPaths = ["/api/", "/dashboard", "/admin/", "/auth/", "/matches/"];
+
+  return {
+    rules: [
+      { userAgent: "*", allow: allowPaths, disallow: disallowPaths },
+      { userAgent: "OAI-SearchBot", allow: allowPaths, disallow: disallowPaths },
+      { userAgent: "PerplexityBot", allow: allowPaths, disallow: disallowPaths },
+      { userAgent: "Google-Extended", allow: allowPaths, disallow: disallowPaths },
+    ],
+    sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
+  };
+}

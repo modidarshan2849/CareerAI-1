@@ -28,6 +28,8 @@ const US_LOC_REGEX =
   /\b(united states|usa|u\.s\.|remote|new york|san francisco|seattle|austin|boston|chicago|denver|virginia|dc|washington|atlanta|dallas|los angeles|miami|raleigh|durham|charlotte|portland|phoenix|minneapolis|salt lake|philadelphia|houston|detroit|columbus|indianapolis|nashville|san diego|san jose|sunnyvale|mountain view|palo alto|menlo park|bellevue|redmond|arlington|mclean|richmond|reston|bethesda|stamford|wilmington)\b/i;
 
 interface CandidateJob {
+  country_code?: string;
+  country?: string;
   req_id: string | null;
   title: string;
   company: string;
@@ -293,6 +295,8 @@ async function fetchGreenhouseBoardsDirect(
             salary_range: null,
             keywords: extractKeywords(`${title} ${decodeHtmlToCleanText(j?.content).slice(0, 1200)}`),
             source: "Greenhouse Direct",
+            country_code: "US",
+            country: "United States",
             description: decodeHtmlToCleanText(j?.content).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
         }
@@ -370,6 +374,8 @@ async function fetchLeverBoardsDirect(
             salary_range: salaryRange,
             keywords: extractKeywords(`${title} ${descPlain}`),
             source: "Lever Direct",
+            country_code: "US",
+            country: "United States",
             description: descPlain || `${title} at ${name} (${loc})`,
           });
         }
@@ -437,6 +443,8 @@ async function fetchAshbyBoardsDirect(
             salary_range: null,
             keywords: extractKeywords(`${title} ${String(j?.descriptionPlain || "").slice(0, 1200)}`),
             source: "Ashby Direct",
+            country_code: "US",
+            country: "United States",
             description: decodeHtmlToCleanText(j?.descriptionPlain || j?.descriptionHtml).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
         }
@@ -845,6 +853,72 @@ async function runTwoStrikeSweep(client: any, limit = 75) {
     );
   }
   return { swept: candidates.length, live, closed, strike1, strike2 };
+}
+
+async function fetchSpGlobalUsJobs(): Promise<CandidateJob[]> {
+  const out: CandidateJob[] = [];
+  const nonUsRx = /\b(india|gurgaon|gurugram|hyderabad|bengaluru|bangalore|mumbai|pune|chennai|noida|united kingdom|\buk\b|london|manchester|canada|toronto|vancouver|montreal|germany|frankfurt|munich|berlin|france|paris|ireland|dublin|singapore|japan|tokyo|china|beijing|shanghai|hong kong|korea|seoul|australia|sydney|melbourne|philippines|manila|pakistan|islamabad|poland|warsaw|gdansk|spain|madrid|italy|milan|mexico|brazil|sao paulo|argentina|buenos aires|uae|dubai|sweden|stockholm|netherlands|amsterdam)\b/i;
+  const usRx = /\b(united states|usa|\bus\b|new york|nyc|richmond|virginia|virginia beach|princeton|new jersey|chicago|illinois|boston|massachusetts|denver|colorado|charlotte|north carolina|atlanta|georgia|dallas|houston|austin|texas|san francisco|los angeles|california|seattle|washington|washington,?\s*dc|minneapolis|minnesota|tampa|orlando|florida|columbus|ohio|pittsburgh|philadelphia|pennsylvania|remote)\b|,\s*(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b/i;
+
+  try {
+    let page = 1;
+    let total = Infinity;
+    while (out.length < total && page <= 15) {
+      const res = await fetch(`https://careers.spglobal.com/api/jobs?page=${page}&limit=100`, {
+        headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!res.ok) break;
+      const json = await res.json();
+      total = Number(json.totalCount ?? json.count ?? json.total ?? 0);
+      const jobs = Array.isArray(json.jobs) ? json.jobs : [];
+      if (jobs.length === 0) break;
+
+      for (const item of jobs) {
+        const d = item?.data || item;
+        const title = String(d?.title || "").trim();
+        const loc = String(d?.full_location || d?.location_name || [d?.city, d?.state].filter(Boolean).join(", ") || "United States").trim();
+        const countryRaw = String(d?.country || "").trim().toLowerCase();
+        const applyUrl = String(d?.apply_url || d?.canonical_url || (d?.slug ? `https://careers.spglobal.com/jobs/${d.slug}` : "")).trim();
+        if (!title || !applyUrl) continue;
+
+        const explicitNonUs = countryRaw && !["united states", "us", "usa", "united states of america"].includes(countryRaw);
+        if (explicitNonUs) continue;
+        if (nonUsRx.test(loc) && !usRx.test(loc.replace(/\bremote\b/gi, ""))) continue;
+        if (!usRx.test(loc) && !["united states", "us", "usa", "united states of america"].includes(countryRaw)) continue;
+
+        const reqId = String(d?.req_id || d?.slug || "").trim();
+        const isRemote = /remote/i.test(`${title} ${loc} ${d?.location_type || ""}`);
+        const isHybrid = /hybrid/i.test(`${title} ${loc} ${d?.location_type || ""}`);
+        const cleanDesc = String(d?.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 12000) || `${title} at S&P Global (${loc})`;
+
+        out.push({
+          company: "S&P Global",
+          title,
+          location: loc,
+          country_code: "US",
+          country: "United States",
+          url: applyUrl,
+          req_id: reqId || "SPGI-API",
+          source: "S&P Global",
+          is_remote: isRemote,
+          work_mode: isRemote ? "Remote" : isHybrid ? "Hybrid" : "On-Site",
+          salary_range: null,
+          description: cleanDesc,
+          score: 90,
+          zone: isRemote ? "US Remote" : "National US",
+          sponsorship_status: "Not Specified",
+          sponsorship_code: "NOT_SPECIFIED",
+          posted_label: "Recently posted",
+          keywords: ["S&P Global", "Financial Services", "Analytics"],
+        });
+      }
+      page += 1;
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+  return out;
 }
 
 export async function POST(req: NextRequest) {

@@ -1,0 +1,400 @@
+"use client";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+
+export default function AdminCommandCenterPage() {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"OVERVIEW" | "SEO" | "USERS">("OVERVIEW");
+  const [ingesting, setIngesting] = useState(false);
+  const [ingestResult, setIngestResult] = useState<string | null>(null);
+  const [searchEmail, setSearchEmail] = useState("");
+
+  async function loadOverview() {
+    setLoading(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) {
+        setError("Please sign in with your admin account.");
+        setLoading(false);
+        return;
+      }
+      const res = await fetch("/api/admin/overview", {
+        headers: { Authorization: "Bearer " + token },
+      });
+      const json = await res.json();
+      if (!res.ok) setError(json.error || "Failed to load admin overview.");
+      else setData(json);
+    } catch (e: any) {
+      setError(e?.message || "Network error");
+    }
+    setLoading(false);
+  }
+
+  async function runIngestNow() {
+    setIngesting(true);
+    setIngestResult(null);
+    try {
+      const res = await fetch("/api/cron/ingest");
+      const j = await res.json();
+      setIngestResult(
+        j.ok
+          ? `Scanned ${(j.boardsScanned || []).join(", ")} — Inserted ${j.insertedCount} new jobs (${j.durationMs}ms)`
+          : j.error || "Ingest failed"
+      );
+      await loadOverview();
+    } catch (e: any) {
+      setIngestResult(e?.message || "Ingest request failed");
+    }
+    setIngesting(false);
+  }
+
+  useEffect(() => {
+    loadOverview();
+  }, []);
+
+  const seoTargets = [
+    { route: "/", keyword: "Verified ATS Job Board & AI Resume Tailoring", targetPos: "Page 1 (Top 5)", status: "Live • HTTP 200", currentRank: "Indexing Pending (Submit Sitemap)" },
+    { route: "/roles/data-analyst", keyword: "Verified Data Analyst Jobs & Salaries", targetPos: "Page 1 (Top 10)", status: "Live • Canonical + Schema", currentRank: "Indexing Pending" },
+    { route: "/roles/business-intelligence", keyword: "Business Intelligence Analyst Jobs", targetPos: "Page 1 (Top 10)", status: "Live • Canonical + Schema", currentRank: "Indexing Pending" },
+    { route: "/locations/remote", keyword: "Remote Data & Tech Jobs US", targetPos: "Page 1 (Top 10)", status: "Live • Canonical + Schema", currentRank: "Indexing Pending" },
+    { route: "/locations/virginia", keyword: "Data & IT Jobs in Virginia & DMV", targetPos: "Page 1 (Top 5)", status: "Live • Canonical + Schema", currentRank: "Indexing Pending" },
+    { route: "/visa/green-card", keyword: "Tech Jobs with Visa & Green Card Sponsorship", targetPos: "Page 1 (Top 10)", status: "Live • Canonical + Schema", currentRank: "Indexing Pending" },
+    { route: "/search", keyword: "Direct Employer ATS Job Search", targetPos: "Page 1 (Top 10)", status: "Live • HTTP 200", currentRank: "Indexing Pending" },
+  ];
+
+  const users = (data?.directory || []).filter(
+    (u: any) => !searchEmail || (u.email || "").toLowerCase().includes(searchEmail.toLowerCase())
+  );
+
+  const adminApiEndpoints = ["/api/admin/overview","/api/admin/telemetry","/api/admin/usage","/api/cron/ingest","/api/jobs/live-sync","/api/jobs/sweep-active","/api/jobs/hydrate-descriptions","/api/ai/tailor-resume"];
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
+            </div>
+            <p className="mt-1 text-xs text-slate-400">
+              Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <Link
+              href="/dashboard"
+              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:bg-slate-800"
+            >
+              ← Dashboard
+            </Link>
+            <button
+              type="button"
+              onClick={runIngestNow}
+              disabled={ingesting}
+              className="rounded-lg bg-emerald-600 px-3.5 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {ingesting ? "Ingesting ATS..." : "Run Live Ingest Now"}
+            </button>
+            <button
+              type="button"
+              onClick={loadOverview}
+              className="rounded-lg bg-indigo-600 px-3.5 py-2 font-semibold text-white hover:bg-indigo-500"
+            >
+              Refresh
+            </button>
+          </div>
+        </header>
+
+        {ingestResult && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">
+            {ingestResult}
+          </div>
+        )}
+        {error && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
+            {error}
+          </div>
+        )}
+
+        <div className="flex gap-2 border-b border-slate-800 pb-3 text-xs font-semibold">
+          {(["OVERVIEW", "SEO", "USERS"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`rounded-lg px-4 py-2 transition ${
+                tab === t ? "bg-indigo-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"
+              }`}
+            >
+              {t === "OVERVIEW"
+                ? "Overview & Health"
+                : t === "SEO"
+                ? "SEO & Google Rankings"
+                : `Users (${data?.users?.totalUsers || 0})`}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <div className="py-16 text-center text-sm text-slate-400">Loading telemetry...</div>
+        ) : data && tab === "OVERVIEW" ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+                <div className="text-xs font-semibold text-slate-400">Active Verified Jobs</div>
+                <div className="mt-2 text-3xl font-extrabold text-white">
+                  {(data.jobsAndInventory?.activeJobs || 0).toLocaleString()}
+                </div>
+                <div className="mt-1 text-xs text-emerald-400">Hourly ATS Cron Active</div>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+                <div className="text-xs font-semibold text-slate-400">Registered Users</div>
+                <div className="mt-2 text-3xl font-extrabold text-white">
+                  {data.users?.totalUsers || 0}
+                </div>
+                <div className="mt-1 text-xs text-slate-400">
+                  {data.users?.activeLast24h || 0} active in 24h
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+                <div className="text-xs font-semibold text-slate-400">Paid Pro &amp; MRR</div>
+                <div className="mt-2 text-3xl font-extrabold text-white">
+                  ${data.subscriptions?.estimatedMrrUsd || 0}/mo
+                </div>
+                <div className="mt-1 text-xs text-indigo-300">
+                  {data.subscriptions?.paidPro || 0} Paid • {data.subscriptions?.trialing || 0} Trial
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+                <div className="text-xs font-semibold text-slate-400">Pageviews Today</div>
+                <div className="mt-2 text-3xl font-extrabold text-white">
+                  {data.traffic?.todayPageviews || 0}
+                </div>
+                <div className="mt-1 text-xs text-slate-400">
+                  {data.traffic?.todayUniqueUsers || 0} unique visitors
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-sm font-bold text-white">Configured APIs — Usage vs. Cost ({data.apiUsage?.month || "MTD"})</h2>
+                  <p className="text-[11px] text-slate-400">Live quota tracking across all configured providers</p>
+                </div>
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-300">
+                    MTD Est: <strong className="text-emerald-400">${Number(data.apiUsage?.totalMtdUsd || 0).toFixed(2)}</strong>
+                  </span>
+                  <span className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-300">
+                    Monthly Forecast: <strong className="text-amber-300">${Number(data.apiUsage?.totalForecastUsd || 0).toFixed(2)}</strong>
+                  </span>
+                </div>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400">
+                    <th className="py-2 pr-4">API Provider</th>
+                    <th className="py-2 px-3 text-right">MTD Used</th>
+                    <th className="py-2 px-3 text-right">Free Quota</th>
+                    <th className="py-2 px-3 text-right">MTD Cost</th>
+                    <th className="py-2 pl-3 text-right">Forecast Cost</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {(data.apiUsage?.breakdown || []).map((b: any) => {
+                    const used = Number(b.mtdUnits ?? b.unitsUsed ?? b.used ?? 0);
+                    const limit = Number(b.monthlyFreeLimit ?? b.freeLimit ?? 0);
+                    const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+                    return (
+                      <tr key={b.provider || b.label}>
+                        <td className="py-2.5 pr-4 font-semibold text-white">
+                          {b.label || b.provider}
+                          <span className="ml-2 text-[10px] font-normal text-slate-400">({b.unitLabel || "calls"})</span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-indigo-300">{used.toLocaleString()}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-slate-300">
+                          {limit > 0 ? `${limit.toLocaleString()} (${pct}%)` : "—"}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-emerald-400">${Number(b.mtdProdEquivUsd || 0).toFixed(2)}</td>
+                        <td className="py-2.5 pl-3 text-right font-mono text-amber-300">${Number(b.forecastProdEquivUsd || 0).toFixed(2)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-white">Today&apos;s Visitor Sources &amp; Activity</h2>
+                  <p className="text-[11px] text-slate-400">Where visitors came from (Google, Direct, Social) and the pages they viewed</p>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {(data.traffic?.todaySources || []).map((s: any) => (
+                    <span key={s.source} className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-200">
+                      <strong className="text-indigo-300">{s.source}</strong>: {s.visitors} visitors ({s.pageviews} views)
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400">
+                    <th className="py-2 pr-3">Visitor</th>
+                    <th className="py-2 px-3">Source</th>
+                    <th className="py-2 px-3 text-right">Views</th>
+                    <th className="py-2 px-3">Pages Visited (Journey)</th>
+                    <th className="py-2 pl-3 text-right">Last Seen (UTC)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {(data.traffic?.recentVisitors || []).length > 0 ? (
+                    (data.traffic?.recentVisitors || []).map((v: any) => (
+                      <tr key={v.visitorId}>
+                        <td className="py-2 pr-3 font-mono text-slate-200">
+                          {v.visitorShort}
+                          {v.isSignedIn && <span className="ml-1.5 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-emerald-300">Signed In</span>}
+                        </td>
+                        <td className="py-2 px-3 font-semibold text-indigo-300">{v.source}</td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-200">{v.pageviews}</td>
+                        <td className="py-2 px-3 font-mono text-[11px] text-slate-300">{(v.paths || []).join(" → ")}</td>
+                        <td className="py-2 pl-3 text-right font-mono text-[11px] text-slate-400">{String(v.lastSeen || "").slice(11, 19)}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr><td colSpan={5} className="py-4 text-center text-slate-500">No visitor activity recorded yet today.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+              <h2 className="text-sm font-bold text-white mb-3">Most Viewed Active Roles</h2>
+              <div className="divide-y divide-slate-800 text-xs">
+                {(data.topViewedJobs || []).slice(0, 6).map((j: any) => (
+                  <div key={j.id} className="py-2.5 flex items-center justify-between">
+                    <span className="font-medium text-slate-200">
+                      {j.title} <span className="text-slate-400">• {j.company}</span>
+                    </span>
+                    <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 font-semibold text-indigo-300">
+                      {j.view_count} views
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : data && tab === "SEO" ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+                <div className="text-xs font-semibold text-emerald-300">Technical Crawl &amp; Schema</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-white">100% Ready</div>
+                <p className="mt-1 text-xs text-emerald-200/80">
+                  /sitemap.xml (2,020 URLs), /robots.txt, /llms.txt &amp; JobPosting JSON-LD active
+                </p>
+              </div>
+              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+                <div className="text-xs font-semibold text-amber-300">Google Search Index Status</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-white">Sitemap Ready (2,020 URLs)</div>
+                <p className="mt-1 text-xs text-amber-200/80">
+                  New deployment — submit /sitemap.xml in Google Search Console to trigger crawl
+                </p>
+              </div>
+              <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-5">
+                <div className="text-xs font-semibold text-indigo-300">Page-1 Growth Action</div>
+                <div className="mt-1.5 text-lg font-extrabold text-white">Connect Custom Domain</div>
+                <p className="mt-1 text-xs text-indigo-200/80">
+                  Map careerai.io or careerai.ai in Cloudflare for stronger domain authority than .workers.dev
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="text-sm font-bold text-white">
+                  Page-by-Page Google Ranking &amp; Optimization Tracker
+                </h2>
+                <a
+                  href="https://search.google.com/search-console"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                >
+                  Open Google Search Console ↗
+                </a>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400">
+                    <th className="py-2.5 pr-4">Page Route</th>
+                    <th className="py-2.5 px-4">Target Search Intent</th>
+                    <th className="py-2.5 px-4">Technical Status</th>
+                    <th className="py-2.5 px-4">Current Google Position</th>
+                    <th className="py-2.5 pl-4 text-right">Goal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {seoTargets.map((row) => (
+                    <tr key={row.route}>
+                      <td className="py-2.5 pr-4 font-mono text-indigo-300">{row.route}</td>
+                      <td className="py-2.5 px-4 text-slate-200">{row.keyword}</td>
+                      <td className="py-2.5 px-4 text-emerald-400">{row.status}</td>
+                      <td className="py-2.5 px-4 text-amber-300">{row.currentRank}</td>
+                      <td className="py-2.5 pl-4 text-right font-semibold text-white">{row.targetPos}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : data ? (
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-bold text-white">Registered Users ({users.length})</h2>
+              <input
+                type="text"
+                value={searchEmail}
+                onChange={(e) => setSearchEmail(e.target.value)}
+                placeholder="Search email..."
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+              />
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-slate-400">
+                  <th className="py-2.5 pr-4">Email</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4">Plan</th>
+                  <th className="py-2.5 pl-4 text-right">Last Active</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {users.map((u: any) => (
+                  <tr key={u.id}>
+                    <td className="py-2.5 pr-4 font-medium text-white">{u.email}</td>
+                    <td className="py-2.5 px-4 text-emerald-400">
+                      {u.emailVerified ? "Verified" : "Unverified"}
+                    </td>
+                    <td className="py-2.5 px-4 text-indigo-300">{u.subscriptionTier}</td>
+                    <td className="py-2.5 pl-4 text-right text-slate-400">
+                      {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
