@@ -9,9 +9,8 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Job Ingestion
-        run: |
-          curl -fsS --max-time 180 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron/ingest"
+      - name: Trigger Job Ingestion (Offloaded to Plan B)
+        run: echo "Job ingestion offloaded to .github/workflows/ingest-plan-b.yml"
       - name: Trigger Pro Alert & Hygiene Sync
         run: |
           curl -fsS --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron/sync-jobs"
