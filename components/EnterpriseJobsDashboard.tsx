@@ -1,6 +1,6 @@
 "use client";
 import { HistoryView } from "./HistoryView";
-import { expandTargetTitles, FULL_PREFS_STORAGE_KEY, ExtendedFilterPrefs } from "@/lib/titleExpansion";
+import { expandTargetTitles, normalizeWorkStatusValue, FULL_PREFS_STORAGE_KEY, DEFAULT_CONTAINS_KEYWORDS, ExtendedFilterPrefs } from "@/lib/titleExpansion";
 import SplitPaneCommandView from "./SplitPaneCommandView";
 import GoogleAdBanner from "@/components/GoogleAdBanner";
 import { parseSalaryRange } from "@/lib/hydrateJobDetails";
@@ -69,7 +69,7 @@ interface Props {
   initialJobs: JobRecord[];
 }
 
-export type WorkStatusKey = "GC_OR_CITIZEN_REQ" | "NOT_SPECIFIED";
+export type WorkStatusKey = "SPONSORSHIP_FRIENDLY" | "GC_OR_CITIZEN_REQ" | "NOT_SPECIFIED";
 type TopView = "ROLE_COMMAND" | "HISTORY" | "PREFERENCES" | "PROFILE";
 
 const TARGET_STACK = [
@@ -1130,7 +1130,10 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           setIsPro(Boolean(prefs.is_pro));
           setSubscriptionPlan(prefs.subscription_plan || null);
           const hasLocalFullPrefs = Boolean(typeof window !== "undefined" && localStorage.getItem(FULL_PREFS_STORAGE_KEY));
-          // Keep Supabase preferences saved without locking initial dashboard visibility
+          if (Array.isArray(prefs.target_titles) && prefs.target_titles.length > 0) {
+            setTargetTitlesText(prefs.target_titles.join(", "));
+            setScopeToTargetTitles(true);
+          }
         }
       } catch {
         // Ignore if unauthenticated or offline
@@ -1141,24 +1144,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     };
   }, []);
 
-  const [candidateName, setCandidateName] = useState<string>("Darshan Modi");
-  const [candidateHeadline, setCandidateHeadline] = useState<string>(
-    "Senior Data Analyst | SQL, Python, R, Snowflake, Tableau, Power BI, QlikView/Qlik Sense & Finance Data Marts"
-  );
-  const [candidateContact, setCandidateContact] = useState<string>(
-    "Virginia Beach, VA • 757-502-9173 • modi.darshan268@gmail.com • linkedin.com/in/modidarshan268 • Eligible to work in the US"
-  );
-  const [socialProfileUrl, setSocialProfileUrl] = useState<string>("https://www.linkedin.com/in/modidarshan268");
+  const [candidateName, setCandidateName] = useState<string>("");
+  const [candidateHeadline, setCandidateHeadline] = useState<string>("");
+  const [candidateContact, setCandidateContact] = useState<string>("");
+  const [socialProfileUrl, setSocialProfileUrl] = useState<string>("");
   const [profileImportText, setProfileImportText] = useState<string>("");
-  const [profileSkillsText, setProfileSkillsText] = useState<string>(
-    "SQL, Python, R, Tableau, Power BI, QlikView, Qlik Sense, Excel VBA, SAP Business Objects, ETL Optimization, Data Warehouse Design, Data Mapping, Finance Data Mart, EBB Methodology, Data Governance"
-  );
+  const [profileSkillsText, setProfileSkillsText] = useState<string>("");
   const [attachedResume, setAttachedResume] = useState<AttachedResumeMeta | null>(null);
   const [validationMessage, setValidationMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const [executiveSummary, setExecutiveSummary] = useState<string>(
-    "Senior Data Analyst with 15+ years of progressive experience in data analytics, business intelligence, revenue protection, and team leadership across the United Kingdom and United States. Proven expertise building scalable data repositories, finance data marts, and KPI reporting frameworks in SQL, Python, R, Tableau, Power BI, QlikView, and Qlik Sense, with deep end-to-end data mapping, source-to-target analysis, ETL optimization, and data warehouse architecture. Experienced leading cross-functional teams (~20 analysts) and serving as Subject Matter Expert for Events-Based Billing (EBB) across corporate, public-sector, and large-scale operational environments."
-  );
+  const [executiveSummary, setExecutiveSummary] = useState<string>("");
 
   const [roles, setRoles] = useState<ResumeExperienceRole[]>(DEFAULT_ROLES);
 
@@ -1535,7 +1530,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     return out.sort((a, b) => b.fit.score - a.fit.score);
   }, [liveJobs, profileSkillsLower, dashCountryFilter]);
 
-  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(false);
+  const [containsKeywordsList, setContainsKeywordsList] = useState<string[]>(DEFAULT_CONTAINS_KEYWORDS);
+  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(true);
   const [visibleLimit, setVisibleLimit] = useState<number>(50);
   const [viewCountsById, setViewCountsById] = useState<Record<string, number>>({});
   const viewedSessionIdsRef = React.useRef<Set<string>>(new Set());
@@ -1554,6 +1550,24 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       keepalive: true,
     }).catch(() => {});
   }, [viewCountsById]);
+  
+  // Fetch expired/inactive jobs when user turns on Show Expired Jobs
+  useEffect(() => {
+    if (!showExpiredJobs) return;
+    let cancelled = false;
+    fetch("/api/jobs/verified?includeExpired=1", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          setLiveJobs(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showExpiredJobs]);
+
   const bypassTitleScope = !scopeToTargetTitles;
 
   React.useEffect(() => {
@@ -1561,26 +1575,23 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, [scopeToTargetTitles, search, fortune500Only, activeKpiFilter, jobTypeFilter, dashCountryFilter, dashStateFilter, workMode, zone, selectedJobTitles]);
 
   
-const ANALYTICAL_TITLE_RX = /\b(analyst|analytics|analytical|business intelligence|\bbi\b|data engineer|data science|data scientist|data platform|data governance|data quality|data management|mdm|etl|elt|snowflake|sql|reporting|insights|economist|quantitative|quant|fp&a|financial planning|decision science|operations research|metrics|statistician)\b/i;
-const NON_ANALYTICAL_EXCLUDE_RX = /\b(penetration test|infosec|cyber|account executive|inside sales|event marketing|talent acquisition|recruiter|reporter|graphic designer|product designer|ios|android|front[- ]?end|full[- ]?stack|java software|security architect)\b/i;
-
-function isProfileAnalyticalRelevant(job: JobRecord, fitScore: number, activeTitles: string[]): boolean {
+function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTitles: string[], containsKeywords: string[] = DEFAULT_CONTAINS_KEYWORDS): boolean {
+  const hasUserCriteria = containsKeywords.length > 0 || activeTitles.length > 0;
+  if (!hasUserCriteria) return true;
   const title = String(job.title || "");
+  const lowerTitle = title.toLowerCase();
+  if (containsKeywords.some((kw) => kw && lowerTitle.includes(kw.toLowerCase()))) {
+    return true;
+  }
   if (activeTitles.length > 0 && matchesAnyUserTargetTitle(title, activeTitles)) {
     return true;
   }
-  if (ANALYTICAL_TITLE_RX.test(title) && !NON_ANALYTICAL_EXCLUDE_RX.test(title)) {
-    return true;
-  }
-  // Also include roles where description/stack has strong analytical relevance (SQL/Snowflake/BI/Analytics) and high fit score
-  const hay = `${title} ${String(job.description || "").slice(0, 1800)}`;
-  const hasCoreStack = /\b(sql|snowflake|data warehouse|etl|business intelligence|power bi|tableau|qlik|data analysis|analytical)\b/i.test(hay);
-  return hasCoreStack && fitScore >= 85 && !NON_ANALYTICAL_EXCLUDE_RX.test(title);
+  return false;
 }
 
   const roleScopedJobs = useMemo(() => {
     if (bypassTitleScope) return enriched;
-    return enriched.filter(({ job, fit }) => (showExpiredJobs ? true : job.is_active !== false) && isProfileAnalyticalRelevant(job, fit.score, activeTitlesList));
+    return enriched.filter(({ job, fit }) => (showExpiredJobs ? true : job.is_active !== false) && isProfileAnalyticalRelevant(job, fit.score, activeTitlesList, containsKeywordsList));
   }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs]);
 
   const fortune500Count = useMemo(() => {
