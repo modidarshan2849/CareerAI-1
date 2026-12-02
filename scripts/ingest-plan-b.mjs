@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -42,7 +43,7 @@ const LANE1_BOARDS = [
   { ats: "greenhouse", slug: "stripe", company: "Stripe" },
   { ats: "greenhouse", slug: "airbnb", company: "Airbnb" },
   { ats: "greenhouse", slug: "coinbase", company: "Coinbase" },
-  { ats: "ashby", slug: "openai", company: "OpenAI" },
+  { ats: "rippling", slug: "openai", company: "OpenAI" },
   { ats: "ashby", slug: "ramp", company: "Ramp" },
   { ats: "ashby", slug: "notion", company: "Notion" },
   { ats: "ashby", slug: "linear", company: "Linear" },
@@ -274,7 +275,11 @@ async function main() {
           ? `https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs?content=true`
           : board.ats === "ashby"
             ? `https://api.ashbyhq.com/posting-api/job-board/${board.slug}?includeCompensation=true`
-            : board.ats === "lever"
+            : board.ats === "rippling"
+            ? `https://ats.rippling.com/api/v2/board/${board.slug}/jobs?page=1&pageSize=200`
+            : board.ats === "smartrecruiters"
+              ? `https://api.smartrecruiters.com/v1/companies/${board.slug}/postings?limit=100`
+              : board.ats === "lever"
               ? `https://api.lever.co/v0/postings/${board.slug}?mode=json`
               : `https://apply.workable.com/api/v1/widget/accounts/${board.slug}?details=true`;
 
