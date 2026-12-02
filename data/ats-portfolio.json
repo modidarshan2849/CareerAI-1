@@ -3,156 +3,672 @@
     "company_name": "Stripe",
     "ats_provider": "greenhouse",
     "board_slug": "stripe",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Coinbase",
     "ats_provider": "greenhouse",
     "board_slug": "coinbase",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Databricks",
     "ats_provider": "greenhouse",
     "board_slug": "databricks",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Airbnb",
     "ats_provider": "greenhouse",
     "board_slug": "airbnb",
-    "discovery_source": "seed"
-  },
-  {
-    "company_name": "Rubrik",
-    "ats_provider": "greenhouse",
-    "board_slug": "rubrik",
-    "discovery_source": "seed"
-  },
-  {
-    "company_name": "Brex",
-    "ats_provider": "greenhouse",
-    "board_slug": "brex",
-    "discovery_source": "seed"
-  },
-  {
-    "company_name": "Okta",
-    "ats_provider": "greenhouse",
-    "board_slug": "okta",
-    "discovery_source": "seed"
-  },
-  {
-    "company_name": "SoFi",
-    "ats_provider": "greenhouse",
-    "board_slug": "sofi",
-    "discovery_source": "seed"
-  },
-  {
-    "company_name": "MongoDB",
-    "ats_provider": "greenhouse",
-    "board_slug": "mongodb",
-    "discovery_source": "seed"
-  },
-  {
-    "company_name": "Snowflake",
-    "ats_provider": "greenhouse",
-    "board_slug": "snowflake",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Figma",
     "ats_provider": "greenhouse",
     "board_slug": "figma",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Discord",
+    "ats_provider": "greenhouse",
+    "board_slug": "discord",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Anthropic",
+    "ats_provider": "greenhouse",
+    "board_slug": "anthropic",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Scaleai",
+    "ats_provider": "greenhouse",
+    "board_slug": "scaleai",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Brex",
+    "ats_provider": "greenhouse",
+    "board_slug": "brex",
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Plaid",
     "ats_provider": "greenhouse",
     "board_slug": "plaid",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Ramp",
-    "ats_provider": "ashby",
-    "board_slug": "ramp",
-    "discovery_source": "seed"
+    "company_name": "Gusto",
+    "ats_provider": "greenhouse",
+    "board_slug": "gusto",
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Linear",
-    "ats_provider": "ashby",
-    "board_slug": "linear",
-    "discovery_source": "seed"
+    "company_name": "Chime",
+    "ats_provider": "greenhouse",
+    "board_slug": "chime",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Robinhood",
+    "ats_provider": "greenhouse",
+    "board_slug": "robinhood",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Doordash",
+    "ats_provider": "greenhouse",
+    "board_slug": "doordash",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Instacart",
+    "ats_provider": "greenhouse",
+    "board_slug": "instacart",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Lyft",
+    "ats_provider": "greenhouse",
+    "board_slug": "lyft",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Uber",
+    "ats_provider": "greenhouse",
+    "board_slug": "uber",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Pinterest",
+    "ats_provider": "greenhouse",
+    "board_slug": "pinterest",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Reddit",
+    "ats_provider": "greenhouse",
+    "board_slug": "reddit",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Dropbox",
+    "ats_provider": "greenhouse",
+    "board_slug": "dropbox",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Asana",
+    "ats_provider": "greenhouse",
+    "board_slug": "asana",
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Notion",
-    "ats_provider": "ashby",
+    "ats_provider": "greenhouse",
     "board_slug": "notion",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Airtable",
+    "ats_provider": "greenhouse",
+    "board_slug": "airtable",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Webflow",
+    "ats_provider": "greenhouse",
+    "board_slug": "webflow",
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Vercel",
-    "ats_provider": "ashby",
+    "ats_provider": "greenhouse",
     "board_slug": "vercel",
-    "discovery_source": "seed"
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Retool",
-    "ats_provider": "ashby",
-    "board_slug": "retool",
-    "discovery_source": "seed"
+    "company_name": "Netlify",
+    "ats_provider": "greenhouse",
+    "board_slug": "netlify",
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Cloudflare",
     "ats_provider": "greenhouse",
     "board_slug": "cloudflare",
-    "discovery_source": "linkedin"
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "NVIDIA",
-    "ats_provider": "workday",
-    "board_slug": "nvidia.wd5.myworkdayjobs.com|NVIDIAExternalCareerSite",
-    "discovery_source": "fortune500_seed"
+    "company_name": "Mongodb",
+    "ats_provider": "greenhouse",
+    "board_slug": "mongodb",
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Capital One",
-    "ats_provider": "workday",
-    "board_slug": "capitalone.wd12.myworkdayjobs.com|Capital_One",
-    "discovery_source": "fortune500_seed"
+    "company_name": "Elastic",
+    "ats_provider": "greenhouse",
+    "board_slug": "elastic",
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Salesforce",
-    "ats_provider": "workday",
-    "board_slug": "salesforce.wd12.myworkdayjobs.com|External_Career_Site",
-    "discovery_source": "fortune500_seed"
+    "company_name": "Confluent",
+    "ats_provider": "greenhouse",
+    "board_slug": "confluent",
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Target",
-    "ats_provider": "workday",
-    "board_slug": "target.wd5.myworkdayjobs.com|targetcareers",
-    "discovery_source": "fortune500_seed"
+    "company_name": "Hashicorp",
+    "ats_provider": "greenhouse",
+    "board_slug": "hashicorp",
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Walmart",
-    "ats_provider": "workday",
-    "board_slug": "walmart.wd5.myworkdayjobs.com|WalmartExternal",
-    "discovery_source": "fortune500_seed"
+    "company_name": "Gitlab",
+    "ats_provider": "greenhouse",
+    "board_slug": "gitlab",
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Bank of America",
-    "ats_provider": "workday",
-    "board_slug": "ghr.wd1.myworkdayjobs.com|Lateral-US",
-    "discovery_source": "fortune500_seed"
+    "company_name": "Okta",
+    "ats_provider": "greenhouse",
+    "board_slug": "okta",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Datadog",
+    "ats_provider": "greenhouse",
+    "board_slug": "datadog",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Zscaler",
+    "ats_provider": "greenhouse",
+    "board_slug": "zscaler",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Crowdstrike",
+    "ats_provider": "greenhouse",
+    "board_slug": "crowdstrike",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Sentinelone",
+    "ats_provider": "greenhouse",
+    "board_slug": "sentinelone",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Samsara",
+    "ats_provider": "greenhouse",
+    "board_slug": "samsara",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Toast",
+    "ats_provider": "greenhouse",
+    "board_slug": "toast",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Flexport",
+    "ats_provider": "greenhouse",
+    "board_slug": "flexport",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Affirm",
+    "ats_provider": "greenhouse",
+    "board_slug": "affirm",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Sofi",
+    "ats_provider": "greenhouse",
+    "board_slug": "sofi",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Nubank",
+    "ats_provider": "greenhouse",
+    "board_slug": "nubank",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Rippling",
+    "ats_provider": "greenhouse",
+    "board_slug": "rippling",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Deel",
+    "ats_provider": "greenhouse",
+    "board_slug": "deel",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Lattice",
+    "ats_provider": "greenhouse",
+    "board_slug": "lattice",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Gong",
+    "ats_provider": "greenhouse",
+    "board_slug": "gong",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Amplitude",
+    "ats_provider": "greenhouse",
+    "board_slug": "amplitude",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Openai",
+    "ats_provider": "ashby",
+    "board_slug": "openai",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Perplexity",
+    "ats_provider": "ashby",
+    "board_slug": "perplexity",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Ramp",
+    "ats_provider": "ashby",
+    "board_slug": "ramp",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Linear",
+    "ats_provider": "ashby",
+    "board_slug": "linear",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Retool",
+    "ats_provider": "ashby",
+    "board_slug": "retool",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Vanta",
+    "ats_provider": "ashby",
+    "board_slug": "vanta",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Watershed",
+    "ats_provider": "ashby",
+    "board_slug": "watershed",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Hex",
+    "ats_provider": "ashby",
+    "board_slug": "hex",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Dbt-labs",
+    "ats_provider": "ashby",
+    "board_slug": "dbt-labs",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Fivetran",
+    "ats_provider": "ashby",
+    "board_slug": "fivetran",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Census",
+    "ats_provider": "ashby",
+    "board_slug": "census",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Hightouch",
+    "ats_provider": "ashby",
+    "board_slug": "hightouch",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Montecarlo",
+    "ats_provider": "ashby",
+    "board_slug": "montecarlo",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Rudderstack",
+    "ats_provider": "ashby",
+    "board_slug": "rudderstack",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Posthog",
+    "ats_provider": "ashby",
+    "board_slug": "posthog",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Supabase",
+    "ats_provider": "ashby",
+    "board_slug": "supabase",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Neon",
+    "ats_provider": "ashby",
+    "board_slug": "neon",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Planetscale",
+    "ats_provider": "ashby",
+    "board_slug": "planetscale",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Clickhouse",
+    "ats_provider": "ashby",
+    "board_slug": "clickhouse",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Motherduck",
+    "ats_provider": "ashby",
+    "board_slug": "motherduck",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Anyscale",
+    "ats_provider": "ashby",
+    "board_slug": "anyscale",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Cohere",
+    "ats_provider": "ashby",
+    "board_slug": "cohere",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Mistral",
+    "ats_provider": "ashby",
+    "board_slug": "mistral",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Harvey",
+    "ats_provider": "ashby",
+    "board_slug": "harvey",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Mercor",
+    "ats_provider": "ashby",
+    "board_slug": "mercor",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Turing",
+    "ats_provider": "ashby",
+    "board_slug": "turing",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Zip",
+    "ats_provider": "ashby",
+    "board_slug": "zip",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Navan",
+    "ats_provider": "ashby",
+    "board_slug": "navan",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Netflix",
+    "ats_provider": "lever",
+    "board_slug": "netflix",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Spotify",
+    "ats_provider": "lever",
+    "board_slug": "spotify",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Palantir",
+    "ats_provider": "lever",
+    "board_slug": "palantir",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Zoox",
+    "ats_provider": "lever",
+    "board_slug": "zoox",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Atlassian",
+    "ats_provider": "lever",
+    "board_slug": "atlassian",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Twilio",
+    "ats_provider": "lever",
+    "board_slug": "twilio",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Box",
+    "ats_provider": "lever",
+    "board_slug": "box",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Niantic",
+    "ats_provider": "lever",
+    "board_slug": "niantic",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Kavak",
+    "ats_provider": "lever",
+    "board_slug": "kavak",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Wealthsimple",
+    "ats_provider": "lever",
+    "board_slug": "wealthsimple",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Pipedrive",
+    "ats_provider": "lever",
+    "board_slug": "pipedrive",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Contentful",
+    "ats_provider": "lever",
+    "board_slug": "contentful",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Loom",
+    "ats_provider": "lever",
+    "board_slug": "loom",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Miro",
+    "ats_provider": "lever",
+    "board_slug": "miro",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Canva",
+    "ats_provider": "lever",
+    "board_slug": "canva",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Grammarly",
+    "ats_provider": "lever",
+    "board_slug": "grammarly",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Coursera",
+    "ats_provider": "lever",
+    "board_slug": "coursera",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Udemy",
+    "ats_provider": "lever",
+    "board_slug": "udemy",
+    "discovery_source": "expanded_v2.1"
   },
   {
     "company_name": "Visa",
     "ats_provider": "smartrecruiters",
-    "board_slug": "Visa",
-    "discovery_source": "fortune500_seed"
+    "board_slug": "visa",
+    "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "ServiceNow",
+    "company_name": "Bosch",
     "ats_provider": "smartrecruiters",
-    "board_slug": "ServiceNow",
-    "discovery_source": "fortune500_seed"
+    "board_slug": "bosch",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Ikea",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "ikea",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Adidas",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "adidas",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Square",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "square",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Twitter",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "twitter",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Siemens",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "siemens",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Ubisoft",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "ubisoft",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Equinox",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "equinox",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Mcdonalds",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "mcdonalds",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Beehiiv",
+    "ats_provider": "workable",
+    "board_slug": "beehiiv",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Raycast",
+    "ats_provider": "workable",
+    "board_slug": "raycast",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Dub",
+    "ats_provider": "workable",
+    "board_slug": "dub",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Cal",
+    "ats_provider": "workable",
+    "board_slug": "cal",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Resend",
+    "ats_provider": "workable",
+    "board_slug": "resend",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Trigger",
+    "ats_provider": "workable",
+    "board_slug": "trigger",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Dubco",
+    "ats_provider": "workable",
+    "board_slug": "dubco",
+    "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Hoppscotch",
+    "ats_provider": "workable",
+    "board_slug": "hoppscotch",
+    "discovery_source": "expanded_v2.1"
   }
 ]

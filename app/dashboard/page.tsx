@@ -11,6 +11,7 @@ const FAST_COLUMNS = [
   "id",
   "req_id",
   "title",
+  "description",
   "company",
   "location",
   "url",

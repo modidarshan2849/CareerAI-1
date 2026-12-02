@@ -7,6 +7,7 @@ const FAST_VERIFIED_COLUMNS = [
   "id",
   "req_id",
   "title",
+  "description",
   "company",
   "location",
   "url",
@@ -39,7 +40,7 @@ const FAST_VERIFIED_COLUMNS = [
 export async function GET() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const supabaseKey =
-    (process.env.SUPABASE_SERVICE_ROLE_KEY?.startsWith("eyJ")
+    (Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
       ? process.env.SUPABASE_SERVICE_ROLE_KEY
       : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) || "";
 
