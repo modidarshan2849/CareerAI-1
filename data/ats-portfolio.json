@@ -670,5 +670,71 @@
     "ats_provider": "workable",
     "board_slug": "hoppscotch",
     "discovery_source": "expanded_v2.1"
+  },
+  {
+    "company_name": "Kit",
+    "board_slug": "kit",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-02T20:42:56.611Z"
+  },
+  {
+    "company_name": "SecurityScorecard",
+    "board_slug": "securityscorecard",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:42:56.681Z"
+  },
+  {
+    "company_name": "Elevenlabs",
+    "board_slug": "elevenlabs",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-02T20:42:56.681Z"
+  },
+  {
+    "company_name": "Strive Health",
+    "board_slug": "strivehealth",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:42:56.681Z"
+  },
+  {
+    "company_name": "Axon",
+    "board_slug": "axon",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:42:57.515Z"
+  },
+  {
+    "company_name": "Luminis Health",
+    "board_slug": "luminishealth",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:42:57.515Z"
+  },
+  {
+    "company_name": "Archer",
+    "board_slug": "archer",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:42:57.515Z"
+  },
+  {
+    "company_name": "Trase",
+    "board_slug": "trase",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:42:57.515Z"
+  },
+  {
+    "company_name": "Compass Health Center",
+    "board_slug": "compasshealthcenter",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:42:57.515Z"
+  },
+  {
+    "company_name": "Modal",
+    "board_slug": "modal",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-02T20:43:01.298Z"
+  },
+  {
+    "company_name": "CookUnity",
+    "board_slug": "cookunity",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-02T20:43:01.298Z"
   }
 ]
