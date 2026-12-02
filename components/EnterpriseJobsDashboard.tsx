@@ -1084,15 +1084,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         const rawLocalPrefs = typeof window !== "undefined" ? localStorage.getItem(FULL_PREFS_STORAGE_KEY) : null;
         if (rawLocalPrefs && !cancelled) {
           const lp = JSON.parse(rawLocalPrefs) as Partial<ExtendedFilterPrefs>;
-          if (Array.isArray(lp.target_titles) && lp.target_titles.length > 0) {
-            const expanded = lp.ai_title_expansion === false ? lp.target_titles : expandTargetTitles(lp.target_titles);
-            setSelectedJobTitles(expanded);
-            setScopeToTargetTitles(true);
-          }
-          if (lp.country) setDashCountryFilter(lp.country);
-          if (Array.isArray(lp.target_locations) && lp.target_locations[0] && !/^united states$/i.test(lp.target_locations[0].trim())) {
-            setDashCityFilter(lp.target_locations[0].trim());
-          }
+          // Keep target_titles loaded in Preferences without hiding the full active catalog on initial load
+          setScopeToTargetTitles(false);
           if (lp.job_type) setJobTypeFilter(lp.job_type as any);
           if (lp.work_status) setWorkStatus(lp.work_status as any);
           if (typeof lp.min_score === "number") setMinScore(lp.min_score);
@@ -1555,7 +1548,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     return out.sort((a, b) => b.fit.score - a.fit.score);
   }, [liveJobs, profileSkillsLower, dashCountryFilter]);
 
-  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(true);
+  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(false);
   const [visibleLimit, setVisibleLimit] = useState<number>(50);
   const [viewCountsById, setViewCountsById] = useState<Record<string, number>>({});
   const viewedSessionIdsRef = React.useRef<Set<string>>(new Set());
