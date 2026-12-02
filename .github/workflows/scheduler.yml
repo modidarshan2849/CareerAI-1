@@ -2,8 +2,12 @@ name: Free Job Ingestion & Alert Scheduler
 
 on:
   schedule:
-    - cron: "*/30 * * * *" # Ingest fresh jobs every 30 mins
+    - cron: "*/30 * * * *" # Alert & hygiene sync every 30 mins
   workflow_dispatch:
+
+concurrency:
+  group: scheduler-sync
+  cancel-in-progress: false
 
 jobs:
   sync:

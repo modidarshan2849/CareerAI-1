@@ -75,6 +75,16 @@ function cleanText(html) {
     .trim();
 }
 
+function isExpiredOrJunkJob(title, company, description) {
+  const c = String(company || "").trim().toLowerCase();
+  const text = (String(title || "") + " " + String(description || "")).toLowerCase();
+  if (!c || c === "jobs" || c === "employer" || c === "job") return true;
+  if (/this vacancy has now expired|job is no longer available|position has been filled|no longer accepting applications|this job has expired|posting has closed/i.test(text)) {
+    return true;
+  }
+  return false;
+}
+
 function isUsOrRemoteLocation(locStr) {
   const loc = String(locStr || "").toLowerCase();
   if (!loc) return true;
@@ -278,7 +288,7 @@ async function main() {
   // 4. Deduplicate against verified_jobs using url-only select (keeps Supabase egress minimal)
   const uniqueByUrl = new Map();
   for (const c of candidates) {
-    if (c.url && c.title && !uniqueByUrl.has(c.url)) {
+    if (c.url && c.title && !isExpiredOrJunkJob(c.title, c.company, c.description) && !uniqueByUrl.has(c.url)) {
       uniqueByUrl.set(c.url, c);
     }
   }

@@ -1,6 +1,7 @@
 "use client";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { FormattedJobDescription } from "./FormattedJobDescription";
 
 export interface SplitPaneJobItem {
   job: any;
@@ -204,7 +205,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {sidebarOpen && (
-          <aside className="lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4 ">
+          <aside className="lg:col-span-3 lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
               <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-indigo-600 hover:underline">Reset All</button>
@@ -322,7 +323,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 const rawSal = String(job.salary_range || fit.salaryLabel || "").trim(); const salaryText = /^\$0\s*-\s*\$0$/.test(rawSal) ? "Salary Not Disclosed" : /^\d/.test(rawSal) ? "$" + rawSal : (rawSal || "Salary Not Disclosed");
 
                 return (
-                  <button key={job.id} type="button" onClick={() => onSelectJob({ job, fit })} className={isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50"}>
+                  <button key={job.id} type="button" onClick={() => onSelectJob({ job, fit })} className={(job.is_active === false ? "opacity-60 grayscale " : "") + (isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50")}>
                     <div className="flex items-start gap-3">
                       <div className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
                       <div className="min-w-0 flex-1">
@@ -379,16 +380,29 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 </div>
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                  <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} onClick={() => onRecordApplyClick(currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition">
-                    Apply Now &rarr;
-                  </Link>
-                  <Link href={"/jobs/" + encodeURIComponent(currentDetail.job.slug || currentDetail.job.id)} className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
-                    Open Full Page ↗
-                  </Link>
-                  <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">Tailor ATS Resume</button>
-                  <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"}>
-                    {appliedMap[currentDetail.job.id] ? "Applied" : "Mark Applied"}
-                  </button>
+                  {currentDetail.job.is_active === false ? (
+                    <>
+                      <button type="button" disabled className="inline-flex items-center justify-center rounded-xl bg-slate-200 px-5 py-2.5 text-xs font-bold text-slate-500 cursor-not-allowed">
+                        Expired Role
+                      </button>
+                      <button type="button" disabled className="rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-400 cursor-not-allowed">
+                        Tailor ATS Resume
+                      </button>
+                      <button type="button" disabled className="rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs font-semibold text-slate-400 cursor-not-allowed">
+                        Mark Applied
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} onClick={() => onRecordApplyClick(currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition">
+                        Apply Now &rarr;
+                      </Link>
+                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">Tailor ATS Resume</button>
+                      <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"}>
+                        {appliedMap[currentDetail.job.id] ? "Applied" : "Mark Applied"}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -403,10 +417,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <span>Full Requisition Description</span>
                   {hydratingJobId === currentDetail.job.id && <span className="text-[11px] font-semibold text-indigo-600 normal-case animate-pulse">Fetching live ATS description...</span>}
                 </div>
-                {currentDetail.fit.formattedBlocks && currentDetail.fit.formattedBlocks.length > 0 ? (
-                  <div className="space-y-3 text-sm leading-relaxed text-slate-700">{currentDetail.fit.formattedBlocks.map((b, i) => (<p key={i} className="whitespace-pre-line">{b}</p>))}</div>
-                ) : resolvedDescription.length > 40 ? (
-                  <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{resolvedDescription}</div>
+                {resolvedDescription.length > 40 ? (
+                  <FormattedJobDescription text={resolvedDescription} />
+                ) : currentDetail.fit.formattedBlocks && currentDetail.fit.formattedBlocks.length > 0 ? (
+                  <FormattedJobDescription text={currentDetail.fit.formattedBlocks.join("\n\n")} />
                 ) : (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
                     Verified open requisition for <strong className="text-slate-900">{currentDetail.job.title}</strong> at <strong className="text-slate-900">{currentDetail.job.company}</strong> ({currentDetail.job.location || "United States"} &middot; {resolveWorkMode(currentDetail.job)}). Use <strong className="text-indigo-700">Tailor ATS Resume</strong> to align your background or click <strong className="text-indigo-700">Apply Now &rarr;</strong> to open the full posting and apply.
