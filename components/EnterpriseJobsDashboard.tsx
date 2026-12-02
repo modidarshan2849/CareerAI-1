@@ -933,7 +933,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
-      for (let page = 0; page < 9; page++) {
+      for (let page = 0; page < 25; page++) {
         if (cancelled) return;
         try {
           const r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`, { cache: "no-store" });
@@ -1538,12 +1538,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     for (const j of liveJobs || []) {
       if (/\bjobs\s*$/i.test((j.title || "").trim())) continue;
       if (dashCountryFilter === "ALL" && isNonUsJobLocation(j)) continue;
-      const dedupKey = [
-        String(j.company || "").trim().toLowerCase(),
-        String(j.req_id || j.id || "").trim().toLowerCase(),
-        String(j.title || "").trim().toLowerCase(),
-        String(j.location || "").replace(/\s*\([^)]*\)/g, "").trim().toLowerCase(),
-      ].join("|");
+      const dedupKey = String(j.id || j.url || `${j.company || ""}|${j.title || ""}|${j.location || ""}`).trim().toLowerCase();
       if (seen.has(dedupKey)) continue;
       seen.add(dedupKey);
       out.push({ job: j, fit: evaluateCandidateScore(j, profileSkillsLower) });
@@ -1577,7 +1572,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (!showExpiredJobs) return;
     let cancelled = false;
     (async () => {
-      for (let page = 0; page < 6; page++) {
+      for (let page = 0; page < 15; page++) {
         if (cancelled) return;
         const r = await fetch(`/api/jobs/verified?includeExpired=1&page=${page}&limit=1000`, { cache: "no-store" }).catch(() => null);
         if (!r || !r.ok) break;
