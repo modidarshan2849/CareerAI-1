@@ -46,21 +46,24 @@ export async function GET(req: NextRequest) {
   }
 
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
+  const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
+  const limitParam = Math.min(2000, Math.max(200, Number(req.nextUrl.searchParams.get("limit") || "1500") || 1500));
+
   const supabase = createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
   const allRows: any[] = [];
-  const pageSize = 1000;
-  const maxPages = 6;
+  const startOffset = pageParam * limitParam;
+  const endOffset = startOffset + limitParam - 1;
 
-  for (let page = 0; page < maxPages; page++) {
-    const from = page * pageSize;
+  for (let from = startOffset; from <= endOffset; from += 1000) {
+    const to = Math.min(endOffset, from + 999);
     let q = supabase
       .from("verified_jobs")
       .select(LIST_COLUMNS)
       .order("first_seen_at", { ascending: false, nullsFirst: false })
-      .range(from, from + pageSize - 1);
+      .range(from, to);
     if (!includeExpired) q = q.eq("is_active", true);
 
     const { data, error } = await q;
@@ -69,7 +72,7 @@ export async function GET(req: NextRequest) {
     }
     if (!data || data.length === 0) break;
     allRows.push(...data);
-    if (data.length < pageSize) break;
+    if (data.length < to - from + 1) break;
   }
 
   const now = Date.now();
@@ -78,7 +81,7 @@ export async function GET(req: NextRequest) {
     const hoursOld = Math.max(1, Math.round((now - seenMs) / 3600000));
     return {
       ...job,
-      rank: idx + 1,
+      rank: startOffset + idx + 1,
       hours_old: hoursOld,
       is_under_24h: hoursOld <= 24,
       is_under_48h: hoursOld <= 48,
