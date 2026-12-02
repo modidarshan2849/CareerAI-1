@@ -587,7 +587,7 @@ async function fetchLinkedInGuest(
             .trim();
           const loc = (block.match(/class="job-search-card__location"[^>]*>([\s\S]*?)<\/span>/)?.[1] || "").trim();
           const link = (block.match(/href="(https:\/\/www\.linkedin\.com\/jobs\/view\/[^"?]+)/)?.[1] || "").trim();
-          if (!title || !link) continue;
+          if (!title || !link || /\bmeeboss\b/i.test(`${title} ${company}`)) continue;
           if (NON_US_REGEX.test(`${title} ${loc}`) || EXCLUDE_TITLE_REGEX.test(title)) continue;
           if (!IT_AND_PRO_ROLE_REGEX.test(title)) continue;
           const meta = inferZoneAndMode(`${title} ${loc}`);
@@ -979,71 +979,71 @@ export async function POST(req: NextRequest) {
       { label: "Big Bank Direct", fallback: "JPMorgan Chase", q: 'site:jpmc.fa.oraclecloud.com "Data Analyst"', rx: /jpmc\.fa\.oraclecloud\.com/i },
       { label: "Big Bank Direct", fallback: "Wells Fargo", q: 'site:wellsfargojobs.com "Data Analyst"', rx: /wellsfargojobs\.com\/.*job/i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Data Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Data Analyst" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "SmartRecruiters Direct", fallback: "SmartRecruiters Employer", q: 'site:jobs.smartrecruiters.com "Data Analyst"', rx: /jobs\.smartrecruiters\.com\/[^/]+\/[a-z0-9-]+/i },
     ],
     [
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "IT Project Manager"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Project Manager"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
       { label: "Lever / Greenhouse", fallback: "Lever / Greenhouse", q: 'site:jobs.lever.co "Project Manager"', rx: /jobs\.lever\.co\/[^/]+\/[a-z0-9-]+/i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Scrum Master"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "IT Project Manager" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "iCIMS Direct", fallback: "Enterprise ATS", q: 'site:icims.com/jobs "Project Manager"', rx: /icims\.com\/jobs\/\d+/i },
     ],
     [
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Technical Program Manager"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Technical Program Manager"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Program Manager"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
       { label: "Big Bank Direct", fallback: "Capital One", q: 'site:capitalonecareers.com "Program Manager"', rx: /capitalonecareers\.com\/.*job/i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Program Manager" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "SmartRecruiters Direct", fallback: "SmartRecruiters Employer", q: 'site:jobs.smartrecruiters.com "Program Manager"', rx: /jobs\.smartrecruiters\.com\/[^/]+\/[a-z0-9-]+/i },
     ],
     [
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Product Manager"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Product Manager"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Product Owner"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Big Bank Direct", fallback: "Citigroup", q: 'site:jobs.citi.com "Product Manager"', rx: /jobs\.citi\.com\/.*job/i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Technical Product Manager" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Business Intelligence Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
     ],
     [
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Software Engineer"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Software Engineer"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Software Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Lever / Greenhouse", fallback: "Lever / Greenhouse", q: 'site:jobs.lever.co "Software Engineer"', rx: /jobs\.lever\.co\/[^/]+\/[a-z0-9-]+/i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Software Engineer" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Analytics Engineer"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
     ],
     [
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Cloud Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "DevOps Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "Site Reliability Engineer"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Systems Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Systems Administrator" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:jobs.ashbyhq.com "Data Engineer"', rx: /jobs\.ashbyhq\.com\/[^/]+\/[a-z0-9-]+/i },
     ],
     [
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Cybersecurity"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Information Security"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Network Engineer"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Ashby / Greenhouse", fallback: "Ashby / Greenhouse", q: 'site:boards.greenhouse.io "QA Engineer"', rx: /boards\.greenhouse\.io\/[^/]+\/jobs\/\d+/i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Security Engineer" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Senior Data Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
     ],
     [
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Salesforce"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "ServiceNow"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "SAP"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Solutions Architect"', rx: /myworkdayjobs\.com\/.+\/job\//i },
-      { label: "Indeed Live", fallback: "Indeed Employer", q: 'site:indeed.com/viewjob "Business Systems Analyst" Remote', rx: /indeed\.com\/viewjob/i },
+      { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Snowflake" "Data"', rx: /myworkdayjobs\.com\/.+\/job\//i },
     ],
   ];
 
   const linkedInQueries = [
-    "Data Analyst SQL",
+    "Data Analyst",
+    "Senior Data Analyst",
+    "Business Intelligence Analyst",
+    "Analytics Engineer",
+    "Snowflake Data Analyst",
     "IT Project Manager",
     "Technical Program Manager",
     "Product Manager",
     "Software Engineer",
     "Cloud DevOps Engineer",
     "Cybersecurity Engineer",
-    "Systems Network Administrator",
-    "QA Automation Engineer",
-    "Database Administrator",
-    "Salesforce ServiceNow Developer",
     "Solutions Architect",
   ];
   const usajobsKeywords = [
@@ -1111,7 +1111,12 @@ export async function POST(req: NextRequest) {
 
   const liQueriesToRun = bulkItSweep
     ? linkedInQueries
-    : [requestedRole || linkedInQueries[trackIndex % linkedInQueries.length]];
+    : requestedRole
+    ? [requestedRole]
+    : [
+        linkedInQueries[trackIndex % linkedInQueries.length],
+        linkedInQueries[(trackIndex + 3) % linkedInQueries.length],
+      ];
 
   const [synDirect, ghDirect, leverDirect, ashbyDirect, serperResults, liResults, usaResults] = await Promise.all([
     fetchSynchronyUSDirect(requestedRole || undefined),
