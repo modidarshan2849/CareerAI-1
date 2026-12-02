@@ -259,7 +259,7 @@
   },
   {
     "company_name": "Rippling",
-    "ats_provider": "greenhouse",
+    "ats_provider": "rippling",
     "board_slug": "rippling",
     "discovery_source": "expanded_v2.1"
   },
