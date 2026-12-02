@@ -924,16 +924,22 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   React.useEffect(() => {
     setLiveJobs(initialJobs || []);
     let cancelled = false;
-    fetch("/api/jobs/verified", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && Array.isArray(data) && data.length > (initialJobs?.length || 0)) {
-          setLiveJobs(data);
-        }
-      })
-      .catch(() => {});
+    const refreshLiveJobs = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetch("/api/jobs/verified", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && Array.isArray(data) && data.length > 0) {
+            setLiveJobs(data);
+          }
+        })
+        .catch(() => {});
+    };
+    refreshLiveJobs();
+    const intervalId = window.setInterval(refreshLiveJobs, 10 * 60 * 1000);
     return () => {
       cancelled = true;
+      window.clearInterval(intervalId);
     };
   }, [initialJobs]);
 
