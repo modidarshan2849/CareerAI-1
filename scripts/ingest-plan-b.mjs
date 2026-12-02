@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import fs from "fs";
 import path from "path";
-import crypto from "crypto";
 
 // Load .env.local automatically when running locally outside CI
 const envPath = path.resolve(process.cwd(), ".env.local");
@@ -295,6 +294,7 @@ async function main() {
         for (const j of (payload?.jobs || []).slice(0, 50)) {
           const loc = String(j?.location?.name || location).trim();
           if (!j?.absolute_url || !j?.title || !isUsOrRemoteLocation(loc)) continue;
+          if (/^(team\s*[-–—]\s*|.*?\bjobs\s+in\b.*|\bcareers\b|\bopen\s+positions\b|\bsearch\s+jobs\b)/i.test(String(j.title))) continue;
           candidates.push({
             reqId: j?.id ? String(j.id) : null,
             company: board.company,
@@ -311,7 +311,8 @@ async function main() {
         for (const j of (payload?.jobs || []).slice(0, 50)) {
           const applyUrl = j?.jobUrl || j?.applyUrl;
           const loc = String(j?.location || (j?.isRemote ? "Remote - US" : location)).trim();
-          if (!applyUrl || !j?.title || !isUsOrRemoteLocation(loc)) continue;
+          if (!applyUrl || !j?.title || j?.isListed === false || !isUsOrRemoteLocation(loc)) continue;
+          if (/^(team\s*[-–—]\s*|.*?\bjobs\s+in\b.*|\bcareers\b|\bopen\s+positions\b|\bsearch\s+jobs\b)/i.test(String(j.title))) continue;
           const compSummary = j?.compensation?.compensationTierSummary || null;
           candidates.push({
             reqId: j?.id ? String(j.id) : null,
