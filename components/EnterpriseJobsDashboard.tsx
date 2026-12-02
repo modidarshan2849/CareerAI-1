@@ -141,10 +141,13 @@ const FORTUNE_500_PATTERNS = [
 
 function isNonUsJobLocation(job: any): boolean {
   const loc = String(job?.location || "").toLowerCase();
+  const cc = String(job?.country_code || job?.country || "").trim().toUpperCase();
+  if (cc === "US" || /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us)\b/i.test(loc)) {
+    return false;
+  }
   if (/\b(canada|toronto|vancouver|montreal|ottawa|calgary|waterloo|halifax|united kingdom|\buk\b|london|england|scotland|manchester|edinburgh|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|noida|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|emea|apac|latam)\b/i.test(loc)) {
     return true;
   }
-  const cc = String(job?.country_code || "").trim().toUpperCase();
   return Boolean(cc && cc !== "US" && cc !== "GL");
 }
 
