@@ -1204,13 +1204,6 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       const savedPrefs = localStorage.getItem("careerai_prefs_v32");
       if (savedPrefs) {
         const p = JSON.parse(savedPrefs);
-        if (p.zone) setZone(p.zone);
-        if (p.workMode) setWorkMode(p.workMode);
-        if (p.workStatus === "GC_OR_CITIZEN_REQ" || p.workStatus === "NOT_SPECIFIED" || p.workStatus === "ALL") {
-          setWorkStatus(p.workStatus);
-        }
-        if (typeof p.minSalaryFloor === "number") setMinSalaryFloor(p.minSalaryFloor);
-        if (typeof p.maxMiles === "number") setMaxMiles(p.maxMiles);
         if (typeof p.targetTitlesText === "string" && p.targetTitlesText.trim().length > 0) setTargetTitlesText(p.targetTitlesText);
         if (typeof p.hideApplied === "boolean") setHideApplied(p.hideApplied);
       }
