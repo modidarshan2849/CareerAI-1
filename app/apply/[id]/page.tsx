@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { FormattedJobDescription } from "@/components/FormattedJobDescription";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ interface VerifiedJobRow {
   date_posted?: string | null;
   first_seen_at?: string | null;
   view_count?: number | null;
+  is_active?: boolean | null;
   skills_extracted?: string[] | null;
 }
 
@@ -64,11 +66,18 @@ export default async function ApplyPreCheckPage({
       Authorization: `Bearer ${supabaseKey}`,
     };
 
-    const jobRes = await fetch(
+    let jobRes = await fetch(
       `${supabaseUrl}/rest/v1/verified_jobs?select=*&id=eq.${encodeURIComponent(id)}&limit=1`,
       { headers, cache: "no-store" }
     );
-    const rows = jobRes.ok ? await jobRes.json() : [];
+    let rows = jobRes.ok ? await jobRes.json() : [];
+    if (!Array.isArray(rows) || rows.length === 0) {
+      jobRes = await fetch(
+        `${supabaseUrl}/rest/v1/verified_jobs?select=*&slug=eq.${encodeURIComponent(id)}&limit=1`,
+        { headers, cache: "no-store" }
+      );
+      rows = jobRes.ok ? await jobRes.json() : [];
+    }
     if (Array.isArray(rows) && rows.length > 0) {
       job = rows[0];
 
@@ -200,20 +209,44 @@ export default async function ApplyPreCheckPage({
             </div>
 
             <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
-              <a
-                href={job.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
-              >
-                Continue to {job.company} Application &rarr;
-              </a>
-              <Link
-                href={`/dashboard?tailor=${encodeURIComponent(job.id)}`}
-                className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
-              >
-                Tailor ATS Resume Before Applying
-              </Link>
+              {job.is_active === false ? (
+                <>
+                  <span className="inline-flex items-center justify-center rounded-xl bg-rose-50 border border-rose-200 px-4 py-1.5 text-xs font-bold text-rose-700">
+                    Expired Vacancy
+                  </span>
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center justify-center rounded-xl bg-slate-200 px-6 py-3 text-sm font-bold text-slate-500 cursor-not-allowed"
+                  >
+                    Application Closed
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-slate-100 px-5 py-2.5 text-xs font-bold text-slate-400 cursor-not-allowed"
+                  >
+                    Tailor ATS Resume Before Applying
+                  </button>
+                </>
+              ) : (
+                <>
+                  <a
+                    href={job.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
+                  >
+                    Continue to {job.company} Application &rarr;
+                  </a>
+                  <Link
+                    href={`/dashboard?tailor=${encodeURIComponent(job.id)}`}
+                    className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+                  >
+                    Tailor ATS Resume Before Applying
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 
@@ -241,8 +274,8 @@ export default async function ApplyPreCheckPage({
               Full Requisition Description
             </div>
             {formattedDescription ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 text-sm leading-relaxed text-slate-700 whitespace-pre-line max-h-[540px] overflow-y-auto">
-                {formattedDescription}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 max-h-[560px] overflow-y-auto">
+                <FormattedJobDescription text={formattedDescription} />
               </div>
             ) : (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
