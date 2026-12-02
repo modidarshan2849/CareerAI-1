@@ -64,7 +64,7 @@ const SMARTRECRUITERS_BOARDS = [
 
 const WORKDAY_BOARDS = [
   { company: "S&P Global", host: "spgi.wd5.myworkdayjobs.com", tenant: "spgi", site: "SPGI_Careers" },
-  { company: "Synchrony", host: "synchrony.wd5.myworkdayjobs.com", tenant: "synchrony", site: "Synchrony_Careers" },
+  { company: "Synchrony", host: "synchrony.wd5.myworkdayjobs.com", tenant: "synchronyfinancial", site: "Synchrony_Careers" },
   { company: "Capital One", host: "capitalone.wd12.myworkdayjobs.com", tenant: "capitalone", site: "Capital_One", query: "Data" },
   { company: "NVIDIA", host: "nvidia.wd5.myworkdayjobs.com", tenant: "nvidia", site: "NVIDIAExternalCareerSite", query: "Data" },
   { company: "Salesforce", host: "salesforce.wd12.myworkdayjobs.com", tenant: "salesforce", site: "External_Career_Site", query: "Analytics" },
