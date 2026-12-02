@@ -1123,20 +1123,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           setIsPro(Boolean(prefs.is_pro));
           setSubscriptionPlan(prefs.subscription_plan || null);
           const hasLocalFullPrefs = Boolean(typeof window !== "undefined" && localStorage.getItem(FULL_PREFS_STORAGE_KEY));
-          if (!hasLocalFullPrefs && Array.isArray((prefs as any).target_titles) && (prefs as any).target_titles.length > 0) {
-            const expanded = expandTargetTitles((prefs as any).target_titles);
-            setSelectedJobTitles(expanded);
-            setScopeToTargetTitles(true);
-          }
-          if (typeof (prefs as any).min_salary === "number" && (prefs as any).min_salary > 0) {
-            setMinSalaryFloor(Math.round((prefs as any).min_salary / 1000));
-          }
-          if (Array.isArray((prefs as any).work_modes) && (prefs as any).work_modes.length === 1) {
-            const m = String((prefs as any).work_modes[0]).toLowerCase();
-            if (m === "remote") setWorkMode("Remote");
-            else if (m === "hybrid") setWorkMode("Hybrid");
-            else if (m === "onsite" || m === "on-site") setWorkMode("On-site");
-          }
+          // Keep Supabase preferences saved without locking initial dashboard visibility
         }
       } catch {
         // Ignore if unauthenticated or offline
