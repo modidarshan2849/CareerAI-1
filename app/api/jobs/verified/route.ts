@@ -17,7 +17,6 @@ const LIST_COLUMNS = [
   "zone",
   "sponsorship_status",
   "sponsorship_code",
-  "posted_label",
   "last_date",
   "salary_range",
   "source",
@@ -25,14 +24,9 @@ const LIST_COLUMNS = [
   "applied",
   "first_seen_at",
   "last_verified_at",
-  "slug",
-  "city",
   "state",
   "country_code",
-  "experience_level",
-  "date_posted",
   "job_type",
-  "view_count",
   "country"
 ].join(",");
 
@@ -47,7 +41,7 @@ export async function GET(req: NextRequest) {
 
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
   const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
-  const limitParam = Math.min(2000, Math.max(200, Number(req.nextUrl.searchParams.get("limit") || "1500") || 1500));
+  const limitParam = Math.min(2500, Math.max(200, Number(req.nextUrl.searchParams.get("limit") || "2000") || 2000));
 
   const supabase = createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -63,6 +57,7 @@ export async function GET(req: NextRequest) {
       .from("verified_jobs")
       .select(LIST_COLUMNS)
       .order("first_seen_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
       .range(from, to);
     if (!includeExpired) q = q.eq("is_active", true);
 
@@ -75,21 +70,7 @@ export async function GET(req: NextRequest) {
     if (data.length < to - from + 1) break;
   }
 
-  const now = Date.now();
-  const enriched = allRows.map((job, idx) => {
-    const seenMs = job.first_seen_at ? Date.parse(job.first_seen_at) : now;
-    const hoursOld = Math.max(1, Math.round((now - seenMs) / 3600000));
-    return {
-      ...job,
-      rank: startOffset + idx + 1,
-      hours_old: hoursOld,
-      is_under_24h: hoursOld <= 24,
-      is_under_48h: hoursOld <= 48,
-      is_expiring_soon: Boolean(job.last_date && /closes in [0-7]d|closing soon/i.test(job.last_date))
-    };
-  });
-
-  return NextResponse.json(enriched, {
+  return NextResponse.json(allRows, {
     headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" }
   });
 }
