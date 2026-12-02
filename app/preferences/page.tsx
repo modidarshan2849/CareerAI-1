@@ -34,6 +34,13 @@ export default function PreferencesPage() {
   const [fortune500Only, setFortune500Only] = useState(false);
   const [hideGreenCard, setHideGreenCard] = useState(false);
   const [hideMandatoryMasters, setHideMandatoryMasters] = useState(false);
+  const [zone, setZone] = useState<"ALL" | "VA_DMV" | "REMOTE">("ALL");
+  const [trackFilter, setTrackFilter] = useState<"ALL" | "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST">("ALL");
+  const [yearsExp, setYearsExp] = useState<"ALL" | "0-3" | "3-5" | "5-8" | "8+">("ALL");
+  const [freshness, setFreshness] = useState<"ALL" | "NEW" | "24H" | "48H" | "EXPIRING">("ALL");
+  const [maxMiles, setMaxMiles] = useState(0);
+  const [hideStale30d, setHideStale30d] = useState(false);
+  const [showExpiredJobs, setShowExpiredJobs] = useState(false);
   const [hideApplied, setHideApplied] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -62,6 +69,13 @@ export default function PreferencesPage() {
           if (typeof lp.fortune_500_only === "boolean") setFortune500Only(lp.fortune_500_only);
           if (typeof lp.hide_green_card === "boolean") setHideGreenCard(lp.hide_green_card);
           if (typeof lp.hide_mandatory_masters === "boolean") setHideMandatoryMasters(lp.hide_mandatory_masters);
+          if (lp.zone) setZone(lp.zone);
+          if (lp.track_filter) setTrackFilter(lp.track_filter);
+          if (lp.years_exp) setYearsExp(lp.years_exp);
+          if (lp.freshness) setFreshness(lp.freshness);
+          if (typeof lp.max_miles === "number") setMaxMiles(lp.max_miles);
+          if (typeof lp.hide_stale_30d === "boolean") setHideStale30d(lp.hide_stale_30d);
+          if (typeof lp.show_expired_jobs === "boolean") setShowExpiredJobs(lp.show_expired_jobs);
           if (typeof lp.hide_applied === "boolean") setHideApplied(lp.hide_applied);
           if (typeof lp.ai_title_expansion === "boolean") setAiExpansion(lp.ai_title_expansion);
         }
@@ -127,6 +141,13 @@ export default function PreferencesPage() {
       fortune_500_only: fortune500Only,
       hide_green_card: hideGreenCard,
       hide_mandatory_masters: hideMandatoryMasters,
+      zone,
+      track_filter: trackFilter,
+      years_exp: yearsExp,
+      freshness,
+      max_miles: maxMiles,
+      hide_stale_30d: hideStale30d,
+      show_expired_jobs: showExpiredJobs,
       hide_applied: hideApplied,
       ai_title_expansion: aiExpansion,
     };
@@ -178,7 +199,10 @@ export default function PreferencesPage() {
           <p className="font-mono text-xs uppercase tracking-wider text-indigo-600 font-bold">
             Auto-Applied Home Feed Preferences
           </p>
-          <h1 className="text-3xl font-extrabold tracking-tight mt-1">Career &amp; Filter Preferences</h1>
+          <div className="flex flex-wrap items-center gap-2.5 mt-1">
+            <h1 className="text-3xl font-extrabold tracking-tight">Career &amp; Filter Preferences</h1>
+            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-extrabold text-white">v2.1 Locked</span>
+          </div>
           <p className="text-sm text-slate-500 mt-1">
             Every filter you configure here is automatically applied when you open the Home Requisition Hub.
           </p>
@@ -374,6 +398,53 @@ export default function PreferencesPage() {
               <button type="button" onClick={() => setHideApplied((p) => !p)} className={hideApplied ? "text-left rounded-xl bg-slate-900 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
                 {hideApplied ? "✓ Hide Already Applied Jobs" : "Hide Already Applied Jobs"}
               </button>
+              <button type="button" onClick={() => setHideStale30d((p) => !p)} className={hideStale30d ? "text-left rounded-xl bg-slate-900 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+                {hideStale30d ? "✓ Hide Stale (>30 Days)" : "Hide Stale (>30 Days)"}
+              </button>
+              <button type="button" onClick={() => setShowExpiredJobs((p) => !p)} className={showExpiredJobs ? "text-left rounded-xl bg-amber-700 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+                {showExpiredJobs ? "✓ Include Expired Jobs" : "Include Expired Jobs"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Role Track</label>
+                <select value={trackFilter} onChange={(e) => setTrackFilter(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="ALL">All Tracks</option>
+                  <option value="ANALYST">Data Analyst</option>
+                  <option value="ENGINEER">Data / Analytics Eng</option>
+                  <option value="BI">BI / Reporting</option>
+                  <option value="SCIENTIST">Data Scientist / ML</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Geographic Zone</label>
+                <select value={zone} onChange={(e) => setZone(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="ALL">All Zones</option>
+                  <option value="VA_DMV">VA / DMV Metro</option>
+                  <option value="REMOTE">Remote US</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Years of Experience</label>
+                <select value={yearsExp} onChange={(e) => setYearsExp(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="ALL">Any Experience</option>
+                  <option value="0-3">0–3 Years</option>
+                  <option value="3-5">3–5 Years</option>
+                  <option value="5-8">5–8 Years</option>
+                  <option value="8+">8+ Years</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Posted Freshness</label>
+                <select value={freshness} onChange={(e) => setFreshness(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="ALL">Any Time</option>
+                  <option value="NEW">New Today</option>
+                  <option value="24H">Last 24 Hours</option>
+                  <option value="48H">Last 48 Hours</option>
+                  <option value="EXPIRING">Expiring Soon</option>
+                </select>
+              </div>
             </div>
           </div>
 

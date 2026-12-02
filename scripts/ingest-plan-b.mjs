@@ -633,6 +633,91 @@ async function main() {
     ).catch(() => {});
   }
 
+  // =========================================================================
+  // LANE 5: Deadlink & Expired Requisition Validator (Checks ONLY active rows; skips already-expired)
+  // =========================================================================
+  let deadlinksExpiredCount = 0;
+  let activeUrlsChecked = 0;
+  try {
+    const checkRes = await fetchWithTimeout(
+      `${sbUrl}/rest/v1/verified_jobs?select=id,url,failed_checks&is_active=eq.true&order=last_verified_at.asc.nullsfirst&limit=30`,
+      { headers: restHeaders },
+      10000
+    );
+    if (checkRes.ok) {
+      const activeRows = await checkRes.json();
+      for (const row of Array.isArray(activeRows) ? activeRows : []) {
+        if (!row?.id || !row?.url) continue;
+        activeUrlsChecked += 1;
+        let isDead = false;
+        let isTransient = false;
+        try {
+          const probe = await fetchWithTimeout(row.url, { method: "GET", redirect: "follow" }, 8000, 0);
+          if (probe.status === 404 || probe.status === 410) {
+            isDead = true;
+          } else if (probe.ok) {
+            const html = (await probe.text().catch(() => "")).slice(0, 24000).toLowerCase();
+            if (/this vacancy has now expired|job is no longer available|position has been filled|no longer accepting applications|this job has expired|posting has closed|the job you are looking for is no longer open/i.test(html)) {
+              isDead = true;
+            }
+          } else if (probe.status === 429 || probe.status >= 500) {
+            isTransient = true;
+          }
+        } catch {
+          isTransient = true;
+        }
+
+        if (isDead) {
+          deadlinksExpiredCount += 1;
+          await fetchWithTimeout(
+            `${sbUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(row.id)}`,
+            {
+              method: "PATCH",
+              headers: { ...restHeaders, Prefer: "return=minimal" },
+              body: JSON.stringify({ is_active: false, last_verified_at: nowIso }),
+            },
+            6000,
+            0
+          ).catch(() => {});
+        } else {
+          const nextFails = isTransient ? Number(row.failed_checks || 0) + 1 : 0;
+          const autoExpire = nextFails >= 4;
+          if (autoExpire) deadlinksExpiredCount += 1;
+          await fetchWithTimeout(
+            `${sbUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(row.id)}`,
+            {
+              method: "PATCH",
+              headers: { ...restHeaders, Prefer: "return=minimal" },
+              body: JSON.stringify({
+                is_active: !autoExpire,
+                failed_checks: nextFails,
+                last_verified_at: nowIso,
+              }),
+            },
+            6000,
+            0
+          ).catch(() => {});
+        }
+      }
+    }
+  } catch (err) {
+    warnings.push(`deadlink_check: ${err?.message || "error"}`);
+  }
+
+  // Write 10-minute heartbeat telemetry for /admin health monitor
+  await logUsage(
+    "plan_b_heartbeat",
+    JSON.stringify({
+      inserted: insertedCount,
+      checked: activeUrlsChecked,
+      expired: deadlinksExpiredCount,
+      lanes: laneCounts,
+    }).slice(0, 120),
+    200,
+    1,
+    "sync"
+  );
+
   if (warnings.length > 0) {
     await logUsage("supabase", "plan_b_warn:" + warnings.join(" | ").slice(0, 95), 207, 0, "request");
   }
@@ -647,6 +732,8 @@ async function main() {
       uniqueCandidates: uniqueList.length,
       alreadyExisted: existingUrls.size,
       insertedCount,
+      activeUrlsChecked,
+      deadlinksExpiredCount,
       warnings,
       durationMs: Date.now() - startedAt,
       timestamp: nowIso,

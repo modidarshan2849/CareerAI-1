@@ -86,12 +86,19 @@ export interface ExtendedFilterPrefs {
   min_salary: number;
   target_locations: string[];
   country?: string;
+  zone?: "ALL" | "VA_DMV" | "REMOTE";
+  track_filter?: "ALL" | "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST";
   job_type?: string;
   work_status?: string;
+  years_exp?: "ALL" | "0-3" | "3-5" | "5-8" | "8+";
+  freshness?: "ALL" | "NEW" | "24H" | "48H" | "EXPIRING";
+  max_miles?: number;
   min_score?: number;
   fortune_500_only?: boolean;
   hide_green_card?: boolean;
   hide_mandatory_masters?: boolean;
+  hide_stale_30d?: boolean;
+  show_expired_jobs?: boolean;
   hide_applied?: boolean;
   ai_title_expansion?: boolean;
 }

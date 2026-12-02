@@ -81,6 +81,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v2.1.0</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
@@ -151,7 +152,9 @@ export default function AdminCommandCenterPage() {
                 <div className="mt-2 text-3xl font-extrabold text-white">
                   {(data.jobsAndInventory?.activeJobs || 0).toLocaleString()}
                 </div>
-                <div className="mt-1 text-xs text-emerald-400">Hourly ATS Cron Active</div>
+                <div className="mt-1 text-xs text-emerald-400">
+                  {(data.jobsAndInventory?.expiredJobs || 0).toLocaleString()} Expired / Deadlinks Auto-Removed
+                </div>
               </div>
               <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
                 <div className="text-xs font-semibold text-slate-400">Registered Users</div>
@@ -178,6 +181,26 @@ export default function AdminCommandCenterPage() {
                 </div>
                 <div className="mt-1 text-xs text-slate-400">
                   {data.traffic?.todayUniqueUsers || 0} unique visitors
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-indigo-500/30 bg-slate-900/90 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-white">10-Minute Ingestion &amp; Deadlink Validator Heartbeat</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Last Sync: <strong className="text-emerald-300">{data.pipelineHealth?.lastSyncAt ? new Date(data.pipelineHealth.lastSyncAt).toLocaleString() : "Awaiting next 10m tick"}</strong>
+                    {data.pipelineHealth?.lastSyncMeta ? ` · ${data.pipelineHealth.lastSyncMeta}` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs">
+                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200">
+                    Runs (24h): <strong className="text-emerald-400">{data.pipelineHealth?.runsLast24h || 0}</strong> / 144
+                  </span>
+                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200">
+                    Serper Lifetime Quota: <strong className="text-amber-300">{data.pipelineHealth?.serperLifetimeUsed || 0}</strong> / {data.pipelineHealth?.serperLifetimeLimit || 2500}
+                  </span>
                 </div>
               </div>
             </div>

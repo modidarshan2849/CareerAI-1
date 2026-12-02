@@ -38,3 +38,4 @@
 *.pem
 .env.local
 .open-next/
+tsconfig.tsbuildinfo
