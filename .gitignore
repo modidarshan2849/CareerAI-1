@@ -37,3 +37,4 @@
 .DS_Store
 *.pem
 .env.local
+.open-next/
