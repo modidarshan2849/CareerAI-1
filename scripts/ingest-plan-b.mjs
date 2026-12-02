@@ -63,6 +63,7 @@ const SMARTRECRUITERS_BOARDS = [
 ];
 
 const WORKDAY_BOARDS = [
+  { company: "S&P Global", host: "spgi.wd5.myworkdayjobs.com", tenant: "spgi", site: "SPGI_Careers" },
   { company: "Capital One", host: "capitalone.wd12.myworkdayjobs.com", tenant: "capitalone", site: "Capital_One", query: "Data" },
   { company: "NVIDIA", host: "nvidia.wd5.myworkdayjobs.com", tenant: "nvidia", site: "NVIDIAExternalCareerSite", query: "Data" },
   { company: "Salesforce", host: "salesforce.wd12.myworkdayjobs.com", tenant: "salesforce", site: "External_Career_Site", query: "Analytics" },
@@ -109,7 +110,7 @@ function classifySponsorshipFromText(title, desc) {
 function isStrictUsOrRemote(loc) {
   const s = String(loc || "").trim();
   if (!s) return true;
-  if (/\b(india|bengaluru|bangalore|hyderabad|gurugram|gurgaon|pune|mumbai|chennai|taiwan|taipei|china|beijing|shanghai|japan|tokyo|korea|seoul|singapore|australia|sydney|melbourne|canada|toronto|vancouver|montreal|ottawa|united kingdom|london|manchester|germany|berlin|munich|france|paris|ireland|dublin|netherlands|amsterdam|poland|warsaw|krakow|spain|madrid|barcelona|brazil|sao paulo|mexico|israel|tel aviv|uae|dubai)\b/i.test(s)) {
+  if (/\b(philippines|manila|cebu|india|bengaluru|bangalore|hyderabad|gurugram|gurgaon|pune|mumbai|chennai|taiwan|taipei|china|beijing|shanghai|japan|tokyo|korea|seoul|singapore|australia|sydney|melbourne|canada|toronto|vancouver|montreal|ottawa|united kingdom|london|manchester|germany|berlin|munich|france|paris|ireland|dublin|netherlands|amsterdam|poland|warsaw|krakow|spain|madrid|barcelona|brazil|sao paulo|mexico|israel|tel aviv|uae|dubai)\b/i.test(s)) {
     return /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us)\b/i.test(s);
   }
   return true;
