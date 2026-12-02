@@ -41,36 +41,30 @@ export async function GET(req: NextRequest) {
 
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
   const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
-  const limitParam = Math.min(2500, Math.max(200, Number(req.nextUrl.searchParams.get("limit") || "2000") || 2000));
+  const limitParam = Math.min(1000, Math.max(100, Number(req.nextUrl.searchParams.get("limit") || "1000") || 1000));
 
   const supabase = createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const allRows: any[] = [];
-  const startOffset = pageParam * limitParam;
-  const endOffset = startOffset + limitParam - 1;
+  const from = pageParam * limitParam;
+  const to = from + limitParam - 1;
 
-  for (let from = startOffset; from <= endOffset; from += 1000) {
-    const to = Math.min(endOffset, from + 999);
-    let q = supabase
-      .from("verified_jobs")
-      .select(LIST_COLUMNS)
-      .order("first_seen_at", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: true })
-      .range(from, to);
-    if (!includeExpired) q = q.eq("is_active", true);
+  let q = supabase
+    .from("verified_jobs")
+    .select(LIST_COLUMNS)
+    .order("first_seen_at", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: true })
+    .range(from, to);
 
-    const { data, error } = await q;
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    if (!data || data.length === 0) break;
-    allRows.push(...data);
-    if (data.length < to - from + 1) break;
+  if (!includeExpired) q = q.eq("is_active", true);
+
+  const { data, error } = await q;
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json(allRows, {
-    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" }
+  return NextResponse.json(data || [], {
+    headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" }
   });
 }

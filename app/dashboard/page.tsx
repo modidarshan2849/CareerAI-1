@@ -11,7 +11,6 @@ const FAST_COLUMNS = [
   "id",
   "req_id",
   "title",
-  "description",
   "company",
   "location",
   "url",
@@ -80,7 +79,7 @@ export default async function DashboardPage() {
         .select(FAST_COLUMNS)
         .eq("is_active", true)
         .order("first_seen_at", { ascending: false, nullsFirst: false })
-        .range(0, 299);
+        .range(0, 149);
       if (error) {
         console.error("Dashboard verified_jobs fetch error:", error.message);
       } else if (Array.isArray(data)) {
