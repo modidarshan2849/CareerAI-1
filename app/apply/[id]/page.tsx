@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { FormattedJobDescription } from "@/components/FormattedJobDescription";
+import { matchCoursesForJob } from "@/lib/affiliateCourses";
 
 export const dynamic = "force-dynamic";
 
@@ -282,6 +283,43 @@ export default async function ApplyPreCheckPage({
                 Click <strong>Continue to {job.company} Application &rarr;</strong> above to view full role details on the official career site.
               </div>
             )}
+          </div>
+        </section>
+
+        {/* Contextual Affiliate Courses */}
+        <section className="rounded-2xl border border-indigo-200/80 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Recommended Courses to Close Skill Gaps
+              </h2>
+              <p className="text-xs text-slate-500">
+                Matched to {job.title} &middot; Partner affiliate links (at no extra cost to you)
+              </p>
+            </div>
+            <Link href="/courses" className="text-xs font-semibold text-indigo-600 hover:underline">
+              Browse all courses &rarr;
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {matchCoursesForJob(job.title, job.skills_extracted, formattedDescription, 3).map((course) => (
+              <a
+                key={course.id}
+                href={`/api/out/course?id=${encodeURIComponent(course.id)}&src=job_detail`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <span className="inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                    {course.provider}
+                  </span>
+                  <div className="text-xs font-bold text-slate-900 leading-snug">{course.title}</div>
+                  <div className="text-[11px] text-slate-500">{course.duration} &middot; {course.level}</div>
+                </div>
+                <span className="text-xs font-bold text-indigo-600">View Course &rarr;</span>
+              </a>
+            ))}
           </div>
         </section>
 
