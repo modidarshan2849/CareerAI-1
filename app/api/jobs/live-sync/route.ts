@@ -921,6 +921,22 @@ async function fetchSpGlobalUsJobs(): Promise<CandidateJob[]> {
   return out;
 }
 
+
+export async function GET(req: NextRequest) {
+  const cronSecret = (process.env.CRON_SECRET || "").trim();
+  const auth = req.headers.get("authorization") || "";
+  const isInternalCron = req.headers.get("x-cloudflare-cron") === "1";
+  if (cronSecret && !isInternalCron && auth !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Unauthorized cron trigger" }, { status: 401 });
+  }
+  const syntheticReq = new NextRequest(req.url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ validateBatchSize: 25 }),
+  });
+  return POST(syntheticReq);
+}
+
 export async function POST(req: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";

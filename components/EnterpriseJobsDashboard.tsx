@@ -929,7 +929,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     let cancelled = false;
     const refreshLiveJobs = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      fetch("/api/jobs/verified", { cache: "no-store" })
+    fetch("/api/jobs/verified", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!cancelled && Array.isArray(data) && data.length > 0) {
@@ -986,6 +986,21 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     } finally {
       setSyncingLive(false);
     }
+  }, []);
+
+  // CAREERAI_AUTO_POLL_3M: keep dashboard fresh automatically every 3 minutes while visible
+  useEffect(() => {
+    const refreshLiveCatalog = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetch("/api/jobs/verified", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (Array.isArray(data) && data.length > 0) setLiveJobs(data);
+        })
+        .catch(() => {});
+    };
+    const pollTimer = window.setInterval(refreshLiveCatalog, 3 * 60 * 1000);
+    return () => window.clearInterval(pollTimer);
   }, []);
 
   React.useEffect(() => {
