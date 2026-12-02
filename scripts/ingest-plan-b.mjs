@@ -291,7 +291,7 @@ async function main() {
       const payload = await res.json();
 
       if (board.ats === "greenhouse") {
-        for (const j of (payload?.jobs || []).slice(0, 50)) {
+        for (const j of (payload?.jobs || [])) {
           const loc = String(j?.location?.name || location).trim();
           if (!j?.absolute_url || !j?.title || !isUsOrRemoteLocation(loc)) continue;
           if (/^(team\s*[-–—]\s*|.*?\bjobs\s+in\b.*|\bcareers\b|\bopen\s+positions\b|\bsearch\s+jobs\b)/i.test(String(j.title))) continue;
@@ -308,7 +308,7 @@ async function main() {
           laneCounts.lane1_ats += 1;
         }
       } else if (board.ats === "ashby") {
-        for (const j of (payload?.jobs || []).slice(0, 50)) {
+        for (const j of (payload?.jobs || [])) {
           const applyUrl = j?.jobUrl || j?.applyUrl;
           const loc = String(j?.location || (j?.isRemote ? "Remote - US" : location)).trim();
           if (!applyUrl || !j?.title || j?.isListed === false || !isUsOrRemoteLocation(loc)) continue;
@@ -343,7 +343,7 @@ async function main() {
           laneCounts.lane1_ats += 1;
         }
       } else if (board.ats === "workable") {
-        for (const j of (payload?.jobs || []).slice(0, 50)) {
+        for (const j of (payload?.jobs || [])) {
           const loc = [j?.city, j?.state, j?.country].filter(Boolean).join(", ") || (j?.telecommuting ? "Remote - US" : location);
           if (!j?.url || !j?.title || !isUsOrRemoteLocation(loc)) continue;
           candidates.push({

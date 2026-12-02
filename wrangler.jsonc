@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "worker-entry.ts",
   "name": "careerai",
   "compatibility_date": "2026-06-15",
   "compatibility_flags": [
@@ -11,6 +11,8 @@
     "binding": "ASSETS"
   },
   "triggers": {
-    "crons": ["0 * * * *"]
+    "crons": [
+      "*/5 * * * *"
+    ]
   }
 }
