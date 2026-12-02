@@ -106,6 +106,15 @@ function classifySponsorshipFromText(title, desc) {
   return { status: "Not Specified", code: "NOT_SPECIFIED" };
 }
 
+function isStrictUsOrRemote(loc) {
+  const s = String(loc || "").trim();
+  if (!s) return true;
+  if (/\b(india|bengaluru|bangalore|hyderabad|gurugram|gurgaon|pune|mumbai|chennai|taiwan|taipei|china|beijing|shanghai|japan|tokyo|korea|seoul|singapore|australia|sydney|melbourne|canada|toronto|vancouver|montreal|ottawa|united kingdom|london|manchester|germany|berlin|munich|france|paris|ireland|dublin|netherlands|amsterdam|poland|warsaw|krakow|spain|madrid|barcelona|brazil|sao paulo|mexico|israel|tel aviv|uae|dubai)\b/i.test(s)) {
+    return /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us)\b/i.test(s);
+  }
+  return true;
+}
+
 function cleanText(html) {
   return String(html || "")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
