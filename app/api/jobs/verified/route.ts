@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 
   const allRows: any[] = [];
   const pageSize = 1000;
-  const maxPages = 12;
+  const maxPages = 6;
 
   for (let page = 0; page < maxPages; page++) {
     const from = page * pageSize;
@@ -87,6 +87,6 @@ export async function GET(req: NextRequest) {
   });
 
   return NextResponse.json(enriched, {
-    headers: { "Cache-Control": "no-store, max-age=0" }
+    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" }
   });
 }

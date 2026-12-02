@@ -75,21 +75,16 @@ export default async function DashboardPage() {
         db: { schema: "public" }
       });
 
-      for (let page = 0; page < 5; page++) {
-        const from = page * 1000;
-        const { data, error } = await supabase
-          .from("verified_jobs")
-          .select(FAST_COLUMNS)
-          .eq("is_active", true)
-          .order("first_seen_at", { ascending: false, nullsFirst: false })
-          .range(from, from + 999);
-        if (error) {
-          console.error("Dashboard verified_jobs fetch error:", error.message);
-          break;
-        }
-        if (!Array.isArray(data) || data.length === 0) break;
-        initialJobs.push(...(data as unknown as JobRecord[]));
-        if (data.length < 1000) break;
+      const { data, error } = await supabase
+        .from("verified_jobs")
+        .select(FAST_COLUMNS)
+        .eq("is_active", true)
+        .order("first_seen_at", { ascending: false, nullsFirst: false })
+        .range(0, 299);
+      if (error) {
+        console.error("Dashboard verified_jobs fetch error:", error.message);
+      } else if (Array.isArray(data)) {
+        initialJobs = data as unknown as JobRecord[];
       }
     } catch (err) {
       console.error("Dashboard SSR query failed:", err);
