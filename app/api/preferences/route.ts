@@ -14,7 +14,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("user_preferences")
-    .select("target_titles, work_modes, min_salary, target_locations")
+    .select("*")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -36,19 +36,28 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { target_titles, work_modes, min_salary, target_locations } = body;
+  const { target_titles, work_modes, min_salary, target_locations, work_status, hide_green_card } = body;
 
-  const { error } = await supabase.from("user_preferences").upsert(
-    {
-      user_id: user.id,
-      target_titles: Array.isArray(target_titles) ? target_titles : [],
-      work_modes: Array.isArray(work_modes) ? work_modes : ["remote", "hybrid"],
-      min_salary: Number(min_salary) || 100000,
-      target_locations: Array.isArray(target_locations) ? target_locations : [],
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id" }
-  );
+  const basePayload: Record<string, any> = {
+    user_id: user.id,
+    target_titles: Array.isArray(target_titles) ? target_titles : [],
+    work_modes: Array.isArray(work_modes) ? work_modes : ["remote", "hybrid"],
+    min_salary: Number(min_salary) || 100000,
+    target_locations: Array.isArray(target_locations) ? target_locations : [],
+    updated_at: new Date().toISOString(),
+  };
+
+  const extendedPayload = {
+    ...basePayload,
+    ...(work_status ? { work_status } : {}),
+    ...(typeof hide_green_card === "boolean" ? { hide_green_card } : {}),
+  };
+
+  let { error } = await supabase.from("user_preferences").upsert(extendedPayload, { onConflict: "user_id" });
+  if (error) {
+    const retry = await supabase.from("user_preferences").upsert(basePayload, { onConflict: "user_id" });
+    error = retry.error;
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
