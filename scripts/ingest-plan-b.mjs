@@ -84,6 +84,9 @@ function cleanText(html) {
   return String(html || "")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>|<\/div>|<\/li>|<\/h[1-6]>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ")
     .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -91,7 +94,9 @@ function cleanText(html) {
     .replace(/&#39;|&#x27;/gi, "'")
     .replace(/&amp;/g, "&")
     .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
@@ -317,10 +322,21 @@ async function main() {
       }
       boardsScanned += 1;
       const data = await res.json();
-      for (const j of data?.content || []) {
+      for (const j of (data?.content || []).slice(0, 20)) {
         const locObj = j?.location || {};
         const loc = [locObj.city, locObj.region, locObj.country].filter(Boolean).join(", ") || location;
         if (!j?.id || !j?.name || !isUsOrRemoteLocation(loc)) continue;
+        let fullDesc = "";
+        try {
+          const dRes = await fetchWithTimeout(`https://api.smartrecruiters.com/v1/companies/${sr.slug}/postings/${j.id}`, {}, 8000, 1);
+          if (dRes.ok) {
+            const dJson = await dRes.json();
+            const secs = dJson?.jobAd?.sections || {};
+            fullDesc = [secs.companyDescription?.text, secs.jobDescription?.text, secs.qualifications?.text, secs.additionalInformation?.text]
+              .filter(Boolean)
+              .join("\n\n");
+          }
+        } catch {}
         const jobUrl = `https://jobs.smartrecruiters.com/${sr.slug}/${j.id}`;
         candidates.push({
           reqId: String(j.id),
@@ -329,7 +345,7 @@ async function main() {
           location: loc,
           url: jobUrl,
           salaryRange: null,
-          description: cleanText(`${j.name} at ${sr.company} (${loc})`).slice(0, 4000),
+          description: cleanText(fullDesc || `${j.name} at ${sr.company} (${loc})`).slice(0, 4000),
           source: "SmartRecruiters Direct",
         });
         laneCounts.lane2_enterprise += 1;
@@ -340,6 +356,7 @@ async function main() {
   }
 
   for (const wd of WORKDAY_BOARDS) {
+    await new Promise((r) => setTimeout(r, 1200));
     try {
       const res = await fetchWithTimeout(
         `https://${wd.host}/wday/cxs/${wd.tenant}/${wd.site}/jobs`,
@@ -356,9 +373,17 @@ async function main() {
       }
       boardsScanned += 1;
       const data = await res.json();
-      for (const j of data?.jobPostings || []) {
+      for (const j of (data?.jobPostings || []).slice(0, 12)) {
         const loc = String(j?.locationsText || location).trim();
         if (!j?.externalPath || !j?.title || !isUsOrRemoteLocation(loc)) continue;
+        let wdDesc = "";
+        try {
+          const dRes = await fetchWithTimeout(`https://${wd.host}/wday/cxs/${wd.tenant}/${wd.site}${j.externalPath}`, {}, 8000, 1);
+          if (dRes.ok) {
+            const dJson = await dRes.json();
+            wdDesc = dJson?.jobPostingInfo?.jobDescription || "";
+          }
+        } catch {}
         const jobUrl = `https://${wd.host}/en-US/${wd.site}${j.externalPath}`;
         candidates.push({
           reqId: Array.isArray(j?.bulletFields) && j.bulletFields[0] ? String(j.bulletFields[0]) : null,
@@ -367,7 +392,7 @@ async function main() {
           location: loc,
           url: jobUrl,
           salaryRange: null,
-          description: cleanText(`${j.title} - ${wd.company} - ${loc}`).slice(0, 4000),
+          description: cleanText(wdDesc || `${j.title} - ${wd.company} - ${loc}`).slice(0, 4000),
           source: "Workday CXS",
         });
         laneCounts.lane2_enterprise += 1;
