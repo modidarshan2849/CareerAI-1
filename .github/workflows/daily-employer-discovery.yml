@@ -1,0 +1,36 @@
+name: Daily Zero-Cost Employer Discovery
+
+on:
+  schedule:
+    - cron: "0 11 * * *" # Runs once daily at 11:00 UTC (6:00 AM EST)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-employer-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Discover New ATS Boards & Boost Coverage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/discover-daily-employers.mjs
+      - name: Persist Discovered ATS Boards
+        run: |
+          if ! git diff --quiet data/ats-portfolio.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/ats-portfolio.json
+            git commit -m "chore(ingest): auto-add discovered ATS boards [skip ci]"
+            git push
+          fi
