@@ -29,24 +29,44 @@ const restHeaders = {
 };
 
 const PROVIDER_QUOTAS = {
-  serper: { monthlyFreeLimit: 2500, prodUnitCostUsd: 0.001, unitType: "search" },
-  jsearch: { monthlyFreeLimit: 500, prodUnitCostUsd: 0.0025, unitType: "search" },
-  serpapi: { monthlyFreeLimit: 172, prodUnitCostUsd: 0.015, unitType: "search" },
+  serper: { lifetimeFreeLimit: 2500, safetyCap: 2350, prodUnitCostUsd: 0.001, unitType: "search" },
 };
 
-const ATS_BOARDS = [
+// Lane 1: Direct Startup & Tech ATS Boards (Greenhouse, Ashby, Lever, Workable)
+const LANE1_BOARDS = [
   { ats: "greenhouse", slug: "databricks", company: "Databricks" },
   { ats: "greenhouse", slug: "cloudflare", company: "Cloudflare" },
   { ats: "greenhouse", slug: "anthropic", company: "Anthropic" },
   { ats: "greenhouse", slug: "samsara", company: "Samsara" },
   { ats: "greenhouse", slug: "figma", company: "Figma" },
   { ats: "greenhouse", slug: "stripe", company: "Stripe" },
+  { ats: "greenhouse", slug: "airbnb", company: "Airbnb" },
+  { ats: "greenhouse", slug: "coinbase", company: "Coinbase" },
   { ats: "ashby", slug: "openai", company: "OpenAI" },
   { ats: "ashby", slug: "ramp", company: "Ramp" },
   { ats: "ashby", slug: "notion", company: "Notion" },
   { ats: "ashby", slug: "linear", company: "Linear" },
+  { ats: "ashby", slug: "perplexity", company: "Perplexity" },
+  { ats: "ashby", slug: "vanta", company: "Vanta" },
   { ats: "lever", slug: "palantir", company: "Palantir" },
   { ats: "lever", slug: "spotify", company: "Spotify" },
+  { ats: "lever", slug: "plaid", company: "Plaid" },
+  { ats: "workable", slug: "huggingface", company: "Hugging Face" },
+];
+
+// Lane 2: Enterprise & Fortune 500 ATS Boards (SmartRecruiters + Workday CXS)
+const SMARTRECRUITERS_BOARDS = [
+  { slug: "Visa", company: "Visa" },
+  { slug: "BoschGroup", company: "Bosch" },
+  { slug: "Equifax", company: "Equifax" },
+  { slug: "ServiceNow", company: "ServiceNow" },
+];
+
+const WORKDAY_BOARDS = [
+  { company: "Capital One", host: "capitalone.wd12.myworkdayjobs.com", tenant: "capitalone", site: "Capital_One", query: "Data" },
+  { company: "NVIDIA", host: "nvidia.wd5.myworkdayjobs.com", tenant: "nvidia", site: "NVIDIAExternalCareerSite", query: "Data" },
+  { company: "Salesforce", host: "salesforce.wd12.myworkdayjobs.com", tenant: "salesforce", site: "External_Career_Site", query: "Analytics" },
+  { company: "Target", host: "target.wd5.myworkdayjobs.com", tenant: "target", site: "targetcareers", query: "Data" },
 ];
 
 const BROAD_QUERIES = [
@@ -55,11 +75,9 @@ const BROAD_QUERIES = [
   "Business Intelligence Analyst",
   "Analytics Engineer",
   "Data Scientist",
-  "Software Engineer",
+  "Snowflake Data Engineer",
   "Product Manager",
-  "S&P Global Analyst",
-  "Synchrony Analyst",
-  "Performance Food Group Analyst",
+  "Software Engineer",
 ];
 
 function cleanText(html) {
@@ -77,10 +95,16 @@ function cleanText(html) {
     .trim();
 }
 
-function isExpiredOrJunkJob(title, company, description) {
+function isExpiredOrJunkJob(title, company, description, url) {
   const c = String(company || "").trim().toLowerCase();
-  const text = (String(title || "") + " " + String(description || "")).toLowerCase();
-  if (!c || c === "jobs" || c === "employer" || c === "job") return true;
+  const t = String(title || "").trim().toLowerCase();
+  const u = String(url || "").trim().toLowerCase();
+  const text = `${t} ${String(description || "").toLowerCase()}`;
+
+  if (!c || c === "jobs" || c === "employer" || c === "job" || c === "builtin") return true;
+  if (/^best\s+.+\s+jobs\s+202\d/i.test(t)) return true;
+  if (/builtin\.com\/jobs\//i.test(u)) return true;
+  if (/availablejobtitleoptions|location-dropdown-new-look-input|x-on:keydown/i.test(text)) return true;
   if (/this vacancy has now expired|job is no longer available|position has been filled|no longer accepting applications|this job has expired|posting has closed/i.test(text)) {
     return true;
   }
@@ -91,14 +115,13 @@ function isUsOrRemoteLocation(locStr) {
   const loc = String(locStr || "").toLowerCase();
   if (!loc) return true;
   const nonUs = [
-    "india", "bengaluru", "bangalore", "hyderabad", "pune", "mumbai",
-    "united kingdom", "uk", "london", "canada", "toronto", "vancouver",
-    "germany", "berlin", "munich", "france", "paris", "netherlands",
-    "poland", "singapore", "tokyo", "japan", "sydney", "australia",
-    "brazil", "mexico", "ireland", "dublin", "spain", "israel", "seoul", "south korea"
+    "india", "bengaluru", "bangalore", "hyderabad", "pune", "mumbai", "chennai", "gurgaon", "noida",
+    "united kingdom", "uk", "london", "manchester", "canada", "toronto", "vancouver", "montreal",
+    "germany", "berlin", "munich", "france", "paris", "netherlands", "amsterdam",
+    "poland", "warsaw", "singapore", "tokyo", "japan", "sydney", "melbourne", "australia",
+    "brazil", "mexico", "ireland", "dublin", "spain", "madrid", "israel", "tel aviv", "seoul", "south korea"
   ];
-  if (nonUs.some((kw) => loc.includes(kw))) return false;
-  return true;
+  return !nonUs.some((kw) => loc.includes(kw));
 }
 
 async function fetchWithTimeout(url, init = {}, timeoutMs = 12000, maxRetries = 2) {
@@ -146,7 +169,8 @@ async function logUsage(provider, endpoint, statusCode, unitsUsed = 1, unitType 
           created_at: new Date().toISOString(),
         }),
       },
-      8000
+      8000,
+      1
     );
   } catch {
     // Non-blocking telemetry
@@ -172,36 +196,41 @@ async function getLifetimeUnitsUsed(provider, warnings) {
 
 async function main() {
   const startedAt = Date.now();
-  const nowIso = new Date().toISOString();
+  const nowUtc = new Date();
+  const nowIso = nowUtc.toISOString();
   const candidates = [];
   const warnings = [];
+  const laneCounts = { lane1_ats: 0, lane2_enterprise: 0, lane3_open_feeds: 0, lane4_serper: 0 };
   let boardsScanned = 0;
 
-  // 1. Broad multi-role & multi-employer queries
   const location = "United States";
-  const queries = BROAD_QUERIES;
-  const activeQuery = queries[0] || "Data Analyst";
+  const slotIndex = Math.floor(nowUtc.getTime() / (10 * 60 * 1000));
+  const activeQuery = BROAD_QUERIES[slotIndex % BROAD_QUERIES.length];
 
-  // 2. Direct ATS board scans (Greenhouse, Ashby, Lever)
-  for (const board of ATS_BOARDS) {
+  // =========================================================================
+  // LANE 1: Direct Startup & Tech ATS Boards (Greenhouse, Ashby, Lever, Workable)
+  // =========================================================================
+  for (const board of LANE1_BOARDS) {
     try {
       const endpoint =
         board.ats === "greenhouse"
           ? `https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs?content=true`
           : board.ats === "ashby"
-            ? `https://api.ashbyhq.com/posting-api/job-board/${board.slug}`
-            : `https://api.lever.co/v0/postings/${board.slug}?mode=json`;
+            ? `https://api.ashbyhq.com/posting-api/job-board/${board.slug}?includeCompensation=true`
+            : board.ats === "lever"
+              ? `https://api.lever.co/v0/postings/${board.slug}?mode=json`
+              : `https://apply.workable.com/api/v1/widget/accounts/${board.slug}?details=true`;
 
       const res = await fetchWithTimeout(endpoint, {}, 12000);
       if (!res.ok) {
-        warnings.push(`${board.ats}(${board.slug}) HTTP ${res.status}`);
+        if (res.status !== 404) warnings.push(`${board.ats}(${board.slug}) HTTP ${res.status}`);
         continue;
       }
       boardsScanned += 1;
       const payload = await res.json();
 
       if (board.ats === "greenhouse") {
-        for (const j of (payload?.jobs || []).slice(0, 60)) {
+        for (const j of (payload?.jobs || []).slice(0, 50)) {
           const loc = String(j?.location?.name || location).trim();
           if (!j?.absolute_url || !j?.title || !isUsOrRemoteLocation(loc)) continue;
           candidates.push({
@@ -210,27 +239,32 @@ async function main() {
             title: String(j.title).trim(),
             location: loc,
             url: String(j.absolute_url).trim(),
+            salaryRange: null,
             description: cleanText(j.content).slice(0, 4000),
-            source: "Greenhouse PlanB",
+            source: "Greenhouse Direct",
           });
+          laneCounts.lane1_ats += 1;
         }
       } else if (board.ats === "ashby") {
-        for (const j of (payload?.jobs || []).slice(0, 60)) {
+        for (const j of (payload?.jobs || []).slice(0, 50)) {
           const applyUrl = j?.jobUrl || j?.applyUrl;
           const loc = String(j?.location || (j?.isRemote ? "Remote - US" : location)).trim();
           if (!applyUrl || !j?.title || !isUsOrRemoteLocation(loc)) continue;
+          const compSummary = j?.compensation?.compensationTierSummary || null;
           candidates.push({
             reqId: j?.id ? String(j.id) : null,
             company: board.company,
             title: String(j.title).trim(),
             location: loc,
             url: String(applyUrl).trim(),
+            salaryRange: compSummary ? String(compSummary).slice(0, 80) : null,
             description: cleanText(j.descriptionPlain || j.descriptionHtml).slice(0, 4000),
-            source: "Ashby PlanB",
+            source: "Ashby Direct",
           });
+          laneCounts.lane1_ats += 1;
         }
-      } else {
-        for (const j of (Array.isArray(payload) ? payload : []).slice(0, 60)) {
+      } else if (board.ats === "lever") {
+        for (const j of (Array.isArray(payload) ? payload : []).slice(0, 50)) {
           const loc = String(j?.categories?.location || location).trim();
           if (!j?.hostedUrl || !j?.text || !isUsOrRemoteLocation(loc)) continue;
           candidates.push({
@@ -239,9 +273,27 @@ async function main() {
             title: String(j.text).trim(),
             location: loc,
             url: String(j.hostedUrl).trim(),
+            salaryRange: null,
             description: cleanText(j.descriptionPlain || j.description).slice(0, 4000),
-            source: "Lever PlanB",
+            source: "Lever Direct",
           });
+          laneCounts.lane1_ats += 1;
+        }
+      } else if (board.ats === "workable") {
+        for (const j of (payload?.jobs || []).slice(0, 50)) {
+          const loc = [j?.city, j?.state, j?.country].filter(Boolean).join(", ") || (j?.telecommuting ? "Remote - US" : location);
+          if (!j?.url || !j?.title || !isUsOrRemoteLocation(loc)) continue;
+          candidates.push({
+            reqId: j?.shortcode ? String(j.shortcode) : null,
+            company: board.company,
+            title: String(j.title).trim(),
+            location: loc,
+            url: String(j.url).trim(),
+            salaryRange: null,
+            description: cleanText(j.description).slice(0, 4000),
+            source: "Workable Direct",
+          });
+          laneCounts.lane1_ats += 1;
         }
       }
     } catch (err) {
@@ -249,20 +301,164 @@ async function main() {
     }
   }
 
-  // 3. Lifetime-quota-aware & 3-hour throttled Serper search (preserves 2,500 one-time free credits)
+  // =========================================================================
+  // LANE 2: Enterprise & Fortune 500 ATS (SmartRecruiters + Workday CXS)
+  // =========================================================================
+  for (const sr of SMARTRECRUITERS_BOARDS) {
+    try {
+      const res = await fetchWithTimeout(
+        `https://api.smartrecruiters.com/v1/companies/${sr.slug}/postings?limit=50`,
+        {},
+        12000
+      );
+      if (!res.ok) {
+        if (res.status !== 404) warnings.push(`smartrecruiters(${sr.slug}) HTTP ${res.status}`);
+        continue;
+      }
+      boardsScanned += 1;
+      const data = await res.json();
+      for (const j of data?.content || []) {
+        const locObj = j?.location || {};
+        const loc = [locObj.city, locObj.region, locObj.country].filter(Boolean).join(", ") || location;
+        if (!j?.id || !j?.name || !isUsOrRemoteLocation(loc)) continue;
+        const jobUrl = `https://jobs.smartrecruiters.com/${sr.slug}/${j.id}`;
+        candidates.push({
+          reqId: String(j.id),
+          company: sr.company,
+          title: String(j.name).trim(),
+          location: loc,
+          url: jobUrl,
+          salaryRange: null,
+          description: cleanText(`${j.name} at ${sr.company} (${loc})`).slice(0, 4000),
+          source: "SmartRecruiters Direct",
+        });
+        laneCounts.lane2_enterprise += 1;
+      }
+    } catch (err) {
+      warnings.push(`smartrecruiters(${sr.slug}): ${err?.message || "error"}`);
+    }
+  }
+
+  for (const wd of WORKDAY_BOARDS) {
+    try {
+      const res = await fetchWithTimeout(
+        `https://${wd.host}/wday/cxs/${wd.tenant}/${wd.site}/jobs`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText: wd.query }),
+        },
+        12000
+      );
+      if (!res.ok) {
+        if (res.status !== 404) warnings.push(`workday(${wd.tenant}) HTTP ${res.status}`);
+        continue;
+      }
+      boardsScanned += 1;
+      const data = await res.json();
+      for (const j of data?.jobPostings || []) {
+        const loc = String(j?.locationsText || location).trim();
+        if (!j?.externalPath || !j?.title || !isUsOrRemoteLocation(loc)) continue;
+        const jobUrl = `https://${wd.host}/en-US/${wd.site}${j.externalPath}`;
+        candidates.push({
+          reqId: Array.isArray(j?.bulletFields) && j.bulletFields[0] ? String(j.bulletFields[0]) : null,
+          company: wd.company,
+          title: String(j.title).trim(),
+          location: loc,
+          url: jobUrl,
+          salaryRange: null,
+          description: cleanText(`${j.title} - ${wd.company} - ${loc}`).slice(0, 4000),
+          source: "Workday CXS",
+        });
+        laneCounts.lane2_enterprise += 1;
+      }
+    } catch (err) {
+      warnings.push(`workday(${wd.tenant}): ${err?.message || "error"}`);
+    }
+  }
+
+  // =========================================================================
+  // LANE 3: Open Aggregator & Remote Feeds (The Muse + Himalayas — $0, no key)
+  // =========================================================================
+  try {
+    const musePage = (slotIndex % 5) + 1;
+    const museRes = await fetchWithTimeout(
+      `https://www.themuse.com/api/public/jobs?category=Data%20and%20Analytics&page=${musePage}`,
+      {},
+      12000
+    );
+    if (museRes.ok) {
+      const museData = await museRes.json();
+      for (const j of (museData?.results || []).slice(0, 30)) {
+        const loc = Array.isArray(j?.locations) && j.locations[0]?.name ? j.locations[0].name : location;
+        const landing = j?.refs?.landing_page;
+        if (!landing || !j?.name || !j?.company?.name || !isUsOrRemoteLocation(loc)) continue;
+        candidates.push({
+          reqId: j?.id ? String(j.id) : null,
+          company: String(j.company.name).trim(),
+          title: String(j.name).trim(),
+          location: loc,
+          url: String(landing).trim(),
+          salaryRange: null,
+          description: cleanText(j.contents).slice(0, 4000),
+          source: "The Muse Feed",
+        });
+        laneCounts.lane3_open_feeds += 1;
+      }
+    }
+  } catch (err) {
+    warnings.push(`themuse: ${err?.message || "error"}`);
+  }
+
+  try {
+    const himRes = await fetchWithTimeout("https://himalayas.app/jobs/api?limit=40", {}, 12000);
+    if (himRes.ok) {
+      const himData = await himRes.json();
+      for (const j of himData?.jobs || []) {
+        const restrictions = Array.isArray(j?.locationRestrictions) ? j.locationRestrictions.join(", ") : "";
+        const loc = restrictions || "Remote - US";
+        const applyUrl = j?.applicationLink || j?.guid;
+        if (!applyUrl || !j?.title || !j?.companyName || !isUsOrRemoteLocation(loc)) continue;
+        const sal =
+          j?.minSalary && j?.maxSalary
+            ? `$${Math.round(Number(j.minSalary) / 1000)}k - $${Math.round(Number(j.maxSalary) / 1000)}k`
+            : null;
+        candidates.push({
+          reqId: null,
+          company: String(j.companyName).trim(),
+          title: String(j.title).trim(),
+          location: loc,
+          url: String(applyUrl).trim(),
+          salaryRange: sal,
+          description: cleanText(j.description || j.excerpt).slice(0, 4000),
+          source: "Himalayas Feed",
+        });
+        laneCounts.lane3_open_feeds += 1;
+      }
+    }
+  } catch (err) {
+    warnings.push(`himalayas: ${err?.message || "error"}`);
+  }
+
+  // =========================================================================
+  // LANE 4: Lifetime-Capped Serper Discovery (Runs every 3h, stops at 2,350/2,500)
+  // =========================================================================
   const serperKey = process.env.SERPER_API_KEY;
-  const nowUtc = new Date();
   const isSerperWindow = nowUtc.getMinutes() < 12 && nowUtc.getUTCHours() % 3 === 0;
   if (serperKey && isSerperWindow) {
     const usedSerper = await getLifetimeUnitsUsed("serper", warnings);
-    if (usedSerper < 2350) {
+    if (usedSerper < PROVIDER_QUOTAS.serper.safetyCap) {
       try {
         const sRes = await fetchWithTimeout(
           "https://google.serper.dev/search",
           {
             method: "POST",
             headers: { "X-API-KEY": serperKey, "Content-Type": "application/json" },
-            body: JSON.stringify({ q: `${activeQuery} ${location} jobs OR careers`, num: 20, gl: "us" }),
+            body: JSON.stringify({
+              q: `${activeQuery} ${location} (site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com)`,
+              num: 20,
+              gl: "us",
+            }),
           },
           12000
         );
@@ -274,8 +470,10 @@ async function main() {
             if (!u.startsWith("http")) continue;
             let comp = "Employer";
             try {
-              const host = new URL(u).hostname.replace(/^www\./, "").split(".")[0] || "Employer";
-              comp = host.charAt(0).toUpperCase() + host.slice(1);
+              const parsed = new URL(u);
+              const parts = parsed.pathname.split("/").filter(Boolean);
+              const slug = parts[0] || parsed.hostname.split(".")[0] || "Employer";
+              comp = slug.charAt(0).toUpperCase() + slug.slice(1);
             } catch {}
             candidates.push({
               reqId: null,
@@ -283,9 +481,11 @@ async function main() {
               title: String(entry?.title || activeQuery).trim(),
               location,
               url: u,
+              salaryRange: null,
               description: cleanText(entry?.snippet).slice(0, 4000),
-              source: "Serper PlanB",
+              source: "Serper ATS Discovery",
             });
+            laneCounts.lane4_serper += 1;
           }
         } else {
           warnings.push(`serper HTTP ${sRes.status}`);
@@ -294,14 +494,16 @@ async function main() {
         warnings.push(`serper: ${err?.message || "error"}`);
       }
     } else {
-      warnings.push(`serper monthly quota reached (${usedSerper}/${PROVIDER_QUOTAS.serper.monthlyFreeLimit})`);
+      warnings.push(`serper lifetime safety cap reached (${usedSerper}/${PROVIDER_QUOTAS.serper.lifetimeFreeLimit})`);
     }
   }
 
-  // 4. Deduplicate against verified_jobs using url-only select (keeps Supabase egress minimal)
+  // =========================================================================
+  // Deduplicate & Upsert with on_conflict=url (Zero 23505 Error Noise)
+  // =========================================================================
   const uniqueByUrl = new Map();
   for (const c of candidates) {
-    if (c.url && c.title && !isExpiredOrJunkJob(c.title, c.company, c.description) && !uniqueByUrl.has(c.url)) {
+    if (c.url && c.title && !isExpiredOrJunkJob(c.title, c.company, c.description, c.url) && !uniqueByUrl.has(c.url)) {
       uniqueByUrl.set(c.url, c);
     }
   }
@@ -324,8 +526,6 @@ async function main() {
         for (const r of Array.isArray(rows) ? rows : []) {
           if (r?.url) existingUrls.add(String(r.url));
         }
-      } else {
-        warnings.push(`dedup HTTP ${exRes.status}`);
       }
     } catch (err) {
       warnings.push(`dedup: ${err?.message || "error"}`);
@@ -334,7 +534,7 @@ async function main() {
 
   const toInsert = uniqueList
     .filter((c) => !existingUrls.has(c.url))
-    .slice(0, 200)
+    .slice(0, 250)
     .map((c, idx) => {
       const isRemote = /remote/i.test(c.location);
       const isVaDmv = /virginia|va|mclean|arlington|reston|richmond|dc|washington|maryland|md/i.test(c.location);
@@ -351,9 +551,10 @@ async function main() {
         miles_from_home: 0,
         work_mode: isRemote ? "Remote" : /hybrid/i.test(c.location) ? "Hybrid" : "On-site",
         zone: isVaDmv ? "VA_DMV" : isRemote ? "REMOTE" : "US_NATIONAL",
+        salary_range: c.salaryRange,
         sponsorship_status: "Not Specified",
         sponsorship_code: "NOT_SPECIFIED",
-        posted_label: "Plan B Direct",
+        posted_label: "Live 10m Sync",
         source: c.source,
         description: c.description,
         job_type: /intern/i.test(c.title) ? "Internship" : /contract/i.test(c.title) ? "Contract" : "Full-time",
@@ -365,11 +566,12 @@ async function main() {
         view_count: 0,
         country: "United States",
         country_code: "US",
-        slug: `${c.title}-${c.company}`
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "")
-          .slice(0, 62) + `-${hash8}-${idx}`,
+        slug:
+          `${c.title}-${c.company}`
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 62) + `-${hash8}-${idx}`,
       };
     });
 
@@ -377,10 +579,10 @@ async function main() {
   if (toInsert.length > 0) {
     try {
       const insRes = await fetchWithTimeout(
-        `${sbUrl}/rest/v1/verified_jobs`,
+        `${sbUrl}/rest/v1/verified_jobs?on_conflict=url`,
         {
           method: "POST",
-          headers: { ...restHeaders, Prefer: "return=minimal" },
+          headers: { ...restHeaders, Prefer: "resolution=ignore-duplicates,return=minimal" },
           body: JSON.stringify(toInsert),
         },
         15000
@@ -396,22 +598,27 @@ async function main() {
     }
   }
 
+  // Daily DB hygiene (03:00–03:11 UTC): prune expired roles >45 days old to stay well inside 500 MB free tier
+  if (nowUtc.getUTCHours() === 3 && nowUtc.getMinutes() < 12) {
+    const cutoff45d = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
+    await fetchWithTimeout(
+      `${sbUrl}/rest/v1/verified_jobs?is_active=eq.false&applied=eq.false&last_verified_at=lt.${encodeURIComponent(cutoff45d)}`,
+      { method: "DELETE", headers: { ...restHeaders, Prefer: "return=minimal" } },
+      10000
+    ).catch(() => {});
+  }
+
   if (warnings.length > 0) {
-    await logUsage(
-      "supabase",
-      "plan_b_warn:" + warnings.join(" | ").slice(0, 95),
-      207,
-      0,
-      "request"
-    );
+    await logUsage("supabase", "plan_b_warn:" + warnings.join(" | ").slice(0, 95), 207, 0, "request");
   }
 
   console.log(
     JSON.stringify({
       ok: true,
-      mode: "plan-b-off-worker",
+      mode: "4-lane-resilient-sync",
       activeQuery,
       boardsScanned,
+      laneCounts,
       uniqueCandidates: uniqueList.length,
       alreadyExisted: existingUrls.size,
       insertedCount,
@@ -422,8 +629,7 @@ async function main() {
   );
 }
 
-main().catch(async (err) => {
-  await logUsage("supabase", "plan_b_err:" + String(err?.message || "fatal").slice(0, 95), 500, 0, "request");
-  console.error(err);
+main().catch((err) => {
+  console.error("Fatal Plan B error:", err);
   process.exit(1);
 });
