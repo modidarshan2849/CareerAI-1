@@ -1,39 +1,71 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Nav } from "@/components/Nav";
+import { expandTargetTitles, FULL_PREFS_STORAGE_KEY, ExtendedFilterPrefs } from "@/lib/titleExpansion";
 
 const POPULAR_ROLES = [
+  "Data",
+  "Analytics",
   "Senior Data Analyst",
-  "Lead Data Analyst",
   "Analytics Engineer",
   "BI Developer / Architect",
   "Data Engineer",
-  "Enterprise Data Architect",
+  "Data Scientist",
+  "Software Engineer",
+  "Product Manager",
 ];
 
 const WORK_MODES = ["remote", "hybrid", "onsite"];
 
 export default function PreferencesPage() {
   const router = useRouter();
-  const [selectedRoles, setSelectedRoles] = useState<string[]>([
-    "Senior Data Analyst",
-    "Analytics Engineer",
-  ]);
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(["Data", "Senior Data Analyst", "Analytics Engineer"]);
   const [customRole, setCustomRole] = useState("");
+  const [aiExpansion, setAiExpansion] = useState(true);
   const [selectedModes, setSelectedModes] = useState<string[]>(["remote", "hybrid"]);
-  const [minSalary, setMinSalary] = useState(120000);
-  const [location, setLocation] = useState("Virginia Beach, VA");
-  const [maxCommuteMiles, setMaxCommuteMiles] = useState(50);
-  const [citizenshipStatus, setCitizenshipStatus] = useState("US_Citizen");
+  const [minSalary, setMinSalary] = useState(100000);
+  const [location, setLocation] = useState("United States");
+  const [country, setCountry] = useState("ALL");
+  const [jobType, setJobType] = useState("ALL");
+  const [workStatus, setWorkStatus] = useState("ALL");
+  const [minScore, setMinScore] = useState(0);
+  const [fortune500Only, setFortune500Only] = useState(false);
+  const [hideGreenCard, setHideGreenCard] = useState(false);
+  const [hideMandatoryMasters, setHideMandatoryMasters] = useState(false);
+  const [hideApplied, setHideApplied] = useState(false);
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const expandedPreview = useMemo(
+    () => (aiExpansion ? expandTargetTitles(selectedRoles) : selectedRoles),
+    [selectedRoles, aiExpansion]
+  );
+
   useEffect(() => {
     async function loadPreferences() {
       try {
+        const localRaw = localStorage.getItem(FULL_PREFS_STORAGE_KEY);
+        if (localRaw) {
+          const lp = JSON.parse(localRaw) as Partial<ExtendedFilterPrefs>;
+          if (Array.isArray(lp.target_titles) && lp.target_titles.length > 0) setSelectedRoles(lp.target_titles);
+          if (Array.isArray(lp.work_modes) && lp.work_modes.length > 0) setSelectedModes(lp.work_modes);
+          if (typeof lp.min_salary === "number") setMinSalary(lp.min_salary);
+          if (Array.isArray(lp.target_locations) && lp.target_locations[0]) setLocation(lp.target_locations[0]);
+          if (lp.country) setCountry(lp.country);
+          if (lp.job_type) setJobType(lp.job_type);
+          if (lp.work_status) setWorkStatus(lp.work_status);
+          if (typeof lp.min_score === "number") setMinScore(lp.min_score);
+          if (typeof lp.fortune_500_only === "boolean") setFortune500Only(lp.fortune_500_only);
+          if (typeof lp.hide_green_card === "boolean") setHideGreenCard(lp.hide_green_card);
+          if (typeof lp.hide_mandatory_masters === "boolean") setHideMandatoryMasters(lp.hide_mandatory_masters);
+          if (typeof lp.hide_applied === "boolean") setHideApplied(lp.hide_applied);
+          if (typeof lp.ai_title_expansion === "boolean") setAiExpansion(lp.ai_title_expansion);
+        }
+
         const res = await fetch("/api/preferences");
         if (res.ok) {
           const data = await res.json();
@@ -42,12 +74,10 @@ export default function PreferencesPage() {
             if (Array.isArray(p.target_titles) && p.target_titles.length > 0) setSelectedRoles(p.target_titles);
             if (Array.isArray(p.work_modes) && p.work_modes.length > 0) setSelectedModes(p.work_modes);
             if (typeof p.min_salary === "number") setMinSalary(p.min_salary);
-            if (p.max_commute_miles) setMaxCommuteMiles(p.max_commute_miles);
-            if (p.citizenship_status) setCitizenshipStatus(p.citizenship_status);
-            if (Array.isArray(p.target_locations) && p.target_locations.length > 0) setLocation(p.target_locations[0]);
+            if (Array.isArray(p.target_locations) && p.target_locations[0]) setLocation(p.target_locations[0]);
           }
         }
-      } catch (err: any) {
+      } catch (err) {
         console.warn("Could not load existing preferences:", err);
       } finally {
         setIsLoading(false);
@@ -57,9 +87,7 @@ export default function PreferencesPage() {
   }, []);
 
   function toggleRole(role: string) {
-    setSelectedRoles((prev) =>
-      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
-    );
+    setSelectedRoles((prev) => (prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]));
   }
 
   function addCustomRole(e: React.FormEvent) {
@@ -73,38 +101,52 @@ export default function PreferencesPage() {
   }
 
   function toggleMode(mode: string) {
-    setSelectedModes((prev) =>
-      prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]
-    );
+    setSelectedModes((prev) => (prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]));
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (selectedRoles.length === 0) {
-      setError("Please select at least one target role.");
+      setError("Please select at least one target role or keyword.");
       return;
     }
 
     setIsSaving(true);
     setError(null);
 
+    const fullPayload: ExtendedFilterPrefs = {
+      target_titles: selectedRoles,
+      expanded_titles: expandedPreview,
+      work_modes: selectedModes,
+      min_salary: minSalary,
+      target_locations: [location],
+      country,
+      job_type: jobType,
+      work_status: workStatus,
+      min_score: minScore,
+      fortune_500_only: fortune500Only,
+      hide_green_card: hideGreenCard,
+      hide_mandatory_masters: hideMandatoryMasters,
+      hide_applied: hideApplied,
+      ai_title_expansion: aiExpansion,
+    };
+
     try {
+      localStorage.setItem(FULL_PREFS_STORAGE_KEY, JSON.stringify(fullPayload));
+
       const res = await fetch("/api/preferences", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          target_titles: selectedRoles,
+          target_titles: expandedPreview,
           work_modes: selectedModes,
           min_salary: minSalary,
           target_locations: [location],
-          max_commute_miles: maxCommuteMiles,
-          citizenship_status: citizenshipStatus,
-          requires_sponsorship: citizenshipStatus === "Requires_Sponsorship",
         }),
       });
 
-      if (!res.ok) {
-        const d = await res.json();
+      if (!res.ok && res.status !== 401) {
+        const d = await res.json().catch(() => ({}));
         throw new Error(d.error || "Failed to save preferences.");
       }
 
@@ -115,47 +157,57 @@ export default function PreferencesPage() {
     }
   }
 
-  const needsCommuteRadius = selectedModes.includes("hybrid") || selectedModes.includes("onsite");
-
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+      <div className="min-h-screen bg-zinc-50 text-zinc-900">
         <Nav active="/preferences" />
-        <main className="max-w-3xl mx-auto px-6 py-20 text-center">
-          <div className="h-6 w-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-slate-500">Loading career targets...</p>
+        <main className="max-w-4xl mx-auto px-6 py-20 text-center">
+          <div className="h-6 w-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-slate-500">Loading your career preferences...</p>
         </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
       <Nav active="/preferences" />
 
-      <main className="max-w-3xl mx-auto px-6 py-12 space-y-8">
+      <main className="max-w-4xl mx-auto px-6 py-10 space-y-6">
         <div>
-          <p className="font-mono text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-semibold">
-            Step 2 of 3: Target Alignment
+          <p className="font-mono text-xs uppercase tracking-wider text-indigo-600 font-bold">
+            Auto-Applied Home Feed Preferences
           </p>
-          <h1 className="text-3xl font-extrabold tracking-tight mt-1">Set Your Career Target</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Specify your desired roles, compensation floor, work modes, and legal authorization to unlock accurate matching.
+          <h1 className="text-3xl font-extrabold tracking-tight mt-1">Career &amp; Filter Preferences</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Every filter you configure here is automatically applied when you open the Home Requisition Hub.
           </p>
         </div>
 
         {error && (
-          <div className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-600 dark:text-red-400 text-sm rounded-xl">
+          <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-xl">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSave} className="space-y-6">
-          {/* Target Job Titles */}
-          <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Target Job Titles
-            </h2>
+          {/* Target Titles + AI Expansion */}
+          <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Target Job Titles &amp; Keywords
+              </h2>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={aiExpansion}
+                  onChange={(e) => setAiExpansion(e.target.checked)}
+                  className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                AI Smart Title Expansion (Auto-include related roles)
+              </label>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               {POPULAR_ROLES.map((role) => {
                 const active = selectedRoles.includes(role);
@@ -164,10 +216,10 @@ export default function PreferencesPage() {
                     key={role}
                     type="button"
                     onClick={() => toggleRole(role)}
-                    className={`px-4 py-2 rounded-xl text-sm font-medium border transition-colors ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
                       active
-                        ? "bg-emerald-600 text-white border-emerald-600"
-                        : "bg-zinc-50 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100"
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
                     }`}
                   >
                     {role} {active && "✓"}
@@ -176,75 +228,104 @@ export default function PreferencesPage() {
               })}
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="Add other target role (e.g., Staff BI Architect)..."
+                placeholder="Add keyword or title (e.g., Data, Analytics, Snowflake, Scientist)..."
                 value={customRole}
                 onChange={(e) => setCustomRole(e.target.value)}
-                className="flex-1 px-4 py-2 text-sm bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl"
+                className="flex-1 px-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
               />
               <button
                 type="button"
                 onClick={addCustomRole}
-                className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 rounded-xl text-sm font-medium"
+                className="px-4 py-2 bg-slate-900 text-white hover:bg-slate-800 rounded-xl text-xs font-bold"
               >
                 Add
               </button>
             </div>
+
+            {aiExpansion && expandedPreview.length > selectedRoles.length && (
+              <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 text-xs text-indigo-900">
+                <span className="font-bold">AI Auto-Included ({expandedPreview.length} titles): </span>
+                <span className="text-indigo-700">{expandedPreview.join(", ")}</span>
+              </div>
+            )}
           </div>
 
-          {/* Work Authorization & Citizenship */}
-          <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Work Authorization Status
-              </h2>
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                Used for deterministic visa gating
-              </span>
+          {/* Location, Country, Employment Type, Work Auth */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Location &amp; Country</h2>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Country Scope</label>
+                <select value={country} onChange={(e) => setCountry(e.target.value)} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="ALL">United States (Default)</option>
+                  <option value="US">United States (Strict)</option>
+                  <option value="GB">United Kingdom</option>
+                  <option value="CA">Canada</option>
+                  <option value="IN">India</option>
+                  <option value="DE">Germany</option>
+                  <option value="GL">Global / Non-US</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Preferred City / State</label>
+                <input
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g., Virginia Beach, VA or Remote"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
             </div>
 
-            <select
-              value={citizenshipStatus}
-              onChange={(e) => setCitizenshipStatus(e.target.value)}
-              className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-medium"
-            >
-              <option value="US_Citizen">U.S. Citizen (Eligible for defense & clearance roles)</option>
-              <option value="Green_Card">Permanent Resident (Green Card holder)</option>
-              <option value="EAD_OPT">EAD / STEM OPT (Requires future authorization)</option>
-              <option value="H1B_Transfer">H-1B Holder (Eligible for H-1B transfer)</option>
-              <option value="Requires_Sponsorship">Requires Direct Visa Sponsorship</option>
-            </select>
+            <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Employment &amp; Authorization</h2>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Employment Type</label>
+                <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="ALL">All Employment Types</option>
+                  <option value="Full-time">Full-time</option>
+                  <option value="Contract">Contract</option>
+                  <option value="Part-time">Part-time</option>
+                  <option value="Internship">Internship</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Work Authorization</label>
+                <select value={workStatus} onChange={(e) => setWorkStatus(e.target.value)} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="ALL">Any Visa / Authorization</option>
+                  <option value="SPONSORSHIP_OK">Sponsorship Friendly</option>
+                  <option value="OPT_CPT_OK">OPT / CPT OK</option>
+                  <option value="NO_REQ_STATED">No Restriction Stated</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          {/* Compensation & Work Arrangement */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Minimum Base Salary Floor
-              </h2>
+          {/* Salary, Work Mode, Min Fit Score */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Minimum Base Salary</h2>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold font-mono text-zinc-900 dark:text-zinc-100">
-                  ${minSalary.toLocaleString()}
-                </span>
+                <span className="text-2xl font-extrabold font-mono text-slate-900">${minSalary.toLocaleString()}</span>
                 <span className="text-xs text-slate-400">/ year</span>
               </div>
               <input
                 type="range"
-                min="70000"
+                min="0"
                 max="250000"
-                step="5000"
+                step="10000"
                 value={minSalary}
                 onChange={(e) => setMinSalary(Number(e.target.value))}
-                className="w-full accent-emerald-600 cursor-pointer"
+                className="w-full accent-indigo-600 cursor-pointer"
               />
             </div>
 
-            <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Work Arrangement Modes
-              </h2>
+            <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Work Mode &amp; Min Fit Score</h2>
               <div className="flex gap-2">
                 {WORK_MODES.map((mode) => {
                   const active = selectedModes.includes(mode);
@@ -253,10 +334,8 @@ export default function PreferencesPage() {
                       key={mode}
                       type="button"
                       onClick={() => toggleMode(mode)}
-                      className={`flex-1 py-2.5 capitalize rounded-xl text-sm font-semibold border transition-all ${
-                        active
-                          ? "bg-emerald-600 text-white border-emerald-600"
-                          : "bg-zinc-50 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400"
+                      className={`flex-1 py-2 capitalize rounded-xl text-xs font-bold border transition ${
+                        active ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 border-slate-200 text-slate-600"
                       }`}
                     >
                       {mode}
@@ -264,49 +343,46 @@ export default function PreferencesPage() {
                   );
                 })}
               </div>
-
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Candidate Home Location (e.g. Virginia Beach, VA)"
-                className="w-full px-4 py-2 text-sm bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl"
-              />
+              <div className="grid grid-cols-4 gap-1.5">
+                {[{ val: 0, label: "All Scores" }, { val: 75, label: "75%+" }, { val: 85, label: "85%+" }, { val: 90, label: "90%+" }].map((s) => (
+                  <button
+                    key={s.val}
+                    type="button"
+                    onClick={() => setMinScore(s.val)}
+                    className={minScore === s.val ? "rounded-lg bg-emerald-700 py-1.5 text-xs font-bold text-white" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-xs font-semibold text-slate-700"}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Conditional Commute Radius */}
-          {needsCommuteRadius && (
-            <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Maximum Commute Radius
-                </h2>
-                <span className="text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  {maxCommuteMiles} miles from {location}
-                </span>
-              </div>
-              <input
-                type="range"
-                min="10"
-                max="100"
-                step="5"
-                value={maxCommuteMiles}
-                onChange={(e) => setMaxCommuteMiles(Number(e.target.value))}
-                className="w-full accent-emerald-600 cursor-pointer"
-              />
-              <p className="text-[11px] text-slate-400">
-                Roles requiring onsite presence beyond {maxCommuteMiles} miles will be automatically gated unless tagged with a nationwide remote option.
-              </p>
+          {/* Eligibility & Quality Toggles */}
+          <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Eligibility &amp; Feed Quality Filters</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <button type="button" onClick={() => setFortune500Only((p) => !p)} className={fortune500Only ? "text-left rounded-xl bg-amber-600 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+                {fortune500Only ? "✓ Fortune 500 Only" : "Fortune 500 Only"}
+              </button>
+              <button type="button" onClick={() => setHideGreenCard((p) => !p)} className={hideGreenCard ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+                {hideGreenCard ? "✓ No GC / Clearance Required" : "No GC / Clearance Required"}
+              </button>
+              <button type="button" onClick={() => setHideMandatoryMasters((p) => !p)} className={hideMandatoryMasters ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+                {hideMandatoryMasters ? "✓ No Master's Required" : "No Master's Required"}
+              </button>
+              <button type="button" onClick={() => setHideApplied((p) => !p)} className={hideApplied ? "text-left rounded-xl bg-slate-900 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+                {hideApplied ? "✓ Hide Already Applied Jobs" : "Hide Already Applied Jobs"}
+              </button>
             </div>
-          )}
+          </div>
 
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold rounded-xl shadow-sm transition-all text-sm"
+            className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-sm transition text-sm"
           >
-            {isSaving ? "Saving Alignment..." : "Save Preferences & Re-Rank Job Feed →"}
+            {isSaving ? "Saving & Applying Filters..." : "Save & Auto-Apply Preferences to Home Feed →"}
           </button>
         </form>
       </main>

@@ -1,4 +1,6 @@
 "use client";
+import { HistoryView } from "./HistoryView";
+import { expandTargetTitles, FULL_PREFS_STORAGE_KEY, ExtendedFilterPrefs } from "@/lib/titleExpansion";
 import SplitPaneCommandView from "./SplitPaneCommandView";
 import GoogleAdBanner from "@/components/GoogleAdBanner";
 import { parseSalaryRange } from "@/lib/hydrateJobDetails";
@@ -1073,18 +1075,58 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     let cancelled = false;
     (async () => {
       try {
+        const rawLocalPrefs = typeof window !== "undefined" ? localStorage.getItem(FULL_PREFS_STORAGE_KEY) : null;
+        if (rawLocalPrefs && !cancelled) {
+          const lp = JSON.parse(rawLocalPrefs) as Partial<ExtendedFilterPrefs>;
+          if (Array.isArray(lp.target_titles) && lp.target_titles.length > 0) {
+            const expanded = lp.ai_title_expansion === false ? lp.target_titles : expandTargetTitles(lp.target_titles);
+            setSelectedJobTitles(expanded);
+            setScopeToTargetTitles(true);
+          }
+          if (lp.country) setDashCountryFilter(lp.country);
+          if (lp.job_type) setJobTypeFilter(lp.job_type as any);
+          if (lp.work_status) setWorkStatus(lp.work_status as any);
+          if (typeof lp.min_score === "number") setMinScore(lp.min_score);
+          if (typeof lp.min_salary === "number" && lp.min_salary > 0) setMinSalaryFloor(Math.round(lp.min_salary / 1000));
+          if (typeof lp.fortune_500_only === "boolean") setFortune500Only(lp.fortune_500_only);
+          if (typeof lp.hide_green_card === "boolean") setHideGreenCard(lp.hide_green_card);
+          if (typeof lp.hide_mandatory_masters === "boolean") setHideMandatoryMasters(lp.hide_mandatory_masters);
+          if (typeof lp.hide_applied === "boolean") setHideApplied(lp.hide_applied);
+          if (Array.isArray(lp.work_modes) && lp.work_modes.length === 1) {
+            const m = String(lp.work_modes[0]).toLowerCase();
+            if (m === "remote") setWorkMode("Remote");
+            else if (m === "hybrid") setWorkMode("Hybrid");
+            else if (m === "onsite" || m === "on-site") setWorkMode("On-site");
+          }
+        }
+      } catch {}
+      try {
         const supabase = createClient();
         const { data: authData } = await supabase.auth.getUser();
         const uid = authData?.user?.id;
         if (!uid || cancelled) return;
         const { data: prefs } = await supabase
           .from("user_preferences")
-          .select("is_pro, subscription_plan, subscription_status")
+          .select("is_pro, subscription_plan, subscription_status, target_titles, work_modes, min_salary, target_locations")
           .eq("user_id", uid)
           .maybeSingle();
         if (!cancelled && prefs) {
           setIsPro(Boolean(prefs.is_pro));
           setSubscriptionPlan(prefs.subscription_plan || null);
+          if (Array.isArray((prefs as any).target_titles) && (prefs as any).target_titles.length > 0) {
+            const expanded = expandTargetTitles((prefs as any).target_titles);
+            setSelectedJobTitles(expanded);
+            setScopeToTargetTitles(true);
+          }
+          if (typeof (prefs as any).min_salary === "number" && (prefs as any).min_salary > 0) {
+            setMinSalaryFloor(Math.round((prefs as any).min_salary / 1000));
+          }
+          if (Array.isArray((prefs as any).work_modes) && (prefs as any).work_modes.length === 1) {
+            const m = String((prefs as any).work_modes[0]).toLowerCase();
+            if (m === "remote") setWorkMode("Remote");
+            else if (m === "hybrid") setWorkMode("Hybrid");
+            else if (m === "onsite" || m === "on-site") setWorkMode("On-site");
+          }
         }
       } catch {
         // Ignore if unauthenticated or offline
@@ -2617,76 +2659,22 @@ function isProfileAnalyticalRelevant(job: JobRecord, fitScore: number, activeTit
         )}
 
         {topView === "HISTORY" ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">Job Activity &amp; Application History</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Persists every requisition you inspect or mark applied ({historyLog.length} recorded).
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {activeItem && (
-                  <button
-                    type="button"
-                    onClick={() => recordHistory(activeItem.job, "VIEWED", activeItem.fit.workStatusText)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    + Log Selected Role
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setTopView("ROLE_COMMAND")}
-                  className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
-                >
-                  ← Back to Requisition Hub
-                </button>
-              </div>
-            </div>
-
-            {historyLog.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-500">
-                No history entries recorded yet. Click any requisition in Requisition Hub or mark a role Applied to start your log.
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-x-clip">
-                {historyLog.map((item) => (
-                  <div key={item.id} className="p-4 flex flex-wrap items-center justify-between gap-3 bg-white hover:bg-slate-50">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span
-                          className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                            item.status === "APPLIED"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                        <span className="font-bold text-slate-800">{item.company}</span>
-                        {item.reqId && <span className="font-mono text-slate-500">Req </span>}
-                        <span className="text-slate-400">• {formatUniformDate(item.timestamp)}</span>
-                      </div>
-                      <div className="text-sm font-bold text-slate-900">{item.title}</div>
-                      <div className="text-xs text-slate-500">
-                        {item.location || "United States"} • {item.workMode || "Hybrid"} • {item.workStatus}
-                      </div>
-                    </div>
-
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
-                    >
-                      Open Posting →
-                    </a>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <HistoryView
+            historyLog={historyLog}
+            onBackToHub={() => setTopView("ROLE_COMMAND")}
+            onRemoveEntry={(id: string) => {
+              setHistoryLog((prev) => {
+                const next = prev.filter((h) => h.id !== id);
+                try { localStorage.setItem("careerai_history_v27", JSON.stringify(next)); } catch {}
+                return next;
+              });
+            }}
+            onClearAll={() => {
+              setHistoryLog([]);
+              try { localStorage.setItem("careerai_history_v27", JSON.stringify([])); } catch {}
+            }}
+            formatDate={formatUniformDate}
+          />
         ) : topView === "PREFERENCES" ? (
           <div className="bg-white rounded-xl border border-slate-200 p-6 max-w-4xl space-y-5">
             <div className="border-b border-slate-200 pb-3">
