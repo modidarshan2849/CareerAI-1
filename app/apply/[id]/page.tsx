@@ -27,22 +27,26 @@ interface VerifiedJobRow {
 
 function cleanDescription(raw?: string | null): string {
   if (!raw) return "";
-  return raw
+  const stripped = raw
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/p>|<\/div>|<\/li>|<\/h[1-6]>/gi, "\n")
     .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&#39;|&#x27;/gi, "'")
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  if (/availableJobTitleOptions|location-dropdown-new-look-input|x-on:keydown|x-ref=|searchedLocationResults/i.test(stripped)) {
+    return "";
+  }
+  return stripped;
 }
 
 export default async function ApplyPreCheckPage({

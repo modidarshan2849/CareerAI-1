@@ -25,7 +25,7 @@ function renderTextWithLinks(text: string): React.ReactNode[] {
 
 export function FormattedJobDescription({ text }: { text?: string | null }) {
   const raw = String(text || "").trim();
-  if (!raw) return null;
+  if (!raw || /availableJobTitleOptions|location-dropdown-new-look-input|x-on:keydown|x-ref=/i.test(raw)) return null;
 
   // Normalize inline headers and inline " - " bullet lists into structured newlines
   const normalized = raw
