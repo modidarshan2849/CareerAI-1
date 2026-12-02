@@ -437,7 +437,7 @@ function workStatusDisplay(key: WorkStatusKey): string {
 
 
   const classifyMastersRequirement = (title: string, desc: string): "MANDATORY" | "PREFERRED" | "NONE" => {
-    const plain = [title || "", (desc || "").replace(/<[^>]+>/g, " ")].join(" ");
+    const plain = [title || "", (desc || "").replace(/<[^>]+>/g, " ")].join(" ").replace(/\bscrum\s+masters?\b/gi, "");
     const hasMastersMention = /\b(master'?s|masters|master of science|master of arts|m\.s\.|m\.a\.|ms\s+degree|mba|graduate degree)\b/i.test(plain);
     if (!hasMastersMention) return "NONE";
 
