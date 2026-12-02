@@ -65,8 +65,11 @@ export async function GET(request: Request) {
     alertsRes,
     usageLogsRes,
     activeJobsRes,
+    expiredJobsRes,
     salaryJobsRes,
     savedJobsRes,
+    heartbeatRes,
+    lifetimeSerperRes,
   ] = await Promise.all([
     admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
     admin
@@ -86,12 +89,27 @@ export async function GET(request: Request) {
     admin
       .from("verified_jobs")
       .select("id", { count: "exact", head: true })
+      .eq("is_active", false),
+    admin
+      .from("verified_jobs")
+      .select("id", { count: "exact", head: true })
       .eq("is_active", true)
       .not("salary_range", "is", null)
       .not("salary_range", "ilike", "%not disclosed%"),
     admin
       .from("user_saved_jobs")
       .select("id", { count: "exact", head: true }),
+    admin
+      .from("api_usage_logs")
+      .select("created_at, endpoint, status_code")
+      .eq("provider", "plan_b_heartbeat")
+      .gte("created_at", new Date(twentyFourHoursAgo).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(200),
+    admin
+      .from("api_usage_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("provider", "serper"),
   ]);
 
   const allUsers = usersListRes.data?.users || [];
@@ -331,8 +349,17 @@ export async function GET(request: Request) {
       unsubscribedUsers: Math.max(0, allUsers.length - activeAlertUserIds.size),
       smtpConfigured: Boolean(process.env.RESEND_API_KEY),
     },
+    pipelineHealth: {
+      version: "v2.1.0",
+      lastSyncAt: heartbeatRes?.data?.[0]?.created_at || null,
+      lastSyncMeta: heartbeatRes?.data?.[0]?.endpoint || null,
+      runsLast24h: Array.isArray(heartbeatRes?.data) ? heartbeatRes.data.length : 0,
+      serperLifetimeUsed: lifetimeSerperRes?.count || 0,
+      serperLifetimeLimit: 2500,
+    },
     jobsAndInventory: {
       activeJobs: activeJobsRes.count || 0,
+      expiredJobs: expiredJobsRes.count || 0,
       jobsWithSalary: salaryJobsRes.count || 0,
       savedJobsTotal: savedJobsRes.count || 0,
       atsPortfolioBoards: portfolioBoardCount,
