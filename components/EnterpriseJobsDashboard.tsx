@@ -927,19 +927,33 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   React.useEffect(() => {
     setLiveJobs(initialJobs || []);
     let cancelled = false;
-    const refreshLiveJobs = () => {
+    const hydrateAllPages = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    fetch("/api/jobs/verified", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!cancelled && Array.isArray(data) && data.length > 0) {
-            setLiveJobs(data);
+      const mergedMap = new Map<string, JobRecord>();
+      for (const j of initialJobs || []) {
+        if (j?.id) mergedMap.set(j.id, j);
+      }
+      for (let page = 0; page < 6; page++) {
+        if (cancelled) return;
+        try {
+          const r = await fetch(`/api/jobs/verified?page=${page}&limit=1500`, { cache: "no-store" });
+          if (!r.ok) break;
+          const batch = await r.json();
+          if (!Array.isArray(batch) || batch.length === 0) break;
+          for (const item of batch) {
+            if (item?.id) mergedMap.set(item.id, item);
           }
-        })
-        .catch(() => {});
+          if (!cancelled) {
+            setLiveJobs(Array.from(mergedMap.values()));
+          }
+          if (batch.length < 1500) break;
+        } catch {
+          break;
+        }
+      }
     };
-    refreshLiveJobs();
-    const intervalId = window.setInterval(refreshLiveJobs, 10 * 60 * 1000);
+    void hydrateAllPages();
+    const intervalId = window.setInterval(hydrateAllPages, 10 * 60 * 1000);
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
@@ -992,10 +1006,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   useEffect(() => {
     const refreshLiveCatalog = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      fetch("/api/jobs/verified", { cache: "no-store" })
+      fetch("/api/jobs/verified?page=0&limit=1500", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (Array.isArray(data) && data.length > 0) setLiveJobs(data);
+          if (Array.isArray(data) && data.length > 0) {
+            setLiveJobs((prev) => {
+              const map = new Map(prev.map((x) => [x.id, x]));
+              for (const item of data) if (item?.id) map.set(item.id, item);
+              return Array.from(map.values());
+            });
+          }
         })
         .catch(() => {});
     };
@@ -1555,14 +1575,23 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   useEffect(() => {
     if (!showExpiredJobs) return;
     let cancelled = false;
-    fetch("/api/jobs/verified?includeExpired=1", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && Array.isArray(data) && data.length > 0) {
-          setLiveJobs(data);
+    (async () => {
+      for (let page = 0; page < 4; page++) {
+        if (cancelled) return;
+        const r = await fetch(`/api/jobs/verified?includeExpired=1&page=${page}&limit=1500`, { cache: "no-store" }).catch(() => null);
+        if (!r || !r.ok) break;
+        const data = await r.json().catch(() => null);
+        if (!Array.isArray(data) || data.length === 0) break;
+        if (!cancelled) {
+          setLiveJobs((prev) => {
+            const map = new Map(prev.map((x) => [x.id, x]));
+            for (const item of data) if (item?.id) map.set(item.id, item);
+            return Array.from(map.values());
+          });
         }
-      })
-      .catch(() => {});
+        if (data.length < 1500) break;
+      }
+    })();
     return () => {
       cancelled = true;
     };
