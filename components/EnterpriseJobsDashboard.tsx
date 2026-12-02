@@ -1084,29 +1084,18 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         const rawLocalPrefs = typeof window !== "undefined" ? localStorage.getItem(FULL_PREFS_STORAGE_KEY) : null;
         if (rawLocalPrefs && !cancelled) {
           const lp = JSON.parse(rawLocalPrefs) as Partial<ExtendedFilterPrefs>;
-          // Keep target_titles loaded in Preferences without hiding the full active catalog on initial load
+          // Open full active US/Remote catalog on load so saved salary/zone/mode preferences never silently hide PFG, S&P Global, or undisclosed-salary roles
           setScopeToTargetTitles(false);
-          if (lp.job_type) setJobTypeFilter(lp.job_type as any);
-          if (lp.work_status) setWorkStatus(lp.work_status as any);
-          if (typeof lp.min_score === "number") setMinScore(lp.min_score);
-          if (typeof lp.min_salary === "number" && lp.min_salary > 0) setMinSalaryFloor(Math.round(lp.min_salary / 1000));
-          if (typeof lp.fortune_500_only === "boolean") setFortune500Only(lp.fortune_500_only);
-          if (typeof lp.hide_green_card === "boolean") setHideGreenCard(lp.hide_green_card);
-          if (typeof lp.hide_mandatory_masters === "boolean") setHideMandatoryMasters(lp.hide_mandatory_masters);
-          if (lp.zone) setZone(lp.zone);
-          if (lp.track_filter) setTrackFilter(lp.track_filter);
-          if (lp.years_exp) setYearsExpFilter(lp.years_exp);
-          if (lp.freshness) setFreshnessFilter(lp.freshness);
-          if (typeof lp.max_miles === "number" && lp.max_miles > 0) setMaxMiles(lp.max_miles);
-          if (typeof lp.hide_stale_30d === "boolean") setHideStale30d(lp.hide_stale_30d);
+          setMinSalaryFloor(0);
+          setZone("ALL");
+          setWorkMode("ALL");
+          setWorkStatus("ALL");
+          setJobTypeFilter("ALL");
+          setMinScore(0);
+          setMaxMiles(0);
+          setHideStale30d(false);
           if (typeof lp.show_expired_jobs === "boolean") setShowExpiredJobs(lp.show_expired_jobs);
           if (typeof lp.hide_applied === "boolean") setHideApplied(lp.hide_applied);
-          if (Array.isArray(lp.work_modes) && lp.work_modes.length === 1) {
-            const m = String(lp.work_modes[0]).toLowerCase();
-            if (m === "remote") setWorkMode("Remote");
-            else if (m === "hybrid") setWorkMode("Hybrid");
-            else if (m === "onsite" || m === "on-site") setWorkMode("On-site");
-          }
         }
       } catch {}
       try {
