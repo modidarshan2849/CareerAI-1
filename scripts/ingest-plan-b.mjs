@@ -80,6 +80,32 @@ const BROAD_QUERIES = [
   "Software Engineer",
 ];
 
+function extractSalaryFromText(text) {
+  const s = String(text || "");
+  const m = s.match(/\$\s?(\d{2,3}(?:,\d{3})+|\d{2,3}\s?[kK])\s*(?:-|to|–|—)\s*\$?\s?(\d{2,3}(?:,\d{3})+|\d{2,3}\s?[kK])/);
+  if (!m) return null;
+  const norm = (v) => {
+    const clean = v.replace(/[,\s]/g, "").toLowerCase();
+    if (clean.endsWith("k")) return `${clean.slice(0, -1)}k`;
+    const num = Number(clean);
+    return num >= 20000 && num <= 900000 ? `${Math.round(num / 1000)}k` : null;
+  };
+  const low = norm(m[1]);
+  const high = norm(m[2]);
+  return low && high ? `${low} - ${high}` : null;
+}
+
+function classifySponsorshipFromText(title, desc) {
+  const t = `${title || ""} ${desc || ""}`.toLowerCase();
+  if (/us citizen only|u\.s\. citizen only|citizenship required|green card only|permanent resident only|must be a u\.s\. citizen|security clearance required|top secret|ts\/sci|no sponsorship|will not sponsor|unable to sponsor|cannot sponsor/.test(t)) {
+    return { status: "GC / Citizen Required", code: "GC_OR_CITIZEN_REQ" };
+  }
+  if (/visa sponsorship available|sponsorship provided|will sponsor|h-1b sponsorship|h1b sponsorship|opt\/cpt|open to sponsorship/.test(t)) {
+    return { status: "Sponsorship Friendly", code: "SPONSORSHIP_OK" };
+  }
+  return { status: "Not Specified", code: "NOT_SPECIFIED" };
+}
+
 function cleanText(html) {
   return String(html || "")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -480,7 +506,9 @@ async function main() {
             method: "POST",
             headers: { "X-API-KEY": serperKey, "Content-Type": "application/json" },
             body: JSON.stringify({
-              q: `${activeQuery} ${location} (site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com)`,
+              q: nowUtc.getUTCHours() % 6 === 0
+                ? `"${activeQuery}" "${location}" (site:linkedin.com/jobs/view OR site:indeed.com/viewjob)`
+                : `${activeQuery} ${location} (site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com)`,
               num: 20,
               gl: "us",
             }),
@@ -576,9 +604,9 @@ async function main() {
         miles_from_home: 0,
         work_mode: isRemote ? "Remote" : /hybrid/i.test(c.location) ? "Hybrid" : "On-site",
         zone: isVaDmv ? "VA_DMV" : isRemote ? "REMOTE" : "US_NATIONAL",
-        salary_range: c.salaryRange,
-        sponsorship_status: "Not Specified",
-        sponsorship_code: "NOT_SPECIFIED",
+        salary_range: c.salaryRange || extractSalaryFromText(c.description),
+        sponsorship_status: classifySponsorshipFromText(c.title, c.description).status,
+        sponsorship_code: classifySponsorshipFromText(c.title, c.description).code,
         posted_label: "Live 10m Sync",
         source: c.source,
         description: c.description,
@@ -703,6 +731,55 @@ async function main() {
   } catch (err) {
     warnings.push(`deadlink_check: ${err?.message || "error"}`);
   }
+
+  // Hydrate up to 15 active rows still stuck with 1-line descriptions (<160 chars)
+  try {
+    const shortRes = await fetchWithTimeout(
+      `${sbUrl}/rest/v1/verified_jobs?select=id,url,description&is_active=eq.true&order=last_verified_at.desc.nullslast&limit=80`,
+      { headers: restHeaders },
+      10000
+    );
+    if (shortRes.ok) {
+      const rows = await shortRes.json();
+      const shortRows = (Array.isArray(rows) ? rows : []).filter((r) => String(r?.description || "").trim().length < 160).slice(0, 15);
+      for (const sr of shortRows) {
+        try {
+          const pRes = await fetchWithTimeout(sr.url, { method: "GET", redirect: "follow" }, 8000, 0);
+          if (!pRes.ok) continue;
+          const html = await pRes.text();
+          const ldMatch = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i);
+          let extracted = "";
+          if (ldMatch) {
+            try {
+              const parsed = JSON.parse(ldMatch[1]);
+              const node = Array.isArray(parsed) ? parsed.find((x) => x?.description) : parsed;
+              if (node?.description) extracted = cleanText(node.description);
+            } catch {}
+          }
+          if (extracted.length >= 160) {
+            const sal = extractSalaryFromText(extracted);
+            const sp = classifySponsorshipFromText("", extracted);
+            await fetchWithTimeout(
+              `${sbUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(sr.id)}`,
+              {
+                method: "PATCH",
+                headers: { ...restHeaders, Prefer: "return=minimal" },
+                body: JSON.stringify({
+                  description: extracted.slice(0, 4000),
+                  ...(sal ? { salary_range: sal } : {}),
+                  sponsorship_status: sp.status,
+                  sponsorship_code: sp.code,
+                  last_verified_at: nowIso,
+                }),
+              },
+              6000,
+              0
+            ).catch(() => {});
+          }
+        } catch {}
+      }
+    }
+  } catch {}
 
   // Write 10-minute heartbeat telemetry for /admin health monitor
   await logUsage(
