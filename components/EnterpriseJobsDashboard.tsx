@@ -1113,7 +1113,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         if (!cancelled && prefs) {
           setIsPro(Boolean(prefs.is_pro));
           setSubscriptionPlan(prefs.subscription_plan || null);
-          if (Array.isArray((prefs as any).target_titles) && (prefs as any).target_titles.length > 0) {
+          const hasLocalFullPrefs = Boolean(typeof window !== "undefined" && localStorage.getItem(FULL_PREFS_STORAGE_KEY));
+          if (!hasLocalFullPrefs && Array.isArray((prefs as any).target_titles) && (prefs as any).target_titles.length > 0) {
             const expanded = expandTargetTitles((prefs as any).target_titles);
             setSelectedJobTitles(expanded);
             setScopeToTargetTitles(true);
