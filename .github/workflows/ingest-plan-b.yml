@@ -2,7 +2,7 @@ name: Plan B Off-Worker Job Ingestion
 
 on:
   schedule:
-    - cron: "0 */2 * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 concurrency:
