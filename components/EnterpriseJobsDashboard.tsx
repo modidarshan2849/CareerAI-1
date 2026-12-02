@@ -1540,7 +1540,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       if (dashCountryFilter === "ALL" && isNonUsJobLocation(j)) continue;
       const dedupKey = [
         String(j.company || "").trim().toLowerCase(),
-        String(j.title || "").replace(/\s*[-–—(].*$/, "").trim().toLowerCase(),
+        String(j.req_id || j.id || "").trim().toLowerCase(),
+        String(j.title || "").trim().toLowerCase(),
         String(j.location || "").replace(/\s*\([^)]*\)/g, "").trim().toLowerCase(),
       ].join("|");
       if (seen.has(dedupKey)) continue;
