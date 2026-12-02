@@ -64,13 +64,15 @@ const BROAD_QUERIES = [
 
 function cleanText(html) {
   return String(html || "")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, "\"")
-    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/gi, "'")
     .replace(/&amp;/g, "&")
     .replace(/&nbsp;/g, " ")
-    .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -99,13 +101,28 @@ function isUsOrRemoteLocation(locStr) {
   return true;
 }
 
-async function fetchWithTimeout(url, init = {}, timeoutMs = 12000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
+async function fetchWithTimeout(url, init = {}, timeoutMs = 12000, maxRetries = 2) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { ...init, signal: controller.signal });
+      if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+        const retryAfterSec = Number(res.headers.get("retry-after") || 0);
+        const backoffMs = retryAfterSec > 0
+          ? Math.min(retryAfterSec * 1000, 10000)
+          : Math.min(1000 * Math.pow(2, attempt) + Math.floor(Math.random() * 400), 8000);
+        await new Promise((r) => setTimeout(r, backoffMs));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (attempt >= maxRetries) throw err;
+      const backoffMs = 1000 * Math.pow(2, attempt) + Math.floor(Math.random() * 300);
+      await new Promise((r) => setTimeout(r, backoffMs));
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -136,23 +153,17 @@ async function logUsage(provider, endpoint, statusCode, unitsUsed = 1, unitType 
   }
 }
 
-async function getMonthUnitsUsed(provider, warnings) {
-  const cfg = PROVIDER_QUOTAS[provider];
-  if (!cfg) return 0;
-  const now = new Date();
-  const monthStartIso = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+async function getLifetimeUnitsUsed(provider, warnings) {
   try {
     const res = await fetchWithTimeout(
-      `${sbUrl}/rest/v1/api_usage_logs?select=units_used&provider=eq.${encodeURIComponent(provider)}&created_at=gte.${encodeURIComponent(monthStartIso)}`,
-      { headers: restHeaders },
-      8000
+      `${sbUrl}/rest/v1/api_usage_logs?select=id&provider=eq.${encodeURIComponent(provider)}`,
+      { method: "HEAD", headers: { ...restHeaders, Prefer: "count=exact" } },
+      8000,
+      1
     );
-    if (!res.ok) {
-      warnings.push(`quota_check(${provider}) HTTP ${res.status}`);
-      return 0;
-    }
-    const rows = await res.json();
-    return (Array.isArray(rows) ? rows : []).reduce((sum, r) => sum + Number(r?.units_used || 0), 0);
+    const range = res.headers.get("content-range") || "";
+    const total = Number(range.split("/")[1]);
+    return Number.isFinite(total) ? total : 0;
   } catch (err) {
     warnings.push(`quota_check(${provider}): ${err?.message || "error"}`);
     return 0;
@@ -238,11 +249,13 @@ async function main() {
     }
   }
 
-  // 3. Quota-aware Serper search when configured and within monthly free cap
+  // 3. Lifetime-quota-aware & 3-hour throttled Serper search (preserves 2,500 one-time free credits)
   const serperKey = process.env.SERPER_API_KEY;
-  if (serperKey) {
-    const usedSerper = await getMonthUnitsUsed("serper", warnings);
-    if (usedSerper < PROVIDER_QUOTAS.serper.monthlyFreeLimit) {
+  const nowUtc = new Date();
+  const isSerperWindow = nowUtc.getMinutes() < 12 && nowUtc.getUTCHours() % 3 === 0;
+  if (serperKey && isSerperWindow) {
+    const usedSerper = await getLifetimeUnitsUsed("serper", warnings);
+    if (usedSerper < 2350) {
       try {
         const sRes = await fetchWithTimeout(
           "https://google.serper.dev/search",
