@@ -534,7 +534,7 @@ async function main() {
               q: nowUtc.getUTCHours() % 6 === 0
                 ? `"${activeQuery}" "${location}" (site:linkedin.com/jobs/view OR site:indeed.com/viewjob)`
                 : `${activeQuery} ${location} (site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com)`,
-              num: 20,
+              num: 10,
               gl: "us",
             }),
           },

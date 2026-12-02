@@ -55,7 +55,7 @@
   },
   {
     "company_name": "Plaid",
-    "ats_provider": "greenhouse",
+    "ats_provider": "ashby",
     "board_slug": "plaid",
     "discovery_source": "expanded_v2.1"
   },
