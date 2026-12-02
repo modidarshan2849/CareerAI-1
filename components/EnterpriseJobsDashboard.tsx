@@ -933,10 +933,10 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
-      for (let page = 0; page < 6; page++) {
+      for (let page = 0; page < 9; page++) {
         if (cancelled) return;
         try {
-          const r = await fetch(`/api/jobs/verified?page=${page}&limit=2000`, { cache: "no-store" });
+          const r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`, { cache: "no-store" });
           if (!r.ok) break;
           const batch = await r.json();
           if (!Array.isArray(batch) || batch.length === 0) break;
@@ -946,7 +946,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           if (!cancelled) {
             setLiveJobs(Array.from(mergedMap.values()));
           }
-          if (batch.length < 2000) break;
+          if (batch.length < 1000) break;
         } catch {
           break;
         }
@@ -1006,7 +1006,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   useEffect(() => {
     const refreshLiveCatalog = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      fetch("/api/jobs/verified?page=0&limit=2000", { cache: "no-store" })
+      fetch("/api/jobs/verified?page=0&limit=1000", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (Array.isArray(data) && data.length > 0) {
@@ -1576,9 +1576,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (!showExpiredJobs) return;
     let cancelled = false;
     (async () => {
-      for (let page = 0; page < 4; page++) {
+      for (let page = 0; page < 6; page++) {
         if (cancelled) return;
-        const r = await fetch(`/api/jobs/verified?includeExpired=1&page=${page}&limit=2000`, { cache: "no-store" }).catch(() => null);
+        const r = await fetch(`/api/jobs/verified?includeExpired=1&page=${page}&limit=1000`, { cache: "no-store" }).catch(() => null);
         if (!r || !r.ok) break;
         const data = await r.json().catch(() => null);
         if (!Array.isArray(data) || data.length === 0) break;
@@ -1589,7 +1589,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             return Array.from(map.values());
           });
         }
-        if (data.length < 2000) break;
+        if (data.length < 1000) break;
       }
     })();
     return () => {
