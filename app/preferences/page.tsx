@@ -67,7 +67,7 @@ export default function PreferencesPage() {
         }
 
         const res = await fetch("/api/preferences");
-        if (res.ok) {
+        if (res.ok && !localRaw) {
           const data = await res.json();
           if (data?.preferences) {
             const p = data.preferences;

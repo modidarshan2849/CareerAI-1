@@ -1090,6 +1090,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             setScopeToTargetTitles(true);
           }
           if (lp.country) setDashCountryFilter(lp.country);
+          if (Array.isArray(lp.target_locations) && lp.target_locations[0] && !/^united states$/i.test(lp.target_locations[0].trim())) {
+            setDashCityFilter(lp.target_locations[0].trim());
+          }
           if (lp.job_type) setJobTypeFilter(lp.job_type as any);
           if (lp.work_status) setWorkStatus(lp.work_status as any);
           if (typeof lp.min_score === "number") setMinScore(lp.min_score);
