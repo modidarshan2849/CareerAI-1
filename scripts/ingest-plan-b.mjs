@@ -97,11 +97,11 @@ function extractSalaryFromText(text) {
 
 function classifySponsorshipFromText(title, desc) {
   const t = `${title || ""} ${desc || ""}`.toLowerCase();
-  if (/us citizen only|u\.s\. citizen only|citizenship required|green card only|permanent resident only|must be a u\.s\. citizen|security clearance required|top secret|ts\/sci|no sponsorship|will not sponsor|unable to sponsor|cannot sponsor/.test(t)) {
-    return { status: "GC / Citizen Required", code: "GC_OR_CITIZEN_REQ" };
-  }
-  if (/visa sponsorship available|sponsorship provided|will sponsor|h-1b sponsorship|h1b sponsorship|opt\/cpt|open to sponsorship/.test(t)) {
+  if (/(?:h-?1b\s+(?:transfer|sponsorship|visa)|visa\s+sponsorship\s+(?:is\s+)?(?:available|provided|offered|supported)|will\s+(?:provide\s+)?sponsor|open\s+to\s+(?:visa\s+)?sponsorship|sponsorship\s+is\s+available|opt\s*\/\s*cpt\s+(?:accepted|eligible|welcome)|ead\s+holders.*eligible)/.test(t)) {
     return { status: "Sponsorship Friendly", code: "SPONSORSHIP_OK" };
+  }
+  if (/(?:u\.?s\.?\s+citizen(?:s|ship)?\s+(?:only|required)|must\s+be\s+(?:a\s+)?u\.?s\.?\s+citizen|green\s+card\s+(?:only|required)|permanent\s+resident\s+(?:only|required)|(?:active\s+)?(?:secret|top\s+secret|ts\/sci|public\s+trust)\s+(?:security\s+)?clearance|security\s+clearance\s+(?:is\s+)?required|itar\s+restricted|(?:will\s+not|cannot|can\s+not|unable\s+to|does\s+not|do\s+not)\s+(?:provide\s+|offer\s+)?(?:visa\s+)?sponsor|(?:no|without)\s+(?:visa\s+)?sponsorship|not\s+eligible\s+for\s+(?:visa\s+)?sponsorship|sponsorship\s+(?:for\s+work\s+authorization\s+)?(?:is\s+)?(?:not\s+available|unavailable)|authorized\s+to\s+work\s+in\s+the\s+u\.?s\.?\s+without\s+sponsorship)/.test(t)) {
+    return { status: "GC / Citizen Required", code: "GC_OR_CITIZEN_REQ" };
   }
   return { status: "Not Specified", code: "NOT_SPECIFIED" };
 }
@@ -115,24 +115,39 @@ function isStrictUsOrRemote(loc) {
   return true;
 }
 
+function decodeEntitiesOnce(str) {
+  return str
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&mdash;|&#8212;/gi, "—")
+    .replace(/&ndash;|&#8211;/gi, "–")
+    .replace(/&bull;|&#8226;/gi, "•");
+}
+
 function cleanText(html) {
-  return String(html || "")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+  let s = String(html || "");
+  for (let i = 0; i < 3; i++) {
+    const next = decodeEntitiesOnce(s);
+    if (next === s) break;
+    s = next;
+  }
+  return s
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/p>|<\/div>|<\/li>|<\/h[1-6]>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;/gi, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/&nbsp;/g, " ")
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article|ul|ol)>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n• ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\u00a0/g, " ")
     .replace(/[ \t]+/g, " ")
     .replace(/\n[ \t]+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    .trim()
+    .slice(0, 4000);
 }
 
 function isExpiredOrJunkJob(title, company, description, url) {
