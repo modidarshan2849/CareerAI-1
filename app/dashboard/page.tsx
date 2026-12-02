@@ -78,8 +78,9 @@ export default async function DashboardPage() {
       const { data, error } = await supabase
         .from("verified_jobs")
         .select(FAST_COLUMNS)
+        .eq("is_active", true)
         .order("first_seen_at", { ascending: false, nullsFirst: false })
-        .range(0, 249);
+        .range(0, 999);
 
       if (!error && Array.isArray(data)) {
         initialJobs = data as unknown as JobRecord[];
