@@ -335,7 +335,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 const rawSal = String(job.salary_range || fit.salaryLabel || "").trim(); const salaryText = /^\$0\s*-\s*\$0$/.test(rawSal) ? "Salary Not Disclosed" : /^\d/.test(rawSal) ? "$" + rawSal : (rawSal || "Salary Not Disclosed");
 
                 return (
-                  <button key={job.id} type="button" onClick={() => onSelectJob({ job, fit })} className={(job.is_active === false ? "opacity-60 grayscale " : "") + (isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50")}>
+                  <button key={job.id} type="button" onClick={() => onSelectJob({ job, fit })} className={(job.is_active === false ? "opacity-55 grayscale bg-slate-100/80 " : "") + (isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50")}>
                     <div className="flex items-start gap-3">
                       <div className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
                       <div className="min-w-0 flex-1">

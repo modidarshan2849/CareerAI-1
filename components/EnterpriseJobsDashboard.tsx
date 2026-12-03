@@ -1627,11 +1627,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (!showExpiredJobs) return;
     let cancelled = false;
     (async () => {
-      for (let page = 0; page < 15; page++) {
+      for (let page = 0; page < 4; page++) {
         if (cancelled) return;
-        const r = await fetch(`/api/jobs/verified?includeExpired=1&page=${page}&limit=1000`, { cache: "no-store" }).catch(() => null);
+        const r = await fetch(`/api/jobs/verified?expiredOnly=1&page=${page}&limit=500`, { cache: "no-store" }).catch(() => null);
         if (!r || !r.ok) break;
-        const data = await r.json().catch(() => null);
+        const rawJson = await r.json().catch(() => null);
+        const data = Array.isArray(rawJson) ? rawJson.map((x: any) => ({ ...x, is_active: false })) : null;
         if (!Array.isArray(data) || data.length === 0) break;
         if (!cancelled) {
           setLiveJobs((prev) => {

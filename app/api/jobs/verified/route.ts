@@ -41,6 +41,7 @@ export async function GET(req: NextRequest) {
   }
 
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
+  const expiredOnly = req.nextUrl.searchParams.get("expiredOnly") === "1";
   const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
   const limitParam = Math.min(1000, Math.max(100, Number(req.nextUrl.searchParams.get("limit") || "1000") || 1000));
 
@@ -53,12 +54,21 @@ export async function GET(req: NextRequest) {
 
   let q = supabase
     .from("verified_jobs")
-    .select(LIST_COLUMNS)
-    .order("first_seen_at", { ascending: false, nullsFirst: false })
-    .order("id", { ascending: true })
-    .range(from, to);
+    .select(LIST_COLUMNS);
 
-  if (!includeExpired) q = q.eq("is_active", true);
+  if (expiredOnly) {
+    q = q
+      .eq("is_active", false)
+      .order("last_verified_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
+      .range(from, to);
+  } else {
+    q = q
+      .order("first_seen_at", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: true })
+      .range(from, to);
+    if (!includeExpired) q = q.eq("is_active", true);
+  }
 
   const { data, error } = await q;
   if (error) {
