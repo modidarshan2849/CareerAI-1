@@ -15,6 +15,8 @@ export interface PortfolioCompany {
   discovery_source: string;
   last_synced_at?: string | null;
   is_active?: boolean;
+  consecutive_failures?: number;
+  next_retry_at?: string | null;
 }
 
 export interface HarvestedBoardJob {
@@ -382,7 +384,7 @@ const EXCLUDE_ROLE_RX =
   /\b(intern|internship|phd|postdoc|sales\s*development\s*rep|sdr|bdr|account\s*executive|recruiter|nurse|physician|driver|warehouse\s*associate)\b/i;
 
 const NON_US_RX =
-  /\b(london|uk|united\s*kingdom|toronto|vancouver|canada|berlin|munich|paris|amsterdam|dublin|bangalore|bengaluru|mumbai|hyderabad|delhi|india|sydney|melbourne|tokyo|singapore)\b/i;
+  /\b(london|uk|united\s*kingdom|toronto|vancouver|montreal|canada|berlin|munich|germany|paris|france|amsterdam|netherlands|dublin|ireland|bangalore|bengaluru|mumbai|hyderabad|delhi|pune|india|sydney|melbourne|australia|tokyo|japan|singapore|china|shanghai|shenzhen|beijing|hong\s*kong|taiwan|taipei|seoul|korea|brazil|sao\s*paulo|mexico|poland|warsaw|krakow|spain|madrid|barcelona|israel|tel\s*aviv|emea|apac|latam)\b/i;
 
 function getServiceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
@@ -418,6 +420,7 @@ function extractExternalReqId(rawUrl: string, fallbackId: string): string {
 export async function runPortfolioSync(options?: {
   companiesLimit?: number;
   discoverFromJobs?: boolean;
+  engine?: "cloudflare" | "github_actions";
 }) {
   const sb = getServiceClient();
   if (!sb) {
@@ -502,9 +505,10 @@ export async function runPortfolioSync(options?: {
 
     const { data: resolvedRows, error: resolvedErr } = await sb
       .from("company_ats_portfolio")
-      .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active")
+      .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active, consecutive_failures, next_retry_at")
       .eq("is_active", true)
       .in("ats_provider", ["greenhouse", "ashby", "lever"])
+      .or(`next_retry_at.is.null,next_retry_at.lte.${new Date().toISOString()}`)
       .order("last_synced_at", { ascending: true, nullsFirst: true })
       .limit(companiesLimit);
 
@@ -524,10 +528,25 @@ export async function runPortfolioSync(options?: {
   for (const company of queue.slice(0, companiesLimit)) {
     const { ok, jobs, error: harvestErr } = await harvestBoardJobs(company);
     if (tableAvailable) {
-      await sb
-        .from("company_ats_portfolio")
-        .update({ last_synced_at: nowIso })
-        .eq("company_key", company.company_key);
+      if (ok) {
+        await sb
+          .from("company_ats_portfolio")
+          .update({ last_synced_at: nowIso, consecutive_failures: 0, next_retry_at: null })
+          .eq("company_key", company.company_key);
+      } else {
+        const nextFails = (Number(company.consecutive_failures) || 0) + 1;
+        const backoffHours = nextFails >= 3 ? 24 : 6;
+        const nextRetryIso = new Date(Date.now() + backoffHours * 3600 * 1000).toISOString();
+        await sb
+          .from("company_ats_portfolio")
+          .update({
+            last_synced_at: nowIso,
+            consecutive_failures: nextFails,
+            next_retry_at: nextRetryIso,
+            ...(nextFails >= 5 ? { is_active: false } : {}),
+          })
+          .eq("company_key", company.company_key);
+      }
     }
     if (!ok) {
       attempted.push({ company: company.company_name, provider: company.ats_provider, slug: company.board_slug, ok: false, rawJobs: 0, matchingJobs: 0, error: harvestErr || "non-200 or empty" });
@@ -637,6 +656,17 @@ export async function runPortfolioSync(options?: {
       jobsPruned += staleIds.length;
     }
   }
+
+  try {
+    await sb.from("ingestion_runs").insert({
+      engine: options?.engine || "cloudflare",
+      lane: "ats_portfolio",
+      companies_synced: companiesSynced,
+      jobs_upserted: jobsUpserted,
+      jobs_pruned: jobsPruned,
+      error_message: upsertError,
+    });
+  } catch {}
 
   return {
     ok: !upsertError,

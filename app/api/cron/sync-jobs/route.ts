@@ -19,6 +19,56 @@ export async function GET(request: Request) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
   const admin = createClient(supabaseUrl, serviceKey);
 
+
+  // 0. Self-Healing Stall Watchdog (45m auto-heal via GitHub Actions, 90m Resend alert)
+  let watchdogStatus = "healthy";
+  try {
+    const { data: latestJob } = await admin
+      .from("verified_jobs")
+      .select("last_verified_at")
+      .eq("is_active", true)
+      .order("last_verified_at", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+
+    const lastVerifiedMs = latestJob?.last_verified_at ? new Date(latestJob.last_verified_at).getTime() : 0;
+    const staleMinutes = lastVerifiedMs ? Math.floor((Date.now() - lastVerifiedMs) / 60000) : 999;
+
+    if (staleMinutes >= 45) {
+      watchdogStatus = `stale_${staleMinutes}m`;
+      const ghPat = process.env.GITHUB_PAT;
+      const ghRepo = process.env.GITHUB_REPO; // e.g. "username/careerai-1"
+      if (ghPat && ghRepo) {
+        await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/ats-harvester.yml/dispatches`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${ghPat}`,
+            Accept: "application/vnd.github+json",
+            "User-Agent": "CareerAI-Watchdog/1.0",
+          },
+          body: JSON.stringify({ ref: "main" }),
+        }).catch(() => {});
+        watchdogStatus = `auto_healed_via_github_${staleMinutes}m`;
+      }
+    }
+
+    if (staleMinutes >= 90 && process.env.RESEND_API_KEY && process.env.ALERT_EMAIL) {
+      const { data: recentRuns } = await admin
+        .from("ingestion_runs")
+        .select("engine, lane, companies_synced, jobs_upserted, error_message, created_at")
+        .order("created_at", { ascending: false })
+        .limit(3);
+
+      const resend = new Resend(process.env.RESEND_API_KEY);
+      await resend.emails.send({
+        from: "CareerAI Watchdog <alerts@careerai.app>",
+        to: process.env.ALERT_EMAIL,
+        subject: `[CareerAI Alert] Job ingestion stale for ${staleMinutes} minutes`,
+        text: `No verified jobs have been updated in ${staleMinutes} minutes.\n\nWatchdog status: ${watchdogStatus}\n\nLast 3 ingestion runs:\n${JSON.stringify(recentRuns || [], null, 2)}`,
+      }).catch(() => {});
+    }
+  } catch {}
+
   // 1. Fetch newest active roles posted in the last 24 hours and enforce hygiene
   const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const { data: rawRecentJobs } = await admin
