@@ -13,11 +13,9 @@ export interface DeduplicableJob {
 }
 
 const STRIP_QUERY_PARAMS = new Set([
-  "gh_jid",
   "gh_src",
   "lever-source",
   "lever-origin",
-  "ashby_jid",
   "utm_source",
   "utm_medium",
   "utm_campaign",
@@ -27,7 +25,6 @@ const STRIP_QUERY_PARAMS = new Set([
   "src",
   "ref",
   "referrer",
-  "jobid",
   "fbclid",
   "gclid",
 ]);

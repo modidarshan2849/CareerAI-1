@@ -2859,8 +2859,68 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
                 >
                   <option value="ALL">All Work Statuses</option>
+                  <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly</option>
+                  <option value="GC_OR_CITIZEN_REQ">GC / Citizen Required</option>
                   <option value="NOT_SPECIFIED">Not Specified</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-3 border-t border-slate-200 text-xs">
+              <div>
+                <div className="font-bold text-slate-800 mb-1.5">Title Contains Keywords (Match Any Role Containing These Words)</div>
+                <div className="flex flex-wrap gap-2">
+                  {["analyst", "data", "analytics", "bi", "sql", "project manager", "program manager"].map((kw) => {
+                    const current = targetTitlesText.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+                    const active = current.includes(kw);
+                    return (
+                      <button
+                        key={kw}
+                        type="button"
+                        onClick={() => {
+                          const list = targetTitlesText.split(",").map((s) => s.trim()).filter(Boolean);
+                          const next = active
+                            ? list.filter((item) => item.toLowerCase() !== kw)
+                            : [...list, kw];
+                          setTargetTitlesText(next.join(", "));
+                        }}
+                        className={
+                          active
+                            ? "px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold"
+                            : "px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-700 font-semibold hover:bg-slate-100"
+                        }
+                      >
+                        {active ? "✓ " : "+ "}
+                        {kw}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setHideGreenCard((prev) => !prev)}
+                  className={
+                    hideGreenCard
+                      ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white"
+                      : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
+                  }
+                >
+                  {hideGreenCard ? "✓ Hiding Green Card / Citizen Only Roles" : "Hide Green Card / Citizen Only Roles"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHideMandatoryMasters((prev) => !prev)}
+                  className={
+                    hideMandatoryMasters
+                      ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white"
+                      : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
+                  }
+                >
+                  {hideMandatoryMasters ? "✓ Hiding Mandatory Master's Degree Roles" : "Hide Mandatory Master's Degree Roles"}
+                </button>
               </div>
             </div>
 
