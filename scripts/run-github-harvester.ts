@@ -71,6 +71,24 @@ async function sweepStaleAndNonDirectJobs() {
   console.log("[GitHub Harvester] Liveness & URL recovery sweep:", { checked, recovered, expired });
 }
 
+
+async function runInvariantCanaryCheck() {
+  const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!sbUrl || !sbKey) return;
+
+  const admin = createClient(sbUrl, sbKey);
+  const [{ count: nullJobTypeCount }, { count: nullSponsorCount }] = await Promise.all([
+    admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true).is("job_type", null),
+    admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true).is("sponsorship_status", null),
+  ]);
+
+  console.log("[GitHub Harvester] Invariant Canary:", {
+    nullJobTypeCount: nullJobTypeCount ?? 0,
+    nullSponsorCount: nullSponsorCount ?? 0,
+  });
+}
+
 async function main() {
   console.log("[GitHub Harvester] Starting full ATS portfolio sync (limit=25, discoverFromJobs=true)...");
   const result = await runPortfolioSync({
@@ -81,6 +99,7 @@ async function main() {
   console.log(JSON.stringify(result, null, 2));
 
   await sweepStaleAndNonDirectJobs();
+  await runInvariantCanaryCheck();
 
   if (!result.ok) {
     process.exitCode = 1;

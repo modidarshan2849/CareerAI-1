@@ -1,3 +1,4 @@
+import { inferJobType, inferSponsorshipStatus } from "@/lib/jobHygiene";
 import { hydrateFromKnownApis } from "@/lib/hydrateJobDetails";
 import { isValidJobMetadata, resolveLinkedInRowToDirectAts, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { NextRequest, NextResponse } from "next/server";
@@ -225,10 +226,14 @@ export async function POST(req: NextRequest) {
       if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
         const isMissingSal = !row.salary_range || /^(salary not disclosed|not available|not specified|n\/a|none|salary not listed)$/i.test(String(row.salary_range).trim());
         const extractedSalary = isMissingSal ? extractHydrationSalary(outcome.description) : null;
+        const inferredType = inferJobType(null, row.title, outcome.description);
+        const inferredSponsor = inferSponsorshipStatus(null, row.title, outcome.description, row.source);
         await supabase
           .from("verified_jobs")
           .update({
             description: outcome.description,
+            job_type: inferredType,
+            sponsorship_status: inferredSponsor,
             last_verified_at: new Date().toISOString(),
             ...(extractedSalary ? { salary_range: extractedSalary } : {}),
           })
@@ -323,10 +328,14 @@ export async function POST(req: NextRequest) {
             if (!closeErr) liveClosedIds.push(item.id);
           } else if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
             const extractedSalary = !item.salary_range ? extractHydrationSalary(outcome.description) : null;
+            const inferredType = inferJobType(null, item.title, outcome.description);
+            const inferredSponsor = inferSponsorshipStatus(null, item.title, outcome.description, null);
             const { error: updErr } = await supabase
               .from("verified_jobs")
               .update({
                 description: outcome.description,
+                job_type: inferredType,
+                sponsorship_status: inferredSponsor,
                 last_verified_at: new Date().toISOString(),
                 ...(extractedSalary ? { salary_range: extractedSalary } : {}),
               })
