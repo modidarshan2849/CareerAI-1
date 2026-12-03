@@ -1,3 +1,4 @@
+import { verifyLiveJobStatus } from "@/lib/jobValidator";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -25,8 +26,31 @@ export async function POST(req: Request) {
       p_job_id: jobId,
     });
 
+    // Opportunistic liveness check if last_verified_at is older than 3 hours
+    let closedOnView = false;
+    try {
+      const { data: meta } = await sb
+        .from("verified_jobs")
+        .select("url, is_active, last_verified_at")
+        .eq("id", jobId)
+        .maybeSingle();
+
+      const lastMs = meta?.last_verified_at ? new Date(meta.last_verified_at).getTime() : 0;
+      const isStale = !lastMs || Date.now() - lastMs > 3 * 60 * 60 * 1000;
+      if (meta?.is_active !== false && meta?.url && isStale) {
+        const live = await verifyLiveJobStatus(meta.url);
+        const nowIso = new Date().toISOString();
+        if (live.status === "CLOSED") {
+          await sb.from("verified_jobs").update({ is_active: false, last_verified_at: nowIso }).eq("id", jobId);
+          closedOnView = true;
+        } else if (live.status === "OPEN") {
+          await sb.from("verified_jobs").update({ last_verified_at: nowIso }).eq("id", jobId);
+        }
+      }
+    } catch {}
+
     if (!rpcErr && typeof rpcCount === "number") {
-      return NextResponse.json({ ok: true, jobId, view_count: rpcCount });
+      return NextResponse.json({ ok: true, jobId, view_count: rpcCount, ...(closedOnView ? { closed: true } : {}) });
     }
 
     // Fallback if RPC is not deployed yet

@@ -121,12 +121,30 @@ export async function GET(request: Request) {
   let livenessCheckedCount = 0;
   let livenessExpiredCount = 0;
   try {
-    const { data: sampleActive } = await admin
-      .from("verified_jobs")
-      .select("id, url, company, title")
-      .eq("is_active", true)
-      .order("last_verified_at", { ascending: true, nullsFirst: true })
-      .limit(20);
+    const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const [{ data: recentActive }, { data: oldestActive }] = await Promise.all([
+      admin
+        .from("verified_jobs")
+        .select("id, url, company, title")
+        .eq("is_active", true)
+        .gte("first_seen_at", sevenDaysAgoIso)
+        .order("last_verified_at", { ascending: true, nullsFirst: true })
+        .limit(10),
+      admin
+        .from("verified_jobs")
+        .select("id, url, company, title")
+        .eq("is_active", true)
+        .order("last_verified_at", { ascending: true, nullsFirst: true })
+        .limit(12),
+    ]);
+    const seenIds = new Set<string>();
+    const sampleActive = [...(recentActive || []), ...(oldestActive || [])]
+      .filter((r) => {
+        if (!r?.id || seenIds.has(r.id)) return false;
+        seenIds.add(r.id);
+        return true;
+      })
+      .slice(0, 20);
 
     for (const item of sampleActive || []) {
       if (!item?.id || !item?.url) continue;
