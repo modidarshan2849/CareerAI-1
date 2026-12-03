@@ -284,6 +284,29 @@ export function companyTokens(company: string): string[] {
 export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle = ""): boolean {
   try {
     const u = new URL(rawUrl);
+    const lowerPath = u.pathname.toLowerCase().replace(/\/+$/, "");
+    const hasExplicitJobIdParam =
+      u.searchParams.has("gh_jid") ||
+      u.searchParams.has("ashby_jid") ||
+      u.searchParams.has("lever-source") ||
+      u.searchParams.has("jobId") ||
+      u.searchParams.has("jobid") ||
+      u.searchParams.has("jid") ||
+      u.searchParams.has("reqId") ||
+      u.searchParams.has("requisitionId");
+    if ((lowerPath.endsWith("/jobs") || lowerPath.endsWith("/careers") || lowerPath.endsWith("/open-positions")) && !hasExplicitJobIdParam) {
+      return false;
+    }
+    if (
+      (u.searchParams.has("tags1") ||
+        u.searchParams.has("tags") ||
+        u.searchParams.has("keywords") ||
+        u.searchParams.has("facet")) &&
+      !hasExplicitJobIdParam &&
+      !/\/job\/[^/]+/i.test(lowerPath)
+    ) {
+      return false;
+    }
     const host = u.hostname.toLowerCase();
     const path = u.pathname;
     const full = rawUrl.toLowerCase();
