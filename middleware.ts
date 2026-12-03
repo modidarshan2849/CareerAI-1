@@ -18,7 +18,7 @@ function getClientIp(request: NextRequest): string {
 
 export function middleware(request: NextRequest) {
   if (request.nextUrl?.pathname?.endsWith(".html") && request.nextUrl?.pathname?.includes("google")) return NextResponse.next();
-  if (request.nextUrl?.pathname?.startsWith("/api/cron/")) return NextResponse.next();
+  if (request.nextUrl?.pathname?.startsWith("/api/cron/") || request.headers.get("x-cloudflare-cron") === "1") return NextResponse.next();
   const { pathname, hostname } = request.nextUrl;
 
   if (

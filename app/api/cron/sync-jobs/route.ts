@@ -10,7 +10,8 @@ export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = request.headers.get("authorization") || "";
 
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  const isInternalCfCron = request.headers.get("x-cloudflare-cron") === "1";
+  if (cronSecret && !isInternalCfCron && authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized cron invocation." }, { status: 401 });
   }
 
