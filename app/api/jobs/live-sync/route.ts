@@ -1,5 +1,5 @@
 import { verifyJobLiveness } from "@/lib/livenessVerifier";
-import { isDirectJobLandingUrl } from "@/lib/jobValidator";
+import { isDirectJobLandingUrl, findDirectJobUrl } from "@/lib/jobValidator";
 import { runPortfolioSync } from "@/lib/atsPortfolioHarvester";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -734,7 +734,7 @@ function passesUniversalIngestionGate(row: {
   if (/£/.test(salary) || /£/.test(title)) return false;
   if (/linkedin easy apply/i.test(source) && /linkedin\.com\/jobs\/view\//i.test(url)) return true;
 
-  return isDirectJobLandingUrl(url, String(row.company || ""));
+  return isDirectJobLandingUrl(url, String(row.company || ""), title);
 }
 
 
