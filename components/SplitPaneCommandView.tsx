@@ -200,6 +200,18 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               {tab === "PREFS" ? "Best Match (Prefs)" : tab === "POPULAR" ? "Most Popular" : "Newest First"}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarTitleFilter("");
+              setSidebarLocationFilter("");
+              setSidebarMinSalary(0);
+              onResetFilters();
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 transition"
+          >
+            Reset
+          </button>
         </div>
       </div>
 

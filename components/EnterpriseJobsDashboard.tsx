@@ -645,15 +645,15 @@ function evaluateCandidateScore(job: JobRecord, profileSkillsLower: string[]) {
   const isRemote = Boolean(job.is_remote) || /remote/i.test(locText);
   const geoMatchPct = isVA ? 98 : isRemote ? 94 : 68;
 
-  let score = 60;
+  let score = 66;
   const factors: { label: string; delta: string; positive: boolean }[] = [];
 
   if (track === "ANALYST") {
-    score += 14;
-    factors.push({ label: "Core Data / Analytics track", delta: "+14", positive: true });
+    score += 15;
+    factors.push({ label: "Core Data / Analytics track", delta: "+15", positive: true });
   } else if (track === "BI" || track === "ENGINEER") {
-    score += 11;
-    factors.push({ label: "Adjacent BI / Data Engineering track", delta: "+11", positive: true });
+    score += 12;
+    factors.push({ label: "Adjacent BI / Data Engineering track", delta: "+12", positive: true });
   } else {
     score += 6;
     factors.push({ label: "Data Science / ML specialization", delta: "+6", positive: true });
@@ -670,7 +670,7 @@ function evaluateCandidateScore(job: JobRecord, profileSkillsLower: string[]) {
     factors.push({ label: "Mid-level analytics scope", delta: "+3", positive: true });
   }
 
-  const stackPts = Math.min(10, matched.reduce((sum, s) => sum + s.weight, 0));
+  const stackPts = Math.min(12, matched.reduce((sum, s) => sum + s.weight, 0));
   if (stackPts > 0) {
     score += stackPts;
     factors.push({
