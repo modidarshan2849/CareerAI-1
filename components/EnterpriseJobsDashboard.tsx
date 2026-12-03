@@ -1,6 +1,7 @@
 "use client";
 import { HistoryView } from "./HistoryView";
 import { expandTargetTitles, normalizeWorkStatusValue, FULL_PREFS_STORAGE_KEY, DEFAULT_CONTAINS_KEYWORDS, ExtendedFilterPrefs } from "@/lib/titleExpansion";
+import { readStoredMasterProfile, readStoredPreferences, resolveEffectiveTargetTitles, isJobMatchingRoleScope, normalizeAndDeduplicateCatalog } from "@/lib/unifiedCatalog";
 import SplitPaneCommandView from "./SplitPaneCommandView";
 import GoogleAdBanner from "@/components/GoogleAdBanner";
 import { parseSalaryRange } from "@/lib/hydrateJobDetails";
@@ -944,9 +945,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             if (item?.id) mergedMap.set(item.id, item);
           }
           if (!cancelled) {
-            setLiveJobs(Array.from(mergedMap.values()));
+            setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
           }
-          if (batch.length < 1000) break;
+          // Continue until batch.length === 0 (API deduplicates per page)
         } catch {
           break;
         }
@@ -1013,7 +1014,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             setLiveJobs((prev) => {
               const map = new Map(prev.map((x) => [x.id, x]));
               for (const item of data) if (item?.id) map.set(item.id, item);
-              return Array.from(map.values());
+              return normalizeAndDeduplicateCatalog(Array.from(map.values()));
             });
           }
         })
@@ -1119,19 +1120,31 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const rawLocalPrefs = typeof window !== "undefined" ? localStorage.getItem(FULL_PREFS_STORAGE_KEY) : null;
-        if (rawLocalPrefs && !cancelled) {
-          const lp = JSON.parse(rawLocalPrefs) as Partial<ExtendedFilterPrefs>;
-          // Open full active US/Remote catalog on load so saved salary/zone/mode preferences never silently hide PFG, S&P Global, or undisclosed-salary roles
-          setScopeToTargetTitles(false);
-          setMinSalaryFloor(0);
-          setZone("ALL");
-          setWorkMode("ALL");
-          setWorkStatus("ALL");
-          setJobTypeFilter("ALL");
-          setMinScore(0);
-          setMaxMiles(0);
-          setHideStale30d(false);
+        const lp = readStoredPreferences();
+        const mp = readStoredMasterProfile();
+        const resolvedTitles = resolveEffectiveTargetTitles([], mp, lp, lp?.ai_title_expansion ?? true);
+        if (resolvedTitles.length > 0 && !cancelled) {
+          setTargetTitlesText(resolvedTitles.join(", "));
+          setScopeToTargetTitles(true);
+        }
+        if (lp && !cancelled) {
+          if (typeof lp.min_salary === "number") setMinSalaryFloor(lp.min_salary);
+          if (lp.zone) setZone(lp.zone);
+          if (Array.isArray(lp.work_modes) && lp.work_modes.length === 1) {
+            const m = String(lp.work_modes[0]).toLowerCase();
+            if (m.includes("remote")) setWorkMode("Remote");
+            else if (m.includes("hybrid")) setWorkMode("Hybrid");
+            else if (m.includes("site") || m.includes("onsite")) setWorkMode("On-site");
+          }
+          if (lp.work_status) setWorkStatus(normalizeWorkStatusValue(lp.work_status));
+          if (lp.job_type === "ALL" || lp.job_type === "Internship" || lp.job_type === "Contract" || lp.job_type === "Full-time" || lp.job_type === "Part-time") {
+            setJobTypeFilter(lp.job_type);
+          }
+          if (typeof lp.min_score === "number") setMinScore(lp.min_score);
+          if (typeof lp.max_miles === "number") setMaxMiles(lp.max_miles);
+          if (typeof lp.hide_stale_30d === "boolean") setHideStale30d(lp.hide_stale_30d);
+          if (typeof lp.hide_green_card === "boolean") setHideGreenCard(lp.hide_green_card);
+          if (typeof lp.hide_mandatory_masters === "boolean") setHideMandatoryMasters(lp.hide_mandatory_masters);
           if (typeof lp.show_expired_jobs === "boolean") setShowExpiredJobs(lp.show_expired_jobs);
           if (typeof lp.hide_applied === "boolean") setHideApplied(lp.hide_applied);
         }
@@ -1538,9 +1551,21 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     for (const j of liveJobs || []) {
       if (/\bjobs\s*$/i.test((j.title || "").trim())) continue;
       if (dashCountryFilter === "ALL" && isNonUsJobLocation(j)) continue;
-      const dedupKey = String(j.id || j.url || `${j.company || ""}|${j.title || ""}|${j.location || ""}`).trim().toLowerCase();
-      if (seen.has(dedupKey)) continue;
+      const normUrl = String(j.url || "")
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\/(www\.)?/, "")
+        .replace(/[?#].*$/, "")
+        .replace(/\/+$/, "");
+      const normCompany = String(j.company || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+      const normTitle = String(j.title || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+      const normLoc = String(j.location || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+      const normReq = String(j.req_id || "").trim().toLowerCase();
+      const dedupKey = normUrl ? `url:${normUrl}` : `${normCompany}|${normReq}|${normTitle}|${normLoc}`;
+      const altKey = `${normCompany}|${normTitle}|${normLoc}`;
+      if (seen.has(dedupKey) || seen.has(altKey)) continue;
       seen.add(dedupKey);
+      seen.add(altKey);
       out.push({ job: j, fit: evaluateCandidateScore(j, profileSkillsLower) });
     }
     return out.sort((a, b) => b.fit.score - a.fit.score);
@@ -1585,7 +1610,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             return Array.from(map.values());
           });
         }
-        if (data.length < 1000) break;
+        if (data.length === 0) break;
       }
     })();
     return () => {
@@ -1616,7 +1641,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
   const roleScopedJobs = useMemo(() => {
     if (bypassTitleScope) return enriched;
-    return enriched.filter(({ job, fit }) => (showExpiredJobs ? true : job.is_active !== false) && isProfileAnalyticalRelevant(job, fit.score, activeTitlesList, containsKeywordsList));
+    return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && isJobMatchingRoleScope(job.title, activeTitlesList, search));
   }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs]);
 
   const fortune500Count = useMemo(() => {
@@ -1818,8 +1843,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
       if (tq && !(job.title || "").toLowerCase().includes(tq)) return false;
 
-      if (activeTitlesList.length > 0 && !bypassTitleScope) {
-        if (!bypassTitleScope && !isProfileAnalyticalRelevant(job, fit.score, activeTitlesList)) return false;
+      if (activeTitlesList.length > 0 && !bypassTitleScope && !q) {
+        if (!isJobMatchingRoleScope(job.title, activeTitlesList, q)) return false;
       }
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
     if (hideMandatoryMasters && classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY") return false;
@@ -1898,11 +1923,11 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (activeKpiFilter === "TOP_MATCH" && fit.score < 90) return false;
       if (activeKpiFilter === "FORTUNE_500" && !fit.isFortune500) return false;
 
-      if (minSalaryFloor > 0) {
-        if (!fit.minSalaryAnnual || fit.minSalaryAnnual < minSalaryFloor) return false;
+      if (minSalaryFloor > 0 && !q) {
+        if (fit.minSalaryAnnual && fit.minSalaryAnnual < minSalaryFloor) return false;
       }
 
-      if (maxMiles > 0) {
+      if (maxMiles > 0 && !q) {
         if (fit.miles === null || fit.miles > maxMiles) return false;
       }
 
