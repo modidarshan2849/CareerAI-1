@@ -1,15 +1,22 @@
+import { isDirectJobLandingUrl } from "@/lib/jobValidator";
+
 export interface RawJobInput {
   id?: string | number;
   title?: string | null;
   company?: string | null;
   location?: string | null;
   work_mode?: string | null;
+  job_type?: string | null;
   sponsorship_status?: string | null;
+  source?: string | null;
   url?: string | null;
   salary_range?: string | null;
   description?: string | null;
   is_active?: boolean | null;
 }
+
+export const GC_CITIZEN_STRICT_RX =
+  /\b(u\.?s\.?\s*citizen(s|ship)?\s*(only|required)|must\s+be\s+(a\s+)?u\.?s\.?\s*citizen|green\s*card\s*(only|required|holder)|permanent\s+resident\s*(only|required)|lawful\s+permanent\s+resident|no\s+(visa\s+)?sponsorship|will\s+not\s+sponsor|unable\s+to\s+sponsor|not\s+eligible\s+for\s+(visa\s+)?sponsorship|without\s+(current\s+or\s+future\s+)?(visa\s+)?sponsorship|security\s+clearance|ts\/sci|secret\s+clearance|top\s+secret|itar\s+restricted)\b/i;
 
 export function normalizeJobTitle(raw?: string | null): string {
   if (!raw || typeof raw !== "string") return "";
@@ -21,7 +28,7 @@ export function normalizeJobTitle(raw?: string | null): string {
   return t;
 }
 
-export function isInvalidOrMismatchedJobUrl(row: Pick<RawJobInput, "company" | "url">): boolean {
+export function isInvalidOrMismatchedJobUrl(row: Pick<RawJobInput, "company" | "title" | "url">): boolean {
   const raw = (row.url || "").trim();
   if (!raw || /\s/.test(raw)) return true;
 
@@ -33,15 +40,15 @@ export function isInvalidOrMismatchedJobUrl(row: Pick<RawJobInput, "company" | "
     return true;
   }
 
-  // Malformed query string with duplicate '?'
   if ((raw.match(/\?/g) || []).length > 1) return true;
-
-  // Generic search directory path instead of a direct job requisition
   if (/\/SearchJobs\//i.test(parsed.pathname)) return true;
 
-  // Employer domain mismatch guard
   const company = (row.company || "").toLowerCase();
   if (company.includes("deloitte") && !parsed.hostname.includes("deloitte")) {
+    return true;
+  }
+
+  if (!isDirectJobLandingUrl(raw, row.company || "", row.title || "")) {
     return true;
   }
 
@@ -52,21 +59,76 @@ export function extractOrFallbackSalary(
   currentSalary?: string | null,
   description?: string | null
 ): string {
-  if (currentSalary && currentSalary.trim()) return currentSalary.trim();
+  const existing = (currentSalary || "").trim();
+  if (existing && !/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none)$/i.test(existing)) {
+    return existing;
+  }
   if (description && typeof description === "string") {
-    const rangeMatch = description.match(
-      /(\$[\d,]+(?:\.\d{2})?\s*(?:k|K)?\s*(?:-|–|to)\s*\$?[\d,]+(?:\.\d{2})?\s*(?:k|K)?(?:\s*(?:per\s+year|\/yr|annually|\/hr|per\s+hour))?)/i
-    );
-    if (rangeMatch) return rangeMatch[1].replace(/\s+/g, " ").trim();
+    const cleanDesc = description
+      .replace(/&mdash;|&#8212;|&#x2014;/gi, " - ")
+      .replace(/&ndash;|&#8211;|&#x2013;/gi, " - ")
+      .replace(/<[^>]+>/g, " ");
 
-    const singleMatch = description.match(
-      /(\$[\d,]{2,3}(?:,\d{3})+(?:\s*(?:per\s+year|\/yr|annually))?|\$\d{2,3}[kK]\+?)/
+    const rangeMatch = cleanDesc.match(
+      /(\$[\d,]+(?:\.\d{2})?\s*(?:k|K)?\s*(?:-|–|—|\bto\b)\s*\$?[\d,]+(?:\.\d{2})?\s*(?:k|K)?(?:\s*(?:per\s+year|\/?yr|annually|\/?hr|per\s+hour))?)/i
+    );
+    if (rangeMatch) {
+      const nums = rangeMatch[1].match(/[\d,]+/g)?.map((n) => parseInt(n.replace(/,/g, ""), 10)) || [];
+      if (nums.length >= 2 && nums[0] >= 25 && nums[1] >= nums[0]) {
+        return rangeMatch[1].replace(/\s+/g, " ").trim();
+      }
+    }
+
+    const singleMatch = cleanDesc.match(
+      /(?:base\s+salary|annual\s+salary|compensation|pay\s+range)[^$]{0,25}(\$[\d,]{2,3}(?:,\d{3})+(?:\s*(?:per\s+year|\/?yr|annually))?|\$\d{2,3}[kK]\+?)/i
     );
     if (singleMatch) return singleMatch[1].trim();
   }
-  return "Salary Not Disclosed";
+  return existing || "Salary Not Disclosed";
 }
 
+export function inferJobType(
+  currentType?: string | null,
+  title?: string | null,
+  description?: string | null
+): "Full-time" | "Part-time" | "Contract" | "Internship" {
+  const cur = (currentType || "").trim();
+  if (/^intern/i.test(cur)) return "Internship";
+  if (/^contract|^c2c|^w2|^temp/i.test(cur)) return "Contract";
+  if (/^part[-\s]?time/i.test(cur)) return "Part-time";
+  if (/^full[-\s]?time/i.test(cur)) return "Full-time";
+
+  const t = (title || "").trim();
+  const d = (description || "").slice(0, 3000);
+  if (/\b(intern|internship|co-op|summer\s+analyst|student\s+trainee)\b/i.test(t)) return "Internship";
+  if (/\b(contract|contractor|c2c|corp-to-corp|w2\s+contract|1099|temporary)\b/i.test(t)) return "Contract";
+  if (/\bpart[-\s]?time\b/i.test(t)) return "Part-time";
+
+  if (/\b(employment\s+type|job\s+type|schedule)\s*[:\-]?\s*part[-\s]?time\b/i.test(d)) return "Part-time";
+  if (/\b(employment\s+type|job\s+type|contract\s+duration)\s*[:\-]?\s*(contract|temporary)\b/i.test(d)) return "Contract";
+  if (/\b(employment\s+type|job\s+type)\s*[:\-]?\s*internship\b/i.test(d)) return "Internship";
+
+  return "Full-time";
+}
+
+export function inferSponsorshipStatus(
+  currentStatus?: string | null,
+  title?: string | null,
+  description?: string | null,
+  source?: string | null
+): string {
+  const cur = (currentStatus || "").trim();
+  const combined = `${title || ""} ${cur} ${description || ""} ${source || ""}`;
+
+  if (
+    /usajobs|federal/i.test(source || "") ||
+    /us\s*citizen|gc\s*\/\s*citizen|no\s*sponsorship|green\s*card/i.test(cur) ||
+    GC_CITIZEN_STRICT_RX.test(combined)
+  ) {
+    return "GC / Citizen Required";
+  }
+  return "Not Specified";
+}
 
 export function extractWorkdaySlugTitle(url?: string | null): string | null {
   if (!url) return null;
@@ -100,13 +162,16 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
       cleanTitle = wdSlugTitle;
     }
   }
+
   const cleanSalary = extractOrFallbackSalary(job.salary_range, job.description);
+  const cleanJobType = inferJobType(job.job_type, cleanTitle, job.description);
+  const cleanSponsorship = inferSponsorshipStatus(job.sponsorship_status, cleanTitle, job.description, job.source);
 
   let cleanDescription = (job.description || "").trim();
   if (cleanDescription.length < 40) {
     const coStr = (job.company || "Verified Employer").trim();
     const locStr = (job.location || job.work_mode || "United States").trim();
-    const visaStr = job.sponsorship_status ? ` Sponsorship/eligibility: ${job.sponsorship_status}.` : "";
+    const visaStr = cleanSponsorship !== "Not Specified" ? ` Sponsorship/eligibility: ${cleanSponsorship}.` : "";
     cleanDescription = `${cleanTitle} opportunity with ${coStr} (${locStr}).${visaStr} Visit the direct employer application link for full role responsibilities and qualifications.`;
   }
 
@@ -114,7 +179,8 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
     ...job,
     title: cleanTitle,
     salary_range: cleanSalary,
-    description: cleanDescription
+    job_type: cleanJobType,
+    sponsorship_status: cleanSponsorship,
+    description: cleanDescription,
   };
 }
-

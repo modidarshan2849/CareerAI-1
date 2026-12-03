@@ -1,3 +1,5 @@
+import { isDirectJobLandingUrl } from "@/lib/jobValidator";
+import { inferJobType, inferSponsorshipStatus, extractOrFallbackSalary } from "@/lib/jobHygiene";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -347,7 +349,7 @@ export async function GET(req: NextRequest) {
     }
 
     const toInsert = cands
-      .filter((c) => c.url && c.title && !existingSet.has(c.url))
+      .filter((c) => c.url && c.title && !existingSet.has(c.url) && isDirectJobLandingUrl(c.url, c.company, c.title))
       .slice(0, 50)
       .map((c, idx) => {
         const isRemote = /remote/i.test(c.location);
@@ -367,10 +369,11 @@ export async function GET(req: NextRequest) {
           is_remote: isRemote,
           work_mode: workMode,
           zone,
-          salary_range: c.salary_range,
+          salary_range: extractOrFallbackSalary(c.salary_range, c.description),
           source: c.source,
           description: c.description,
-          job_type: /intern/i.test(c.title) ? "Internship" : /contract/i.test(c.title) ? "Contract" : "Full-time",
+          job_type: inferJobType(null, c.title, c.description),
+          sponsorship_status: inferSponsorshipStatus(null, c.title, c.description, c.source),
           is_active: true,
           first_seen_at: nowIso,
           last_verified_at: nowIso,
