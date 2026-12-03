@@ -216,6 +216,30 @@ export async function verifyLiveJobStatus(rawUrl: string): Promise<{
       } catch {}
     }
 
+    // 5. BrassRing / generic career page check for closed requisitions
+    if (host.includes("brassring.com") || /\/(careers|jobs|positions)\/[^/]+/i.test(u.pathname)) {
+      try {
+        const pageRes = await fetch(urlStr, {
+          headers: { "User-Agent": UA, Accept: "text/html" },
+          signal: AbortSignal.timeout(5500),
+          redirect: "follow",
+        });
+        if (pageRes.status === 404 || pageRes.status === 410) return { status: "CLOSED" };
+        if (pageRes.ok) {
+          const html = await pageRes.text();
+          const textOnly = stripHtml(html);
+          if (
+            CLOSED_TEXT_RX.test(html) ||
+            CLOSED_TEXT_RX.test(textOnly) ||
+            /job\s*(id|requisition)?\s*(is\s*)?(no\s+longer\s+available|closed|expired|filled|inactive)/i.test(textOnly)
+          ) {
+            return { status: "CLOSED" };
+          }
+          return { status: "OPEN" };
+        }
+      } catch {}
+    }
+
     return { status: "UNKNOWN" };
   } catch {
     return { status: "UNKNOWN" };
@@ -238,7 +262,7 @@ function appendLinkedInSourceParam(rawUrl: string): string {
 
 
 const STRICT_BLOCKED_HOSTS_RX =
-  /(linkedin\.com|indeed\.|glassdoor\.|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com|theladders\.com|monster\.com|careerbuilder\.com|jobright\.ai|bandana\.com|oneroadmap\.io|builtin\.com|hiring\.cafe|hiringcafe\.com|simplify\.jobs|dice\.com|flexjobs\.com|flexwork\.co\.za|snagajob\.com|adzuna\.|jobilize\.com|learn4good\.com|wellfound\.com|remotive\.com|weworkremotely\.com|find\.jobsjobsjobs\.app|nomondays\.io|poachdev\.com|trabajo\.org|bespree\.com|karmyajobs\.com|skilledtrades\.com)/i;
+  /(linkedin\.com|indeed\.|glassdoor\.|ziprecruiter\.com|lensa\.com|jooble\.org|jobleads\.com|simplyhired\.com|talent\.com|bebee\.com|ladders\.com|theladders\.com|monster\.com|careerbuilder\.com|jobright\.ai|bandana\.com|oneroadmap\.io|builtin\.com|hiring\.cafe|hiringcafe\.com|simplify\.jobs|dice\.com|flexjobs\.com|flexwork\.co\.za|snagajob\.com|adzuna\.|jobilize\.com|learn4good\.com|wellfound\.com|remotive\.com|weworkremotely\.com|find\.jobsjobsjobs\.app|nomondays\.io|poachdev\.com|trabajo\.org|bespree\.com|karmyajobs\.com|skilledtrades\.com|jobs\.a16z\.com|jobs\.sequoiacap\.com|jobs\.greylock\.com|jobs\.accel\.com|jobs\.khoslaventures\.com|haystackapp\.io|jobmesh\.io|mccarthysearch\.com|talents\.vaia\.com|clearancejobs\.com)/i;
 
 const GENERIC_LANDING_PATH_RX =
   /^\/?$|^\/(en(-us)?\/)?(careers?|jobs?|search-jobs|job-search|find-jobs|browse-jobs)\/?$|^\/(en(-us)?\/)?(careers?|jobs?)\/(overview|search|search-jobs|search-results|home|index|careers\.html|all-jobs)\/?$|\/(search-jobs|search-results|job-search|find-jobs|browse-jobs)\/?$|\/careers\.html$/i;
@@ -268,6 +292,18 @@ export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle 
     if (host.endsWith("usajobs.gov") && /\/job\/\d+/i.test(path)) return true;
     if (u.searchParams.get("gh_jid") && /^\d+$/.test(u.searchParams.get("gh_jid") || "")) return true;
     if (GENERIC_LANDING_PATH_RX.test(path)) return false;
+
+    // Reject search/facet/tag landing URLs (e.g. /jobs?tags1=... or /search?q=...) lacking a job ID
+    const hasSearchOrTagParam = Array.from(u.searchParams.keys()).some((k) =>
+      /^(tags?\d*|facet|facets|filter|filters|keyword|keywords|query|q|location|category|department|page|sort)$/i.test(k)
+    );
+    const hasExplicitJobId =
+      Boolean(u.searchParams.get("jobid") || u.searchParams.get("reqid") || u.searchParams.get("gh_jid")) ||
+      /\/(job|jobs|position|positions|requisition|opening|jobdetail|details)\/[^/?#]{2,}|-\d{4,}(?:[/?#]|$)/i.test(path);
+    if (hasSearchOrTagParam && !hasExplicitJobId) {
+      return false;
+    }
+
 
     // ATS-specific deep-link checks (reject portal roots)
     if (host.includes("myworkdayjobs.com")) {
@@ -444,4 +480,57 @@ export async function resolveLinkedInRowToDirectAts(row: {
     return { kind: "easy_apply", sourceLabel: "LinkedIn External" };
   }
   return { kind: "closed" };
+}
+
+
+export async function findDirectJobUrl(params: {
+  company?: string | null;
+  title?: string | null;
+  location?: string | null;
+  reqId?: string | null;
+}): Promise<string | null> {
+  const company = String(params.company || "").replace(/["()]/g, " ").trim().slice(0, 60);
+  const title = String(params.title || "")
+    .replace(/\s*[-–|]\s*(remote|hybrid|onsite).*$/i, "")
+    .replace(/["()]/g, " ")
+    .trim()
+    .slice(0, 75);
+  const reqId = String(params.reqId || "").replace(/^(GH|LV|AB|SR)-/i, "").trim().slice(0, 32);
+  const loc = String(params.location || "").replace(/["()]/g, " ").trim().slice(0, 35);
+  const serperKey = process.env.SERPER_API_KEY || "";
+
+  if (!serperKey || !company || !title) return null;
+
+  const queries = [
+    reqId ? `${company} ${reqId} ${title} job` : `${company} "${title}" ${loc} job`.trim(),
+    `${company} ${title} careers apply`.trim(),
+  ];
+
+  for (const q of queries) {
+    try {
+      const res = await fetch("https://google.serper.dev/search", {
+        method: "POST",
+        headers: {
+          "X-API-KEY": serperKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ q, num: 6 }),
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!res.ok) continue;
+      const json = await res.json().catch(() => null);
+      const organic = Array.isArray(json?.organic) ? json.organic : [];
+
+      for (const item of organic) {
+        const candidate = typeof item?.link === "string" ? item.link.trim() : "";
+        if (!candidate) continue;
+        if (!isDirectJobLandingUrl(candidate, company, item?.title || title)) continue;
+        const live = await verifyLiveJobStatus(candidate);
+        if (live.status === "CLOSED") continue;
+        return candidate;
+      }
+    } catch {}
+  }
+
+  return null;
 }

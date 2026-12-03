@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { sanitizeAndValidateJob } from "@/lib/jobHygiene";
+import { isDirectJobLandingUrl, verifyLiveJobStatus, findDirectJobUrl } from "@/lib/jobValidator";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.app").replace(/\/$/, "");
 
@@ -85,6 +86,10 @@ export async function GET(request: Request) {
 
   for (const job of rawRecentJobs || []) {
     const cleaned = sanitizeAndValidateJob(job);
+    const directUrlOk = cleaned.url ? isDirectJobLandingUrl(cleaned.url, cleaned.company || "", cleaned.title || "") : false;
+    if (!directUrlOk) {
+      cleaned.is_active = false;
+    }
     const changed =
       cleaned.is_active !== job.is_active ||
       cleaned.title !== job.title ||
@@ -110,6 +115,45 @@ export async function GET(request: Request) {
     }
     cleanRecentJobs.push(cleaned);
   }
+
+
+  // 1b. Sample older active jobs to mark dead/closed requisitions (e.g. closed BrassRing reqs) as inactive
+  let livenessCheckedCount = 0;
+  let livenessExpiredCount = 0;
+  try {
+    const { data: sampleActive } = await admin
+      .from("verified_jobs")
+      .select("id, url, company, title")
+      .eq("is_active", true)
+      .order("last_verified_at", { ascending: true, nullsFirst: true })
+      .limit(20);
+
+    for (const item of sampleActive || []) {
+      if (!item?.id || !item?.url) continue;
+      livenessCheckedCount += 1;
+      const isDirect = isDirectJobLandingUrl(item.url, item.company || "", item.title || "");
+      if (!isDirect) {
+        const recoveredUrl = await findDirectJobUrl({
+          company: item.company,
+          title: item.title,
+        });
+        if (recoveredUrl) {
+          await admin.from("verified_jobs").update({ url: recoveredUrl, last_verified_at: new Date().toISOString() }).eq("id", item.id);
+          continue;
+        }
+        await admin.from("verified_jobs").update({ is_active: false }).eq("id", item.id);
+        livenessExpiredCount += 1;
+        continue;
+      }
+      const check = await verifyLiveJobStatus(item.url);
+      if (check.status === "CLOSED") {
+        await admin.from("verified_jobs").update({ is_active: false }).eq("id", item.id);
+        livenessExpiredCount += 1;
+      } else {
+        await admin.from("verified_jobs").update({ last_verified_at: new Date().toISOString() }).eq("id", item.id);
+      }
+    }
+  } catch {}
 
   // 2. Match clean active roles against Pro/Trial user alerts
   const { data: alerts } = await admin

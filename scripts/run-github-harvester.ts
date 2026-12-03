@@ -1,4 +1,57 @@
+import { createClient } from "@supabase/supabase-js";
 import { runPortfolioSync } from "../lib/atsPortfolioHarvester";
+import { isDirectJobLandingUrl, verifyLiveJobStatus, findDirectJobUrl } from "../lib/jobValidator";
+
+async function sweepStaleAndNonDirectJobs() {
+  const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!sbUrl || !sbKey) return;
+
+  const admin = createClient(sbUrl, sbKey);
+  const { data: candidates } = await admin
+    .from("verified_jobs")
+    .select("id, company, title, location, req_id, url")
+    .eq("is_active", true)
+    .order("last_verified_at", { ascending: true, nullsFirst: true })
+    .limit(120);
+
+  let checked = 0;
+  let recovered = 0;
+  let expired = 0;
+
+  for (const job of candidates || []) {
+    if (!job?.id || !job?.url) continue;
+    checked += 1;
+    const nowIso = new Date().toISOString();
+
+    if (!isDirectJobLandingUrl(job.url, job.company || "", job.title || "")) {
+      const fixedUrl = await findDirectJobUrl({
+        company: job.company,
+        title: job.title,
+        location: job.location,
+        reqId: job.req_id,
+      });
+      if (fixedUrl) {
+        await admin.from("verified_jobs").update({ url: fixedUrl, last_verified_at: nowIso }).eq("id", job.id);
+        recovered += 1;
+      } else {
+        await admin.from("verified_jobs").update({ is_active: false, last_verified_at: nowIso }).eq("id", job.id);
+        expired += 1;
+      }
+      continue;
+    }
+
+    const live = await verifyLiveJobStatus(job.url);
+    if (live.status === "CLOSED") {
+      await admin.from("verified_jobs").update({ is_active: false, last_verified_at: nowIso }).eq("id", job.id);
+      expired += 1;
+    } else {
+      await admin.from("verified_jobs").update({ last_verified_at: nowIso }).eq("id", job.id);
+    }
+  }
+
+  console.log("[GitHub Harvester] Liveness & URL recovery sweep:", { checked, recovered, expired });
+}
 
 async function main() {
   console.log("[GitHub Harvester] Starting full ATS portfolio sync (limit=25, discoverFromJobs=true)...");
@@ -8,6 +61,9 @@ async function main() {
     engine: "github_actions",
   });
   console.log(JSON.stringify(result, null, 2));
+
+  await sweepStaleAndNonDirectJobs();
+
   if (!result.ok) {
     process.exitCode = 1;
   }
