@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import {
@@ -8,8 +8,9 @@ import {
   normalizeWorkStatusValue,
   FULL_PREFS_STORAGE_KEY,
   DEFAULT_CONTAINS_KEYWORDS,
-  ExtendedFilterPrefs,
+  type ExtendedFilterPrefs,
 } from "@/lib/titleExpansion";
+import { writeStoredPreferences } from "@/lib/unifiedCatalog";
 
 const POPULAR_ROLES = [
   "Project Manager",
@@ -67,6 +68,7 @@ export default function PreferencesPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const expandedPreview = useMemo(
@@ -201,7 +203,8 @@ export default function PreferencesPage() {
     };
 
     try {
-      localStorage.setItem(FULL_PREFS_STORAGE_KEY, JSON.stringify(fullPayload));
+      writeStoredPreferences(fullPayload);
+      setSavedBanner("Preferences saved locally.");
 
       const res = await fetch("/api/preferences", {
         method: "POST",
@@ -258,6 +261,11 @@ export default function PreferencesPage() {
           </p>
         </div>
 
+        {savedBanner && (
+          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-200">
+            {savedBanner}
+          </div>
+        )}
         {error && (
           <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-xl">
             {error}

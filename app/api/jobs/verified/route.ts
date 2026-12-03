@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { deduplicateJobRows, type DeduplicableJob } from "@/lib/jobDeduplication";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json(data || [], {
+  const deduped = deduplicateJobRows((data || []) as unknown as DeduplicableJob[]);
+  return NextResponse.json(deduped, {
     headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" }
   });
 }
