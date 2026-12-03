@@ -8,12 +8,30 @@ async function sweepStaleAndNonDirectJobs() {
   if (!sbUrl || !sbKey) return;
 
   const admin = createClient(sbUrl, sbKey);
-  const { data: candidates } = await admin
-    .from("verified_jobs")
-    .select("id, company, title, location, req_id, url")
-    .eq("is_active", true)
-    .order("last_verified_at", { ascending: true, nullsFirst: true })
-    .limit(120);
+  const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const [{ data: recentBatch }, { data: oldestBatch }] = await Promise.all([
+    admin
+      .from("verified_jobs")
+      .select("id, company, title, location, req_id, url")
+      .eq("is_active", true)
+      .gte("first_seen_at", sevenDaysAgoIso)
+      .order("last_verified_at", { ascending: true, nullsFirst: true })
+      .limit(60),
+    admin
+      .from("verified_jobs")
+      .select("id, company, title, location, req_id, url")
+      .eq("is_active", true)
+      .order("last_verified_at", { ascending: true, nullsFirst: true })
+      .limit(70),
+  ]);
+  const seenIds = new Set<string>();
+  const candidates = [...(recentBatch || []), ...(oldestBatch || [])]
+    .filter((r) => {
+      if (!r?.id || seenIds.has(r.id)) return false;
+      seenIds.add(r.id);
+      return true;
+    })
+    .slice(0, 120);
 
   let checked = 0;
   let recovered = 0;
