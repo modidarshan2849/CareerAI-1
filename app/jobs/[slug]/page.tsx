@@ -271,11 +271,36 @@ export default async function JobLeafPage({
       </nav>
 
       {isArchived && (
-        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
-          <p className="font-semibold">Expired Role</p>
-          <p className="mt-1 text-sm text-amber-800">
-            This role at {company} has expired. Browse relevant open roles below or search active listings. Review the skill roadmap below or explore active similar roles.
-          </p>
+        <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800 mr-2">Expired Role</span>
+              <span className="font-bold text-slate-900">This role at {company} has expired — apply to relevant open roles below:</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/dashboard?tailor=${encodeURIComponent(String(job.id))}`} className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
+                Tailor ATS Resume
+              </Link>
+              <Link href={`/dashboard?applied=${encodeURIComponent(String(job.id))}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                Mark Applied
+              </Link>
+            </div>
+          </div>
+          {similarJobs.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+              {similarJobs.map((sim) => (
+                <Link
+                  key={sim.id}
+                  href={`/jobs/${buildJobSlug(sim)}`}
+                  className="rounded-xl border border-amber-200 bg-white p-3 hover:border-indigo-400 transition block"
+                >
+                  <div className="text-[11px] font-bold text-indigo-600 truncate">{sim.company}</div>
+                  <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{sanitizeJobTitle(sim.title)}</div>
+                  <div className="text-[11px] text-slate-500 mt-1 truncate">{sim.location || "United States"}</div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

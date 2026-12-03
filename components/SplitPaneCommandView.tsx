@@ -397,11 +397,11 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                       <button type="button" disabled className="inline-flex items-center justify-center rounded-xl bg-slate-200 px-5 py-2.5 text-xs font-bold text-slate-500 cursor-not-allowed">
                         Expired Role
                       </button>
-                      <button type="button" disabled className="rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs font-bold text-slate-400 cursor-not-allowed">
+                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">
                         Tailor ATS Resume
                       </button>
-                      <button type="button" disabled className="rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs font-semibold text-slate-400 cursor-not-allowed">
-                        Mark Applied
+                      <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"}>
+                        {appliedMap[currentDetail.job.id] ? "Applied" : "Mark Applied"}
                       </button>
                     </>
                   ) : (
@@ -417,6 +417,29 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   )}
                 </div>
               </div>
+
+              {currentDetail.job.is_active === false && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-amber-950">This role is expired — open roles matching your queue:</span>
+                    <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Open Now</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {(items || []).filter((r: any) => r.job.is_active !== false && r.job.id !== currentDetail.job.id).slice(0, 4).map((r: any) => (
+                      <button
+                        key={r.job.id}
+                        type="button"
+                        onClick={() => onSelectJob(r)}
+                        className="text-left rounded-lg border border-amber-200/80 bg-white p-2.5 hover:border-indigo-400 transition"
+                      >
+                        <div className="text-[11px] font-bold text-indigo-700 truncate">{r.job.company}</div>
+                        <div className="text-xs font-bold text-slate-900 truncate">{r.job.title}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{r.job.location || "United States"}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
                 <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Compensation</span><span className="mt-0.5 block font-mono font-bold text-emerald-700">{resolvedSalary}</span></div>
