@@ -1128,6 +1128,13 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           setScopeToTargetTitles(true);
         }
         if (lp && !cancelled) {
+          if (typeof (lp as any).hide_green_card === "boolean") setHideGreenCard((lp as any).hide_green_card);
+          if (typeof (lp as any).hide_mandatory_masters === "boolean") setHideMandatoryMasters((lp as any).hide_mandatory_masters);
+          try {
+            const v32 = JSON.parse(localStorage.getItem("careerai_prefs_v32") || "{}");
+            if (typeof v32.hideGreenCard === "boolean") setHideGreenCard(v32.hideGreenCard);
+            if (typeof v32.hideMandatoryMasters === "boolean") setHideMandatoryMasters(v32.hideMandatoryMasters);
+          } catch {}
           if (typeof lp.min_salary === "number") setMinSalaryFloor(lp.min_salary);
           if (lp.zone) setZone(lp.zone);
           if (Array.isArray(lp.work_modes) && lp.work_modes.length === 1) {
@@ -1348,6 +1355,8 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     maxMiles?: number;
     targetTitlesText?: string;
     hideApplied?: boolean;
+    hideGreenCard?: boolean;
+    hideMandatoryMasters?: boolean;
   }) => {
     const remainingTitles = (next?.targetTitlesText ?? targetTitlesText)
       .split(",")
@@ -1366,7 +1375,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       minSalaryFloor: next?.minSalaryFloor ?? minSalaryFloor,
       maxMiles: next?.maxMiles ?? maxMiles,
       targetTitlesText: finalizedTitlesStr,
-      hideApplied: next?.hideApplied ?? hideApplied
+      hideApplied: next?.hideApplied ?? hideApplied,
+      hideGreenCard: next?.hideGreenCard ?? hideGreenCard,
+      hideMandatoryMasters: next?.hideMandatoryMasters ?? hideMandatoryMasters
     };
 
     if (payload.minSalaryFloor < 0 || payload.maxMiles < 0) {
@@ -1376,6 +1387,25 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
     try {
       localStorage.setItem("careerai_prefs_v32", JSON.stringify(payload));
+      try {
+        const existingFull = JSON.parse(localStorage.getItem(FULL_PREFS_STORAGE_KEY) || "{}");
+        const mergedFull = {
+          ...existingFull,
+          zone: payload.zone,
+          work_status: payload.workStatus,
+          min_salary: payload.minSalaryFloor,
+          max_miles: payload.maxMiles,
+          target_titles: remainingTitles,
+          hide_green_card: payload.hideGreenCard,
+          hide_mandatory_masters: payload.hideMandatoryMasters,
+        };
+        localStorage.setItem(FULL_PREFS_STORAGE_KEY, JSON.stringify(mergedFull));
+        void fetch("/api/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(mergedFull),
+        }).catch(() => {});
+      } catch {}
       setValidationMessage({
         type: "ok",
         text: remainingTitles.length > 0

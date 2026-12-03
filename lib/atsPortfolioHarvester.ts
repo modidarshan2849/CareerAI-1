@@ -1,6 +1,6 @@
 import { isValidJobMetadata } from "@/lib/jobValidator";
 import crypto from "node:crypto";
-import fs from "node:fs";
+import seedPortfolioJson from "@/data/ats-portfolio.json";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { decodeHtmlToCleanText, extractSalaryRangeFromText } from "@/lib/jobDescriptionExtractor";
@@ -162,7 +162,7 @@ export async function resolveCompanyAtsBoard(
 
 export async function harvestBoardJobs(
   company: PortfolioCompany
-): Promise<{ ok: boolean; jobs: HarvestedBoardJob[] }> {
+): Promise<{ ok: boolean; jobs: HarvestedBoardJob[]; error?: string }> {
   if (!company.board_slug || company.ats_provider === "unknown") {
     return { ok: false, jobs: [] };
   }
@@ -174,11 +174,17 @@ export async function harvestBoardJobs(
 
   try {
     if (company.ats_provider === "greenhouse") {
-      const res = await fetch(
+      let res = await fetch(
         `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?content=true&pay_transparency=true`,
-        { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(5500) }
-      );
-      if (!res.ok) return { ok: false, jobs: [] };
+        { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
+      ).catch(() => null);
+      if (!res || !res.ok) {
+        res = await fetch(
+          `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs`,
+          { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) }
+        ).catch(() => null);
+      }
+      if (!res || !res.ok) return { ok: false, jobs: [] };
       const data = await res.json().catch(() => null);
       const list = Array.isArray(data?.jobs) ? data.jobs : [];
       const jobs: HarvestedBoardJob[] = [];
@@ -349,8 +355,8 @@ export async function harvestBoardJobs(
       }
       return { ok: true, jobs };
     }
-  } catch {
-    return { ok: false, jobs: [] };
+  } catch (err: any) {
+    return { ok: false, jobs: [], error: err?.message || String(err) };
   }
 
   return { ok: false, jobs: [] };
@@ -387,8 +393,7 @@ function getServiceClient() {
 
 function loadSeedPortfolio(): PortfolioCompany[] {
   try {
-    const p = path.join(process.cwd(), "data", "ats-portfolio.json");
-    const raw = JSON.parse(fs.readFileSync(p, "utf8"));
+    const raw = seedPortfolioJson as any[];
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((r) => r?.company_name && r?.board_slug && r?.ats_provider)
@@ -431,6 +436,8 @@ export async function runPortfolioSync(options?: {
   const seedCompanies = loadSeedPortfolio();
   let queue: PortfolioCompany[] = [...seedCompanies];
 
+  let upsertError: string | null = null;
+
   if (tableAvailable) {
     if (seedCompanies.length > 0) {
       await sb
@@ -472,26 +479,28 @@ export async function runPortfolioSync(options?: {
       }
     }
 
-    const { data: unresolved } = await sb
-      .from("company_ats_portfolio")
-      .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active")
-      .eq("is_active", true)
-      .eq("ats_provider", "unknown")
-      .limit(6);
-
-    for (const u of unresolved || []) {
-      const resolved = await resolveCompanyAtsBoard(u.company_name);
-      await sb
+    if (discoverFromJobs) {
+      const { data: unresolved } = await sb
         .from("company_ats_portfolio")
-        .update({
-          ats_provider: resolved.provider,
-          board_slug: resolved.slug,
-          last_synced_at: new Date().toISOString(),
-        })
-        .eq("company_key", u.company_key);
+        .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active")
+        .eq("is_active", true)
+        .eq("ats_provider", "unknown")
+        .limit(3);
+
+      for (const u of unresolved || []) {
+        const resolved = await resolveCompanyAtsBoard(u.company_name);
+        await sb
+          .from("company_ats_portfolio")
+          .update({
+            ats_provider: resolved.provider,
+            board_slug: resolved.slug,
+            last_synced_at: new Date().toISOString(),
+          })
+          .eq("company_key", u.company_key);
+      }
     }
 
-    const { data: resolvedRows } = await sb
+    const { data: resolvedRows, error: resolvedErr } = await sb
       .from("company_ats_portfolio")
       .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active")
       .eq("is_active", true)
@@ -501,24 +510,29 @@ export async function runPortfolioSync(options?: {
 
     if (resolvedRows && resolvedRows.length > 0) {
       queue = resolvedRows as PortfolioCompany[];
+    } else if (resolvedErr) {
+      upsertError = `portfolio_query: ${resolvedErr.message}`;
     }
   }
 
   let companiesSynced = 0;
   let jobsUpserted = 0;
   let jobsPruned = 0;
-  let upsertError: string | null = null;
+  const attempted: Array<{ company: string; provider: string; slug: string | null; ok: boolean; rawJobs: number; matchingJobs: number; error?: string }> = [];
   const nowIso = new Date().toISOString();
 
   for (const company of queue.slice(0, companiesLimit)) {
-    const { ok, jobs } = await harvestBoardJobs(company);
+    const { ok, jobs, error: harvestErr } = await harvestBoardJobs(company);
     if (tableAvailable) {
       await sb
         .from("company_ats_portfolio")
         .update({ last_synced_at: nowIso })
         .eq("company_key", company.company_key);
     }
-    if (!ok) continue;
+    if (!ok) {
+      attempted.push({ company: company.company_name, provider: company.ats_provider, slug: company.board_slug, ok: false, rawJobs: 0, matchingJobs: 0, error: harvestErr || "non-200 or empty" });
+      continue;
+    }
 
     companiesSynced += 1;
 
@@ -530,39 +544,72 @@ export async function runPortfolioSync(options?: {
       return ROLE_FILTER_RX.test(j.title);
     });
 
+    attempted.push({ company: company.company_name, provider: company.ats_provider, slug: company.board_slug, ok: true, rawJobs: jobs.length, matchingJobs: matching.length });
     const liveUrls = new Set(matching.map((m) => m.url.trim()));
 
-    if (matching.length > 0) {
-      const rowsToUpsert = matching.slice(0, 35).map((m) => {
-        const isRemote = /remote/i.test(`${m.title} ${m.location}`);
-        return {
-          id: crypto.randomUUID(),
-          req_id: extractExternalReqId(m.url, m.external_id),
-          title: m.title,
-          company: m.company,
-          location: m.location,
-          url: m.url,
-          score: 88,
-          is_remote: isRemote,
-          work_mode: isRemote ? "Remote" : "Hybrid",
-          sponsorship_code: "NOT_SPECIFIED",
-          description: m.description,
-          salary_range: m.salary_range,
-          source: m.source,
-          is_active: true,
-          applied: false,
-          first_seen_at: nowIso,
-          last_verified_at: nowIso,
-        };
-      });
+    const { data: existingActiveForCompany } = await sb
+      .from("verified_jobs")
+      .select("id, url, title, location, req_id")
+      .eq("is_active", true)
+      .ilike("company", company.company_name)
+      .limit(500);
 
-      const { error: upErr } = await sb
-        .from("verified_jobs")
-        .upsert(rowsToUpsert, { onConflict: "url", ignoreDuplicates: false });
-      if (upErr) {
-        upsertError = upErr.message;
-      } else {
-        jobsUpserted += rowsToUpsert.length;
+    const existingUrlSet = new Set((existingActiveForCompany || []).map((r) => String(r?.url || "").trim().toLowerCase()));
+    const existingReqIdSet = new Set((existingActiveForCompany || []).map((r) => String(r?.req_id || "").trim().toLowerCase()).filter(Boolean));
+    const existingTitleLocSet = new Set(
+      (existingActiveForCompany || []).map(
+        (r) => `${String(r?.title || "").trim().toLowerCase()}::${String(r?.location || "").trim().toLowerCase()}`
+      )
+    );
+
+    if (matching.length > 0) {
+      const seenBatchKeys = new Set<string>();
+      const rowsToUpsert = matching
+        .filter((m) => {
+          const u = String(m.url || "").trim().toLowerCase();
+          const tlKey = `${String(m.title || "").trim().toLowerCase()}::${String(m.location || "").trim().toLowerCase()}`;
+          if (seenBatchKeys.has(tlKey)) return false;
+          // If this exact URL already exists, allow upsert to refresh last_verified_at;
+          // if a different URL has the same title+location for this company, skip to prevent duplicates.
+          const reqKey = extractExternalReqId(m.url, m.external_id).trim().toLowerCase();
+          if (!existingUrlSet.has(u) && existingTitleLocSet.has(tlKey)) return false;
+          if (!existingUrlSet.has(u) && reqKey && existingReqIdSet.has(reqKey)) return false;
+          seenBatchKeys.add(tlKey);
+          return true;
+        })
+        .slice(0, 35)
+        .map((m) => {
+          const isRemote = /remote/i.test(`${m.title} ${m.location}`);
+          return {
+            id: crypto.randomUUID(),
+            req_id: extractExternalReqId(m.url, m.external_id),
+            title: m.title,
+            company: m.company,
+            location: m.location,
+            url: m.url,
+            score: 88,
+            is_remote: isRemote,
+            work_mode: isRemote ? "Remote" : "Hybrid",
+            sponsorship_code: "NOT_SPECIFIED",
+            description: m.description,
+            salary_range: m.salary_range,
+            source: m.source,
+            is_active: true,
+            applied: false,
+            first_seen_at: nowIso,
+            last_verified_at: nowIso,
+          };
+        });
+
+      if (rowsToUpsert.length > 0) {
+        const { error: upErr } = await sb
+          .from("verified_jobs")
+          .upsert(rowsToUpsert, { onConflict: "url", ignoreDuplicates: false });
+        if (upErr) {
+          upsertError = upErr.message;
+        } else {
+          jobsUpserted += rowsToUpsert.length;
+        }
       }
     }
 
@@ -598,6 +645,8 @@ export async function runPortfolioSync(options?: {
     companiesSynced,
     jobsUpserted,
     jobsPruned,
+    queueCount: queue.length,
+    attempted,
     ...(upsertError ? { error: upsertError } : {}),
   };
 }
