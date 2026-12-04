@@ -91,65 +91,99 @@ async function runInvariantCanaryCheck() {
 }
 
 
-async function syncPfgJibePortfolio() {
+
+async function syncJibeBoardAllPages(opts: {
+  apiBaseUrl: string;
+  companyName: string;
+  idPrefix: string;
+  sourceLabel: string;
+  buildJobUrl: (slug: string, d: any) => string;
+  defaultLocation: string;
+}) {
   const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   if (!sbUrl || !sbKey) return;
 
   const headers = { apikey: sbKey, Authorization: "Bearer " + sbKey, "Content-Type": "application/json" };
   const seen = new Map<string, any>();
-  const queries = [
-    "https://mycareer.performancefoodservice.com/api/jobs?keywords=analyst&limit=100&page=1",
-    "https://mycareer.performancefoodservice.com/api/jobs?keywords=data&limit=100&page=1",
-    "https://mycareer.performancefoodservice.com/api/jobs?keywords=finance&limit=100&page=1",
-    "https://mycareer.performancefoodservice.com/api/jobs?keywords=richmond&limit=100&page=1",
-    "https://mycareer.performancefoodservice.com/api/jobs?limit=100&page=1",
-  ];
+  let maxPages = 1;
 
-  for (const qUrl of queries) {
+  for (let pg = 1; pg <= maxPages; pg++) {
     try {
-      const res = await fetch(qUrl, { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" } });
-      if (!res.ok) continue;
+      const res = await fetch(`${opts.apiBaseUrl}?limit=100&page=${pg}`, {
+        headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
+      });
+      if (!res.ok) break;
       const json = await res.json();
+      if (pg === 1) {
+        const totalCount = Number(json?.totalCount ?? json?.total ?? 0);
+        if (totalCount > 0) maxPages = Math.min(30, Math.ceil(totalCount / 100));
+      }
       const list = Array.isArray(json?.jobs) ? json.jobs : [];
+      if (list.length === 0) break;
       for (const item of list) {
         const d = item?.data || item;
         const slug = String(d?.slug || d?.req_id || d?.id || "").trim();
         const title = String(d?.title || "").trim();
         if (slug && title && !seen.has(slug)) seen.set(slug, d);
       }
-    } catch {}
+    } catch {
+      break;
+    }
   }
 
   let upserted = 0;
+  let skippedNonDirect = 0;
+  const liveIds = new Set<string>();
   const nowIso = new Date().toISOString();
+
   for (const [slug, d] of seen.entries()) {
-    const cleanUrl = `https://mycareer.performancefoodservice.com/performancefoodservice/jobs/${encodeURIComponent(slug)}`;
-    const location = [String(d?.city || "").trim(), String(d?.state || "").trim()].filter(Boolean).join(", ") || String(d?.short_location || "Richmond, VA").trim();
-    const rawDesc = String(d?.description || d?.qualifications || d?.responsibilities || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const id = `${opts.idPrefix}-${slug.toLowerCase()}`.slice(0, 100);
+    const cleanUrl = opts.buildJobUrl(slug, d);
+    const title = String(d.title).trim();
+
+    if (!isDirectJobLandingUrl(cleanUrl, opts.companyName, title)) {
+      skippedNonDirect += 1;
+      continue;
+    }
+
+    const location =
+      [String(d?.city || "").trim(), String(d?.state || "").trim(), String(d?.country || "").trim()]
+        .filter(Boolean)
+        .join(", ") ||
+      String(d?.short_location || d?.location_name || opts.defaultLocation).trim();
+    const rawDesc = String(d?.description || d?.qualifications || d?.responsibilities || "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
 
     const cleanRow = sanitizeAndValidateJob({
-      id: `pfg-jibe-${slug.toLowerCase()}`,
+      id,
       req_id: String(d?.req_id || slug),
-      company: "Performance Food Group",
-      title: String(d.title).trim(),
+      company: opts.companyName,
+      title,
       location,
-      work_mode: /remote/i.test(`${d.title} ${location} ${rawDesc}`) ? "Remote" : /hybrid/i.test(`${d.title} ${location} ${rawDesc}`) ? "Hybrid" : "On-site",
+      work_mode: /remote/i.test(`${title} ${location} ${rawDesc}`)
+        ? "Remote"
+        : /hybrid/i.test(`${title} ${location} ${rawDesc}`)
+        ? "Hybrid"
+        : "On-site",
       url: cleanUrl,
-      source: "ATS Portfolio (Performance Food Group)",
+      source: opts.sourceLabel,
       job_type: String(d?.employment_type || "").trim() || null,
       description: rawDesc,
       is_active: true,
     });
 
     if (!cleanRow.is_active) continue;
+    liveIds.add(id);
 
     const upsertRes = await fetch(`${sbUrl}/rest/v1/verified_jobs?on_conflict=id`, {
       method: "POST",
       headers: { ...headers, Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify([{
         ...cleanRow,
-        slug: `${cleanRow.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-performance-food-group-${slug.toLowerCase()}`.slice(0, 120),
+        slug: `${cleanRow.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${opts.idPrefix}-${slug.toLowerCase()}`.slice(0, 120),
         first_seen_at: nowIso,
         last_verified_at: nowIso,
       }]),
@@ -157,7 +191,54 @@ async function syncPfgJibePortfolio() {
     if (upsertRes.ok) upserted += 1;
   }
 
-  console.log("[GitHub Harvester] Synced PFG Jibe portfolio:", { discovered: seen.size, upserted });
+  // Deactivate any previously active rows for this prefix that are no longer present in the live feed
+  let deactivated = 0;
+  if (liveIds.size > 0) {
+    const activeRes = await fetch(
+      `${sbUrl}/rest/v1/verified_jobs?select=id&id=ilike.${encodeURIComponent(opts.idPrefix + "-*")}&is_active=eq.true&limit=5000`,
+      { headers }
+    );
+    const activeRows = activeRes.ok ? await activeRes.json() : [];
+    for (const row of Array.isArray(activeRows) ? activeRows : []) {
+      if (row?.id && !liveIds.has(String(row.id))) {
+        const patchRes = await fetch(`${sbUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(String(row.id))}`, {
+          method: "PATCH",
+          headers: { ...headers, Prefer: "return=minimal" },
+          body: JSON.stringify({ is_active: false, last_verified_at: nowIso }),
+        });
+        if (patchRes.ok) deactivated += 1;
+      }
+    }
+  }
+
+  console.log(`[GitHub Harvester] ${opts.companyName} full sync:`, {
+    discovered: seen.size,
+    upserted,
+    skippedNonDirect,
+    deactivatedMissingFromFeed: deactivated,
+  });
+}
+
+async function syncPfgJibePortfolio() {
+  await syncJibeBoardAllPages({
+    apiBaseUrl: "https://mycareer.performancefoodservice.com/api/jobs",
+    companyName: "Performance Food Group",
+    idPrefix: "pfg-jibe",
+    sourceLabel: "ATS Portfolio (Performance Food Group)",
+    buildJobUrl: (slug) => `https://mycareer.performancefoodservice.com/performancefoodservice/jobs/${encodeURIComponent(slug)}`,
+    defaultLocation: "Richmond, VA",
+  });
+}
+
+async function syncSpGlobalJibePortfolio() {
+  await syncJibeBoardAllPages({
+    apiBaseUrl: "https://careers.spglobal.com/api/jobs",
+    companyName: "S&P Global",
+    idPrefix: "spgi",
+    sourceLabel: "ATS Portfolio (S&P Global)",
+    buildJobUrl: (slug) => `https://careers.spglobal.com/jobs/${encodeURIComponent(slug)}`,
+    defaultLocation: "New York, NY",
+  });
 }
 
 async function main() {
@@ -170,6 +251,7 @@ async function main() {
   console.log(JSON.stringify(result, null, 2));
 
   await syncPfgJibePortfolio();
+  await syncSpGlobalJibePortfolio();
   await sweepStaleAndNonDirectJobs();
   await runInvariantCanaryCheck();
 
