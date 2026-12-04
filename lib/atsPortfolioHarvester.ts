@@ -98,7 +98,7 @@ export function inferAtsFromUrl(rawUrl?: string | null): { provider: AtsProvider
 
 async function probeGreenhouseSlug(slug: string): Promise<boolean> {
   try {
-    const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs`, {
+    const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs?content=true&pay_transparency=true`, {
       headers: { "User-Agent": UA, Accept: "application/json" },
       signal: AbortSignal.timeout(3000),
     });
@@ -182,7 +182,7 @@ export async function harvestBoardJobs(
       ).catch(() => null);
       if (!res || !res.ok) {
         res = await fetch(
-          `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs`,
+          `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?content=true&pay_transparency=true`,
           { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) }
         ).catch(() => null);
       }

@@ -1,4 +1,4 @@
-import { inferJobType, inferSponsorshipStatus } from "@/lib/jobHygiene";
+import { inferJobType, inferSponsorshipStatus, normalizeWorkMode } from "@/lib/jobHygiene";
 import { hydrateFromKnownApis } from "@/lib/hydrateJobDetails";
 import { isValidJobMetadata, resolveLinkedInRowToDirectAts, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { NextRequest, NextResponse } from "next/server";
@@ -327,15 +327,18 @@ export async function POST(req: NextRequest) {
               .eq("id", item.id);
             if (!closeErr) liveClosedIds.push(item.id);
           } else if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
-            const extractedSalary = !item.salary_range ? extractHydrationSalary(outcome.description) : null;
+            const isMissingSalBatch = !item.salary_range || /^(salary not disclosed|not available|not specified|n\/a|none|salary not listed)$/i.test(String(item.salary_range).trim());
+            const extractedSalary = isMissingSalBatch ? extractHydrationSalary(outcome.description) : null;
             const inferredType = inferJobType(null, item.title, outcome.description);
             const inferredSponsor = inferSponsorshipStatus(null, item.title, outcome.description, null);
+            const inferredMode = normalizeWorkMode(null, item.title, outcome.description.slice(0, 600));
             const { error: updErr } = await supabase
               .from("verified_jobs")
               .update({
                 description: outcome.description,
                 job_type: inferredType,
                 sponsorship_status: inferredSponsor,
+                work_mode: inferredMode,
                 last_verified_at: new Date().toISOString(),
                 ...(extractedSalary ? { salary_range: extractedSalary } : {}),
               })

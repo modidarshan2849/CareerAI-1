@@ -92,17 +92,17 @@ export function inferJobType(
   title?: string | null,
   description?: string | null
 ): "Full-time" | "Part-time" | "Contract" | "Internship" {
-  const cur = (currentType || "").trim();
-  if (/^intern/i.test(cur)) return "Internship";
-  if (/^contract|^c2c|^w2|^temp/i.test(cur)) return "Contract";
-  if (/^part[-\s]?time/i.test(cur)) return "Part-time";
-  if (/^full[-\s]?time/i.test(cur)) return "Full-time";
-
   const t = (title || "").trim();
   const d = (description || "").slice(0, 3000);
   if (/\b(intern|internship|co-op|summer\s+analyst|student\s+trainee)\b/i.test(t)) return "Internship";
-  if (/\b(contract|contractor|c2c|corp-to-corp|w2\s+contract|1099|temporary)\b/i.test(t)) return "Contract";
+  if (/\b(contract|contractor|c2c|corp-to-corp|w2\s+contract|1099|temp|temporary)\b/i.test(t)) return "Contract";
   if (/\bpart[-\s]?time\b/i.test(t)) return "Part-time";
+
+  const cur = (currentType || "").trim();
+  if (/^intern/i.test(cur)) return "Internship";
+  if (/^contract|^c2c|^w2|^temp/i.test(cur)) return "Contract";
+  if (/^part[-\s]?time\b/i.test(cur)) return "Part-time";
+  if (/^full[-\s]?time/i.test(cur)) return "Full-time";
 
   if (/\b(employment\s+type|job\s+type|schedule)\s*[:\-]?\s*part[-\s]?time\b/i.test(d)) return "Part-time";
   if (/\b(employment\s+type|job\s+type|contract\s+duration)\s*[:\-]?\s*(contract|temporary)\b/i.test(d)) return "Contract";
@@ -148,6 +148,20 @@ export function extractWorkdaySlugTitle(url?: string | null): string | null {
   }
 }
 
+export function normalizeWorkMode(
+  currentMode?: string | null,
+  title?: string | null,
+  location?: string | null
+): "Remote" | "Hybrid" | "On-site" {
+  const t = (title || "").trim();
+  const loc = (location || "").trim();
+  const cur = (currentMode || "").trim();
+  if (/\bremote\b/i.test(t) && !/\bhybrid\b/i.test(t)) return "Remote";
+  if (/^remote$/i.test(cur) || /\b(100%\s*remote|fully\s*remote|remote\s*-\s*us|united states\s*\(remote\))\b/i.test(`${cur} ${loc}`)) return "Remote";
+  if (/hybrid/i.test(`${cur} ${t} ${loc}`)) return "Hybrid";
+  return "On-site";
+}
+
 export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
   if (isInvalidOrMismatchedJobUrl(job)) {
     return { ...job, is_active: false };
@@ -166,6 +180,7 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
   const cleanSalary = extractOrFallbackSalary(job.salary_range, job.description);
   const cleanJobType = inferJobType(job.job_type, cleanTitle, job.description);
   const cleanSponsorship = inferSponsorshipStatus(job.sponsorship_status, cleanTitle, job.description, job.source);
+  const cleanWorkMode = normalizeWorkMode(job.work_mode, cleanTitle, job.location);
 
   let cleanDescription = (job.description || "").trim();
   if (cleanDescription.length < 40) {
@@ -181,6 +196,7 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
     salary_range: cleanSalary,
     job_type: cleanJobType,
     sponsorship_status: cleanSponsorship,
+    work_mode: cleanWorkMode,
     description: cleanDescription,
   };
 }

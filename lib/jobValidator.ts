@@ -312,6 +312,7 @@ export function isDirectJobLandingUrl(rawUrl: string, company = "", resultTitle 
     const full = rawUrl.toLowerCase();
 
     if (STRICT_BLOCKED_HOSTS_RX.test(full)) return false;
+    if (/\/login(?:[/?#]|$)/i.test(path)) return false;
     if (host.endsWith("usajobs.gov") && /\/job\/\d+/i.test(path)) return true;
     if (u.searchParams.get("gh_jid") && /^\d+$/.test(u.searchParams.get("gh_jid") || "")) return true;
     if (GENERIC_LANDING_PATH_RX.test(path)) return false;
