@@ -736,5 +736,53 @@
     "board_slug": "cookunity",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-02T20:43:01.298Z"
+  },
+  {
+    "company_name": "Wealthfront",
+    "board_slug": "wealthfront",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-04T07:19:48.449Z"
+  },
+  {
+    "company_name": "Madhive",
+    "board_slug": "madhive",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-04T07:19:48.449Z"
+  },
+  {
+    "company_name": "Rubrik",
+    "board_slug": "rubrik",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-04T07:19:48.449Z"
+  },
+  {
+    "company_name": "Crusoe",
+    "board_slug": "crusoe",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-04T07:19:48.955Z"
+  },
+  {
+    "company_name": "Duolingo",
+    "board_slug": "duolingo",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-04T07:19:48.955Z"
+  },
+  {
+    "company_name": "Fingerprint",
+    "board_slug": "fingerprint",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-04T07:19:48.955Z"
+  },
+  {
+    "company_name": "Upstart",
+    "board_slug": "upstart",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-04T07:19:49.477Z"
+  },
+  {
+    "company_name": "SpaceX",
+    "board_slug": "spacex",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-04T07:19:49.477Z"
   }
 ]
