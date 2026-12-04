@@ -156,6 +156,35 @@ async function hydratePendingDescriptionsBatch() {
   });
 }
 
+async function pingIndexNow() {
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+  const host = new URL(siteUrl).hostname;
+  const key = "careerai7f8e9d2c4b6a1039584726150983";
+  try {
+    const res = await fetch("https://api.indexnow.org/indexnow", {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({
+        host,
+        key,
+        keyLocation: `${siteUrl}/${key}.txt`,
+        urlList: [
+          `${siteUrl}/`,
+          `${siteUrl}/companies`,
+          `${siteUrl}/search`,
+          `${siteUrl}/roles/data-analyst`,
+          `${siteUrl}/roles/data-engineer`,
+          `${siteUrl}/locations/remote`,
+          `${siteUrl}/visa/h1b-sponsorship`,
+        ],
+      }),
+    });
+    console.log(`[IndexNow] Submitted core hubs -> HTTP ${res.status}`);
+  } catch (err: any) {
+    console.warn(`[IndexNow] Non-blocking ping error: ${err?.message || err}`);
+  }
+}
+
 async function runInvariantCanaryCheck() {
   const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
@@ -382,6 +411,7 @@ async function main() {
   await sweepStaleAndNonDirectJobs();
   await hydratePendingDescriptionsBatch();
   await runInvariantCanaryCheck();
+  await pingIndexNow();
 
   if (!result.ok) {
     process.exitCode = 1;

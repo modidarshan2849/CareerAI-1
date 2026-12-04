@@ -16,8 +16,22 @@ jobs:
       - name: Trigger Job Ingestion (Offloaded to Plan B)
         run: echo "Job ingestion offloaded to .github/workflows/ingest-plan-b.yml"
       - name: Trigger Pro Alert & Hygiene Sync
+        env:
+          BASE_URL: ${{ secrets.SITE_URL || 'https://careerai.careerai-intel.workers.dev' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron/sync-jobs"
+          TARGET="${BASE_URL%/}/api/cron/sync-jobs"
+          code=$(curl -sS -o /tmp/sync_jobs.json -w "%{http_code}" --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${CRON_SECRET}" "$TARGET")
+          cat /tmp/sync_jobs.json
+          echo ""
+          test "$code" = "200" || (echo "sync-jobs returned HTTP $code" && exit 1)
       - name: Trigger Pro Job Alert Digest
+        env:
+          BASE_URL: ${{ secrets.SITE_URL || 'https://careerai.careerai-intel.workers.dev' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.SITE_URL }}/api/cron/daily-digest?hours=24"
+          TARGET="${BASE_URL%/}/api/cron/daily-digest?hours=24"
+          code=$(curl -sS -o /tmp/daily_digest.json -w "%{http_code}" --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${CRON_SECRET}" "$TARGET")
+          cat /tmp/daily_digest.json
+          echo ""
+          test "$code" = "200" || (echo "daily-digest returned HTTP $code" && exit 1)

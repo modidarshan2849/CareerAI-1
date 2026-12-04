@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { buildJobSlug, extractJobIdFromSlug, sanitizeJobTitle } from "@/lib/jobSlug";
+import { buildCompanySlug, buildJobSlug, extractJobIdFromSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { extractJobSkillsAndCourses } from "@/lib/courseRecommendations";
 import { AdSlot } from "@/components/AdSlot";
 
@@ -172,7 +172,8 @@ export async function generateMetadata({
   const isArchived = job.is_active === false;
   const canonical = `${siteUrl}/jobs/${buildJobSlug(job)}`;
 
-  const title = `${cleanTitle} at ${company}${isArchived ? " (Archived)" : ""}`;
+  const ctrMeta = [job.salary_range && !/not disclosed/i.test(job.salary_range) ? job.salary_range : null, job.work_mode || null].filter(Boolean).join(" • ");
+  const title = `${cleanTitle} at ${company}${ctrMeta ? ` (${ctrMeta})` : ""}${isArchived ? " (Closed)" : ""}`;
   const salarySnippet = job.salary_range ? ` • ${job.salary_range}` : "";
   const description = `${cleanTitle} at ${company} (${location}${salarySnippet}). Verified direct ATS posting with visa/clearance signals and skill-gap roadmap.`;
 
@@ -354,7 +355,7 @@ export default async function JobLeafPage({
               <div>
                 <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{cleanTitle}</h1>
                 <p className="mt-1 text-base font-medium text-slate-600">
-                  {company} • {location}
+                  <Link href={`/companies/${buildCompanySlug(company)}`} className="text-indigo-600 hover:underline font-semibold">{company}</Link> • {location}
                 </p>
               </div>
               {!isArchived && applyUrl && (
