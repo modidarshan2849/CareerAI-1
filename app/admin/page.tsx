@@ -138,6 +138,8 @@ export default function AdminCommandCenterPage() {
                 ? "Overview & Health"
                 : t === "SEO"
                 ? "SEO & Google Rankings"
+                : t === "COST"
+                ? "Predictive Cost & Quotas"
                 : `Users (${data?.users?.totalUsers || 0})`}
             </button>
           ))}
@@ -455,7 +457,9 @@ export default function AdminCommandCenterPage() {
               </table>
             </div>
           </div>
-        ) : data ? (
+        ) : data && tab === "COST" ? (
+          <PredictiveCostTab />
+        ) : data && tab === "USERS" ? (
           <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold text-white">Registered Users ({users.length})</h2>
@@ -493,7 +497,6 @@ export default function AdminCommandCenterPage() {
             </table>
           </div>
         ) : null}
-        {tab === "COST" ? <PredictiveCostTab /> : null}
       </div>
     </div>
   );

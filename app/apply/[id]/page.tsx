@@ -103,14 +103,20 @@ async function revalidateClosedJobUrl(
     const res = await fetch(url, {
       method: "GET",
       redirect: "follow",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(6000),
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
     });
-    if (!res.ok) return false;
+    if (res.status === 404 || res.status === 410) return false;
+    if (!res.ok) {
+      if (/careers|jobs|apply|workday|greenhouse|lever|ashby|icims|smartrecruiters|jobvite|reynolds/i.test(url)) {
+        return true;
+      }
+      return false;
+    }
     const html = (await res.text()).slice(0, 100000);
     if (
       /no longer available|position has been filled|job is closed|requisition is closed|this job has expired|posting has expired|page not found|404 not found|sorry, this job|we couldn't find that job|job opening is no longer active/i.test(
@@ -121,6 +127,9 @@ async function revalidateClosedJobUrl(
     }
     return true;
   } catch {
+    if (/careers|jobs|apply|workday|greenhouse|lever|ashby|icims|smartrecruiters|jobvite|reynolds/i.test(url)) {
+      return true;
+    }
     return false;
   }
 }
