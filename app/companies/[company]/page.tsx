@@ -87,23 +87,43 @@ export default async function CompanyHubPage({
         <span className="text-slate-800">{displayName}</span>
       </nav>
 
-      <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-            {displayName} Careers &amp; Open Roles
-          </h1>
-          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-800">
+      <header className="rounded-2xl border border-slate-800 bg-slate-950 p-6 sm:p-7 text-white shadow-sm space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+              Direct ATS Employer Hub
+            </p>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {displayName} Careers &amp; Open Roles
+            </h1>
+            <p className="text-sm text-slate-300 max-w-2xl">
+              Verified direct-employer requisitions at {displayName} with live ATS status, compensation transparency, and one-click apply gateway.
+            </p>
+          </div>
+          <span className="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-1.5 text-xs font-bold text-emerald-300">
             {jobs.length} Verified Active Roles
           </span>
         </div>
-        <p className="text-sm text-slate-600">
-          Direct Applicant Tracking System openings at {displayName} — {remoteCount} Remote roles and {salaryDisclosedCount} listings with disclosed compensation.
-        </p>
+        <div className="grid grid-cols-3 gap-3 pt-1 max-w-lg text-xs">
+          <div className="rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2.5">
+            <div className="text-slate-400 font-medium">Active Roles</div>
+            <div className="text-base font-extrabold text-white font-mono mt-0.5">{jobs.length}</div>
+          </div>
+          <div className="rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2.5">
+            <div className="text-slate-400 font-medium">Remote Ready</div>
+            <div className="text-base font-extrabold text-indigo-300 font-mono mt-0.5">{remoteCount}</div>
+          </div>
+          <div className="rounded-xl bg-slate-900 border border-slate-800 px-3.5 py-2.5">
+            <div className="text-slate-400 font-medium">Pay Disclosed</div>
+            <div className="text-base font-extrabold text-emerald-300 font-mono mt-0.5">{salaryDisclosedCount}</div>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2 pt-1 text-xs">
-          <Link href="/roles/data-analyst" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700 hover:border-indigo-400">Data Analyst Jobs</Link>
-          <Link href="/roles/data-engineer" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700 hover:border-indigo-400">Data Engineer Jobs</Link>
-          <Link href="/locations/remote" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700 hover:border-indigo-400">Remote US Jobs</Link>
-          <Link href="/visa/h1b-sponsorship" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700 hover:border-indigo-400">H1B &amp; Visa Sponsorship</Link>
+          <Link href="/roles/data-analyst" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">Data Analyst Jobs</Link>
+          <Link href="/roles/data-engineer" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">Data Engineer Jobs</Link>
+          <Link href="/salaries/data-analyst" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">Salary Benchmarks</Link>
+          <Link href="/skills/sql" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">SQL &amp; Warehouse Roles</Link>
+          <Link href="/visa/h1b-sponsorship" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">H1B &amp; Visa Sponsorship</Link>
         </div>
       </header>
 

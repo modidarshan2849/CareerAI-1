@@ -50,6 +50,17 @@ export async function GET(request: Request) {
           body: JSON.stringify({ ref: "main" }),
         }).catch(() => {});
         watchdogStatus = `auto_healed_via_github_${staleMinutes}m`;
+        if (staleMinutes >= 120) {
+          await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/ingest-plan-b.yml/dispatches`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${ghPat}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "CareerAI-Watchdog/1.0",
+            },
+            body: JSON.stringify({ ref: "main" }),
+          }).catch(() => {});
+        }
       }
     }
 

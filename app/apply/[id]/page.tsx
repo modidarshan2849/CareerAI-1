@@ -92,6 +92,34 @@ function inferFromIdentifier(rawId: string): {
   return { title, company, keyword, reqId };
 }
 
+async function revalidateClosedJobUrl(url: string): Promise<boolean> {
+  if (!url || !/^https?:\/\//i.test(url)) return false;
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(4500),
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+    });
+    if (!res.ok) return false;
+    const html = (await res.text()).slice(0, 40000);
+    if (
+      /no longer available|position has been filled|job is closed|requisition is closed|this job has expired|posting has expired|page not found|404 not found/i.test(
+        html
+      )
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default async function ApplyPreCheckPage({
   params,
 }: {
@@ -135,12 +163,24 @@ export default async function ApplyPreCheckPage({
       job = rows[0];
 
       const nextViews = Number(job?.view_count || 0) + 1;
+      let reactivated = false;
+      if (job?.is_active === false && job?.url) {
+        reactivated = await revalidateClosedJobUrl(job.url);
+        if (reactivated) {
+          job.is_active = true;
+        }
+      }
       await fetch(
         `${supabaseUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(job!.id)}`,
         {
           method: "PATCH",
           headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({ view_count: nextViews }),
+          body: JSON.stringify({
+            view_count: nextViews,
+            ...(reactivated
+              ? { is_active: true, last_verified_at: new Date().toISOString() }
+              : {}),
+          }),
         }
       ).catch(() => {});
       if (job) job.view_count = nextViews;
