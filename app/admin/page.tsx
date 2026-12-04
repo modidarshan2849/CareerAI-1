@@ -81,7 +81,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v2.1.0</span>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v3.1.2</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
@@ -185,24 +185,99 @@ export default function AdminCommandCenterPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-indigo-500/30 bg-slate-900/90 p-5">
+                        <div className="rounded-2xl border border-indigo-500/30 bg-slate-900/90 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-bold text-white">10-Minute Ingestion &amp; Deadlink Validator Heartbeat</h2>
+                  <h2 className="text-sm font-bold text-white">Executing APIs &amp; Pipeline Lanes (Live Flow &amp; Auto-Fix)</h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Last Sync: <strong className="text-emerald-300">{data.pipelineHealth?.lastSyncAt ? new Date(data.pipelineHealth.lastSyncAt).toLocaleString() : "Awaiting next 10m tick"}</strong>
-                    {data.pipelineHealth?.lastSyncMeta ? ` · ${data.pipelineHealth.lastSyncMeta}` : ""}
+                    Every scheduled workflow, ATS feed, and one-click remediation trigger if any lane slows down
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-3 text-xs">
+                <div className="flex flex-wrap gap-2 text-xs">
                   <span className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200">
-                    Runs (24h): <strong className="text-emerald-400">{data.pipelineHealth?.runsLast24h || 0}</strong> / 144
+                    Runs (24h): <strong className="text-emerald-400">{data.pipelineHealth?.runsLast24h || 0}</strong>
                   </span>
                   <span className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200">
-                    Serper Lifetime Quota: <strong className="text-amber-300">{data.pipelineHealth?.serperLifetimeUsed || 0}</strong> / {data.pipelineHealth?.serperLifetimeLimit || 2500}
+                    Serper Lifetime: <strong className="text-amber-300">{data.pipelineHealth?.serperLifetimeUsed || 0}</strong> / {data.pipelineHealth?.serperLifetimeLimit || 2500}
                   </span>
                 </div>
               </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(data.executingApisAndLanes || []).map((lane: any) => (
+                  <div key={lane.id} className="rounded-xl border border-slate-800 bg-slate-950/90 p-4 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white">{lane.name}</span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${lane.status.includes("Stuck") ? "bg-rose-500/20 text-rose-300 border border-rose-500/40" : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"}`}>
+                          {lane.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono text-indigo-300 mt-1">{lane.schedule}</div>
+                      <div className="text-[11px] text-slate-400 mt-1">{lane.apis}</div>
+                      <div className="text-[11px] text-slate-300 mt-1.5">{lane.healthNote}</div>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                      <span className="text-[10px] font-mono text-slate-500">{lane.fixAction}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setIngestResult(`Running ${lane.fixLabel}...`);
+                          try {
+                            const r = await fetch(lane.fixAction, { method: "POST" }).catch(() => fetch(lane.fixAction));
+                            const j = await r.json().catch(() => ({}));
+                            setIngestResult(`${lane.fixLabel}: HTTP ${r.status} ${j.ok ? "OK" : ""}`);
+                            await loadOverview();
+                          } catch (err: any) {
+                            setIngestResult(err?.message || "Action failed");
+                          }
+                        }}
+                        className="rounded-lg bg-slate-800 hover:bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white transition"
+                      >
+                        {lane.fixLabel}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-amber-500/30 bg-slate-900/90 p-5 overflow-x-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-white">Expiring / Trial API Quota &amp; Key Action Center</h2>
+                  <p className="text-[11px] text-slate-400">
+                    Tracks limited trial credits (Serper, SerpApi, JSearch) and alerts you before any short-lived API key runs out
+                  </p>
+                </div>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400">
+                    <th className="py-2 pr-3">Provider</th>
+                    <th className="py-2 px-3">Window / Expiry Type</th>
+                    <th className="py-2 px-3 text-right">Remaining</th>
+                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 pl-3">Action / Fallback</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {(data.apiTrialAndQuotaActions || []).map((item: any) => (
+                    <tr key={item.provider}>
+                      <td className="py-2.5 pr-3 font-semibold text-white">{item.label}</td>
+                      <td className="py-2.5 px-3 text-slate-300">{item.expiryType}</td>
+                      <td className="py-2.5 px-3 text-right font-mono text-indigo-300">
+                        {item.remaining.toLocaleString()} / {item.limit.toLocaleString()} ({item.remainingPct}%)
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.status === "Exhausted" ? "bg-rose-500/20 text-rose-300" : item.status === "Action Needed" ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/20 text-emerald-300"}`}>
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pl-3 text-[11px] text-slate-300">{item.recommendedAction}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
             <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
@@ -322,12 +397,12 @@ export default function AdminCommandCenterPage() {
                 <div className="text-xs font-semibold text-emerald-300">Technical Crawl &amp; Schema</div>
                 <div className="mt-1.5 text-2xl font-extrabold text-white">100% Ready</div>
                 <p className="mt-1 text-xs text-emerald-200/80">
-                  /sitemap.xml (2,020 URLs), /robots.txt, /llms.txt &amp; JobPosting JSON-LD active
+                  /sitemap.xml (10,000+ URLs), /robots.txt, /llms.txt &amp; JobPosting JSON-LD active
                 </p>
               </div>
               <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
                 <div className="text-xs font-semibold text-amber-300">Google Search Index Status</div>
-                <div className="mt-1.5 text-2xl font-extrabold text-white">Sitemap Ready (2,020 URLs)</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-white">Sitemap Ready (10,000+ URLs)</div>
                 <p className="mt-1 text-xs text-amber-200/80">
                   New deployment — submit /sitemap.xml in Google Search Console to trigger crawl
                 </p>

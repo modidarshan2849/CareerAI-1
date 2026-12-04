@@ -30,7 +30,7 @@ async function getJobBySlug(slug: string) {
 
 async function getSimilarActiveJobs(currentId: string | number, cleanTitle: string) {
   const supabase = getServerSupabase();
-  const primaryWord = (cleanTitle.split(/\s+/).find((w) => w.length > 3) || "Analyst").replace(/[^a-zA-Z0-9]/g, "");
+  const primaryWord = (cleanTitle.split(/\s+/).find((w) => w.length > 3 && !/^(senior|lead|staff|principal|manager|analyst|engineer)$/i.test(w)) || cleanTitle.split(/\s+/)[0] || "Data").replace(/[^a-zA-Z0-9]/g, "");
 
   const { data } = await supabase
     .from("verified_jobs")
@@ -38,9 +38,18 @@ async function getSimilarActiveJobs(currentId: string | number, cleanTitle: stri
     .neq("id", currentId)
     .neq("is_active", false)
     .ilike("title", `%${primaryWord}%`)
-    .limit(4);
+    .limit(6);
 
-  return data || [];
+  if (data && data.length >= 6) return data.slice(0, 6);
+
+  const { data: fallback } = await supabase
+    .from("verified_jobs")
+    .select("id, title, company, location, salary_range, work_mode, is_active")
+    .neq("id", currentId)
+    .neq("is_active", false)
+    .limit(6 - (data?.length || 0));
+
+  return [...(data || []), ...(fallback || [])].slice(0, 6);
 }
 
 function formatHtmlDescription(raw: string): string {
@@ -120,10 +129,11 @@ function parseBaseSalaryJsonLd(salaryRange?: string | null) {
 function resolveRoleHubSlug(title: string): { slug: string; label: string } {
   const t = title.toLowerCase();
   if (t.includes("analytics engineer")) return { slug: "analytics-engineer", label: "Analytics Engineer Jobs" };
-  if (t.includes("business intelligence") || /bi/.test(t)) return { slug: "business-intelligence", label: "Business Intelligence Jobs" };
+  if (t.includes("business intelligence") || /\bbi\b/.test(t)) return { slug: "business-intelligence", label: "Business Intelligence Jobs" };
   if (t.includes("data engineer")) return { slug: "data-engineer", label: "Data Engineer Jobs" };
   if (t.includes("data scientist")) return { slug: "data-scientist", label: "Data Scientist Jobs" };
   if (t.includes("software engineer")) return { slug: "software-engineer", label: "Software Engineer Jobs" };
+  if (t.includes("product manager")) return { slug: "product-manager", label: "Product Manager Jobs" };
   if (t.includes("senior data analyst")) return { slug: "senior-data-analyst", label: "Senior Data Analyst Jobs" };
   return { slug: "data-analyst", label: "Data Analyst Jobs" };
 }
@@ -131,9 +141,20 @@ function resolveRoleHubSlug(title: string): { slug: string; label: string } {
 function resolveLocationHubSlug(location: string, isRemote: boolean): { slug: string; label: string } {
   const l = location.toLowerCase();
   if (isRemote) return { slug: "remote", label: "Remote Jobs" };
-  if (/(dc|washington)/.test(l)) return { slug: "washington-dc", label: "Washington, DC Jobs" };
-  if (/(md|maryland)/.test(l)) return { slug: "maryland", label: "Maryland Jobs" };
+  if (/\b(dc|washington)\b/.test(l)) return { slug: "washington-dc", label: "Washington, DC Jobs" };
+  if (/\b(md|maryland)\b/.test(l)) return { slug: "maryland", label: "Maryland Jobs" };
+  if (/\b(tx|texas|austin|dallas|houston)\b/.test(l)) return { slug: "texas", label: "Texas Jobs" };
+  if (/\b(ca|california|san francisco|los angeles)\b/.test(l)) return { slug: "california", label: "California Jobs" };
+  if (/\b(ny|new york)\b/.test(l)) return { slug: "new-york", label: "New York Jobs" };
   return { slug: "virginia", label: "Virginia Jobs" };
+}
+
+function mapEmploymentTypeSchema(jobType?: string | null): string {
+  const jt = String(jobType || "").toLowerCase();
+  if (jt.includes("intern")) return "INTERN";
+  if (jt.includes("contract") || jt.includes("temp")) return "CONTRACTOR";
+  if (jt.includes("part")) return "PART_TIME";
+  return "FULL_TIME";
 }
 
 export async function generateMetadata({
@@ -179,7 +200,23 @@ export default async function JobLeafPage({
   const location = job.location || [job.city, job.state].filter(Boolean).join(", ") || "United States";
   const workMode = job.work_mode || (job.is_remote ? "Remote" : "");
   const is100Remote = Boolean(job.is_remote) || (/\bremote\b/i.test(`${workMode} ${location}`) && !/\bhybrid\b/i.test(`${workMode} ${location}`));
-  const rawDesc = String(job.description || ""); const descriptionText = rawDesc.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,"\"").replace(/&#39;/g,"'").replace(/&amp;/g,"&").replace(/&nbsp;/g," ").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+  const rawDesc = String(job.description || "");
+  const descriptionText = rawDesc
+    .replace(/\\"/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;/g, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|li|section|ul|ol|tr)>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n• ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
   const salaryLabel = job.salary_range || null;
   const applyUrl = job.url || null;
   const datePosted = job.date_posted || job.first_seen_at || new Date().toISOString();
@@ -213,7 +250,7 @@ export default async function JobLeafPage({
         description: formatHtmlDescription(descriptionText || `${cleanTitle} at ${company}`),
         datePosted,
         validThrough: job.valid_through || job.last_date || fallbackValidThrough,
-        employmentType: "FULL_TIME",
+        employmentType: mapEmploymentTypeSchema(job.job_type),
         directApply: true,
         identifier: {
           "@type": "PropertyValue",
@@ -271,34 +308,40 @@ export default async function JobLeafPage({
       </nav>
 
       {isArchived && (
-        <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950 space-y-3">
+        <div className="mb-6 rounded-2xl border border-rose-300 bg-rose-50/90 p-5 text-slate-900 space-y-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800 mr-2">Expired Role</span>
-              <span className="font-bold text-slate-900">This role at {company} has expired — apply to relevant open roles below:</span>
+              <span className="rounded-md bg-rose-600 px-2.5 py-0.5 text-xs font-bold text-white mr-2">Job is no longer available</span>
+              <span className="font-bold text-slate-900">This position at {company} has closed or expired. Explore open roles below:</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href={`/dashboard?tailor=${encodeURIComponent(String(job.id))}`} className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
-                Tailor ATS Resume
+              <Link href="/search" className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700">
+                Search All Active Jobs →
               </Link>
-              <Link href={`/dashboard?applied=${encodeURIComponent(String(job.id))}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                Mark Applied
+              <Link href={`/roles/${roleHub.slug}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                More {roleHub.label}
               </Link>
             </div>
           </div>
           {similarJobs.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-              {similarJobs.map((sim) => (
-                <Link
-                  key={sim.id}
-                  href={`/jobs/${buildJobSlug(sim)}`}
-                  className="rounded-xl border border-amber-200 bg-white p-3 hover:border-indigo-400 transition block"
-                >
-                  <div className="text-[11px] font-bold text-indigo-600 truncate">{sim.company}</div>
-                  <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{sanitizeJobTitle(sim.title)}</div>
-                  <div className="text-[11px] text-slate-500 mt-1 truncate">{sim.location || "United States"}</div>
-                </Link>
-              ))}
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-indigo-900 mb-2">Recommended Active Jobs</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {similarJobs.map((sim) => (
+                  <Link
+                    key={sim.id}
+                    href={`/jobs/${buildJobSlug(sim)}`}
+                    className="rounded-xl border border-slate-200 bg-white p-3.5 hover:border-indigo-500 hover:shadow-sm transition block"
+                  >
+                    <div className="text-[11px] font-bold text-indigo-600 truncate">{sim.company}</div>
+                    <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{sanitizeJobTitle(sim.title)}</div>
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="truncate">{sim.location || "United States"}</span>
+                      {sim.salary_range && <span className="font-semibold text-emerald-700 ml-2 shrink-0">{sim.salary_range}</span>}
+                    </div>
+                  </Link>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -361,9 +404,16 @@ export default async function JobLeafPage({
 
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="mb-3 text-lg font-bold text-slate-900">Role Details & Requirements</h2>
-            <div className="prose prose-slate max-w-none whitespace-pre-line text-sm leading-relaxed text-slate-700">
-              {descriptionText.length > 40 ? descriptionText : `${cleanTitle} at ${company} (${location}). This role is verified directly from ${company}'s official Applicant Tracking System (${job.source || "Enterprise ATS"}). Click Apply Direct above to review full team responsibilities and submit your application directly to the hiring team.`}
-            </div>
+            <div
+              className="prose prose-slate max-w-none text-sm leading-relaxed text-slate-700"
+              dangerouslySetInnerHTML={{
+                __html: formatHtmlDescription(
+                  descriptionText.length > 40
+                    ? descriptionText
+                    : `${cleanTitle} at ${company} (${location}). This role is verified directly from ${company}'s official Applicant Tracking System (${job.source || "Enterprise ATS"}). Click Apply Direct above to review full team responsibilities and submit your application directly to the hiring team.`
+                ),
+              }}
+            />
           </section>
 
           <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-6">
