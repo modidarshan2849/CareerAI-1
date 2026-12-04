@@ -21,14 +21,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/roles/analytics-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/roles/data-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/roles/data-scientist`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/roles/product-manager`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/roles/snowflake-data-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
     { url: `${siteUrl}/roles/software-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
     // Programmatic Corridor & Location Hubs
     { url: `${siteUrl}/locations/remote`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/locations/virginia`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/locations/washington-dc`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/locations/maryland`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/locations/texas`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/locations/california`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/locations/new-york`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
     // Sponsorship & Market Guides
     { url: `${siteUrl}/visa/green-card`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/visa/h1b-sponsorship`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/visa/opt-cpt`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${siteUrl}/guides/verified-job-market-report`, lastModified: now, changeFrequency: "weekly", priority: 0.8 }
   ];
 
@@ -46,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }> = [];
 
   const pageSize = 1000;
-  for (let from = 0; from < 2000; from += pageSize) {
+  for (let from = 0; from < 10000; from += pageSize) {
     const { data, error } = await supabase
       .from("verified_jobs")
       .select("id, title, company, last_verified_at, first_seen_at")

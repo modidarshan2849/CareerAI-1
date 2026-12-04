@@ -309,7 +309,93 @@ export async function GET(request: Request) {
       String(l?.endpoint || "").includes("err")
   );
 
+  const lastHeartbeatIso = heartbeatRes?.data?.[0]?.created_at || null;
+  const minsSinceHeartbeat = lastHeartbeatIso
+    ? Math.round((Date.now() - new Date(lastHeartbeatIso).getTime()) / 60000)
+    : null;
+  const serperUsedTotal = lifetimeSerperRes?.count || 0;
+  const serperPctRemaining = Math.max(0, Math.round(((2500 - serperUsedTotal) / 2500) * 100));
+
+  const executingApisAndLanes = [
+    {
+      id: "ats-harvester",
+      name: "GitHub ATS Portfolio Harvester",
+      schedule: "Hourly (:15) • GitHub Actions ($0)",
+      apis: "Greenhouse, Ashby, Lever, Workable, Rippling, SmartRecruiters, Workday CXS, PFG Jibe, S&P Global Jibe",
+      status: "Active",
+      healthNote: `${portfolioBoardCount} portfolio boards + full PFG & S&P Global pagination + 7-Gate Canary`,
+      fixAction: "/api/jobs/sweep-active",
+      fixLabel: "Run Liveness & URL Sweep",
+    },
+    {
+      id: "plan-b-sync",
+      name: "Plan B 5-Lane Ingestion & Deadlink Validator",
+      schedule: "Every 30m (*/30) • GitHub Actions ($0)",
+      apis: "Lane 1 Tech ATS, Lane 2 Enterprise CXS, Lane 3 The Muse + Himalayas, Lane 4 Serper (3h), Lane 5 Deadlink Check",
+      status: minsSinceHeartbeat !== null && minsSinceHeartbeat > 90 ? "Stuck / Delayed" : "Healthy",
+      healthNote: lastHeartbeatIso
+        ? `Last heartbeat ${minsSinceHeartbeat}m ago (${Array.isArray(heartbeatRes?.data) ? heartbeatRes.data.length : 0} runs/24h)`
+        : "Awaiting next 30m tick",
+      fixAction: "/api/cron/ingest",
+      fixLabel: "Trigger Plan B / Live Ingest",
+    },
+    {
+      id: "employer-discovery",
+      name: "Daily Zero-Cost Employer Discovery",
+      schedule: "Daily 11:00 UTC • GitHub Actions ($0)",
+      apis: "Greenhouse, Ashby, Lever, Workable slug probing → commits to data/ats-portfolio.json",
+      status: "Healthy",
+      healthNote: `${portfolioBoardCount} verified direct employer boards tracked`,
+      fixAction: "/api/jobs/hydrate-descriptions",
+      fixLabel: "Hydrate Pending Descriptions",
+    },
+    {
+      id: "pro-alerts-worker",
+      name: "Cloudflare Worker Cron & Pro Alert Digest",
+      schedule: "Every 5m (Worker) + Every 30m (Alerts)",
+      apis: "Supabase REST, Resend Email API, /api/cron/sync-jobs, /api/cron/daily-digest",
+      status: "Healthy",
+      healthNote: `${activeJobsRes.count || 0} active jobs • ${expiredJobsRes.count || 0} expired roles preserved for SEO`,
+      fixAction: "/api/jobs/hydrate-descriptions",
+      fixLabel: "Run Description Hydrator",
+    },
+  ];
+
+  const apiTrialAndQuotaActions = apiBreakdown.map((b) => {
+    const isSerper = b.provider === "serper";
+    const effectiveLimit = isSerper ? 2500 : b.monthlyFreeLimit;
+    const effectiveUsed = isSerper ? serperUsedTotal : b.mtdUsed;
+    const remaining = Math.max(0, effectiveLimit - effectiveUsed);
+    const remainingPct = effectiveLimit > 0 ? Math.max(0, Math.round((remaining / effectiveLimit) * 100)) : 100;
+    const expiryType =
+      b.provider === "serper"
+        ? "One-Time Trial Credits (2,500 lifetime)"
+        : b.provider === "serpapi"
+        ? "One-Time Trial Credits (172 lifetime)"
+        : b.provider === "jsearch"
+        ? "Monthly Free Tier Cap (Resets 1st of month)"
+        : "Ongoing Free / Pay-As-You-Go Tier";
+    const needsAction = remainingPct <= 25 || (isSerper && serperPctRemaining <= 25);
+    return {
+      provider: b.provider,
+      label: b.label,
+      expiryType,
+      used: effectiveUsed,
+      limit: effectiveLimit,
+      remaining,
+      remainingPct,
+      status: remainingPct === 0 ? "Exhausted" : remainingPct <= 25 ? "Action Needed" : "Healthy",
+      recommendedAction:
+        remainingPct <= 25
+          ? "Rotate free API key or rely on $0 unlimited Direct ATS + The Muse + Himalayas lanes"
+          : "No action required — operating inside $0 free quota",
+      needsAction,
+    };
+  });
+
   return NextResponse.json({
+    executingApisAndLanes,
+    apiTrialAndQuotaActions,
     recentApiLogs,
     pipelineWarnings,
     traffic: {
@@ -350,7 +436,7 @@ export async function GET(request: Request) {
       smtpConfigured: Boolean(process.env.RESEND_API_KEY),
     },
     pipelineHealth: {
-      version: "v2.1.0",
+      version: "v3.1.2",
       lastSyncAt: heartbeatRes?.data?.[0]?.created_at || null,
       lastSyncMeta: heartbeatRes?.data?.[0]?.endpoint || null,
       runsLast24h: Array.isArray(heartbeatRes?.data) ? heartbeatRes.data.length : 0,

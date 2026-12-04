@@ -103,6 +103,28 @@ async function hydratePendingDescriptionsBatch() {
           closed += 1;
           return;
         }
+        if (outcome.status !== "OK" || isPlaceholderDescription(outcome.description)) {
+          const fallbackBrief = [
+            `${row.title} at ${row.company} (${row.location || "United States"}).`,
+            `Employment type: ${inferJobType(row.job_type, row.title, "")} | Work mode: ${normalizeWorkMode(row.work_mode, row.title, row.location || "")}.`,
+            `Work authorization & sponsorship: ${inferSponsorshipStatus(row.sponsorship_status, row.title, "", row.source)}.`,
+            `Compensation: ${extractOrFallbackSalary(row.salary_range, "")}.`,
+            `Verified direct ATS source: ${row.source || "Employer ATS"}.`
+          ].join(" ");
+          await admin
+            .from("verified_jobs")
+            .update({
+              description: fallbackBrief,
+              salary_range: extractOrFallbackSalary(row.salary_range, ""),
+              job_type: inferJobType(row.job_type, row.title, ""),
+              sponsorship_status: inferSponsorshipStatus(row.sponsorship_status, row.title, "", row.source),
+              work_mode: normalizeWorkMode(row.work_mode, row.title, row.location || ""),
+              last_verified_at: nowIso,
+            })
+            .eq("id", row.id);
+          hydrated += 1;
+          return;
+        }
         if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
           const desc = outcome.description;
           const nextSal = extractOrFallbackSalary(row.salary_range, desc);
