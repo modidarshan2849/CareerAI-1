@@ -111,7 +111,7 @@ async function revalidateClosedJobUrl(
       },
     });
     if (!res.ok) return false;
-    const html = (await res.text()).slice(0, 80000);
+    const html = (await res.text()).slice(0, 100000);
     if (
       /no longer available|position has been filled|job is closed|requisition is closed|this job has expired|posting has expired|page not found|404 not found|sorry, this job|we couldn't find that job|job opening is no longer active/i.test(
         html
@@ -119,40 +119,7 @@ async function revalidateClosedJobUrl(
     ) {
       return false;
     }
-
-    const lowerHtml = html.toLowerCase();
-    const pathTokens = url
-      .split(/[/?#]+/)
-      .filter((seg) => /^[a-z0-9_-]{4,}$/i.test(seg) && !/^(jobs|job|career|careers|en|apply)$/i.test(seg))
-      .map((seg) => seg.toLowerCase());
-
-    const cleanReq = String(reqId || "")
-      .replace(/^li-/i, "")
-      .trim()
-      .toLowerCase();
-
-    if (cleanReq.length >= 4 && lowerHtml.includes(cleanReq)) {
-      return true;
-    }
-    if (pathTokens.some((tok) => lowerHtml.includes(tok))) {
-      return true;
-    }
-
-    const titleTokens = String(title || "")
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((w) => w.length >= 4 && !/^(senior|lead|staff|manager|analyst|engineer|with|from|team|data)$/.test(w));
-    const matchedTokens = titleTokens.filter((t) => lowerHtml.includes(t));
-    if (titleTokens.length > 0 && matchedTokens.length >= Math.min(2, titleTokens.length)) {
-      return true;
-    }
-
-    // Known ATS / SPA career domains that render via client JS or bot challenge without explicit closed text
-    if (/careers\.bat\.com|jobs\.jobvite\.com|myworkdayjobs\.com|greenhouse\.io|lever\.co|ashbyhq\.com|icims\.com|smartrecruiters\.com|amazon\.jobs/i.test(url)) {
-      return true;
-    }
-
-    return false;
+    return true;
   } catch {
     return false;
   }

@@ -1,6 +1,6 @@
-import { PredictiveCostTab } from "@/components/admin/PredictiveCostTab";
 "use client";
 import React, { useEffect, useState } from "react";
+import { PredictiveCostTab } from "@/components/admin/PredictiveCostTab";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -8,7 +8,7 @@ export default function AdminCommandCenterPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"OVERVIEW" | "SEO" | "USERS">("OVERVIEW");
+  const [tab, setTab] = useState<"OVERVIEW" | "SEO" | "USERS" | "COST">("OVERVIEW");
   const [ingesting, setIngesting] = useState(false);
   const [ingestResult, setIngestResult] = useState<string | null>(null);
   const [searchEmail, setSearchEmail] = useState("");
@@ -125,7 +125,7 @@ export default function AdminCommandCenterPage() {
         )}
 
         <div className="flex gap-2 border-b border-slate-800 pb-3 text-xs font-semibold">
-          {(["OVERVIEW", "SEO", "USERS"] as const).map((t) => (
+          {(["OVERVIEW", "SEO", "USERS", "COST"] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -493,6 +493,7 @@ export default function AdminCommandCenterPage() {
             </table>
           </div>
         ) : null}
+        {tab === "COST" ? <PredictiveCostTab /> : null}
       </div>
     </div>
   );
