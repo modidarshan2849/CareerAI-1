@@ -55,6 +55,43 @@ function cleanDescription(raw?: string | null): string {
   return stripped;
 }
 
+function inferFromIdentifier(rawId: string): {
+  title: string;
+  company: string;
+  keyword: string;
+  reqId: string | null;
+} {
+  const decoded = decodeURIComponent(rawId || "").trim();
+  const reqMatch = decoded.match(/([0-9]{4,})$/);
+  const reqId = reqMatch ? reqMatch[1] : null;
+
+  let company = "Verified Employer";
+  if (/^pfg[-_]/i.test(decoded) || /performance-food/i.test(decoded)) {
+    company = "Performance Food Group";
+  } else if (/^spgi[-_]|^sandp[-_]/i.test(decoded)) {
+    company = "S&P Global";
+  } else if (/^syf[-_]|synchrony/i.test(decoded)) {
+    company = "Synchrony";
+  }
+
+  const words = decoded
+    .replace(/^(pfg|jibe|gh|ashby|lever|wd|workday|icims|smartrecruiters)[-_]+/gi, "")
+    .replace(/[-_]+[0-9]+$/g, "")
+    .split(/[-_]+/)
+    .filter((w) => w && !/^(jibe|gh|ashby|lever|wd|workday|req|job)$/i.test(w));
+
+  const title =
+    words.length > 0 && !/^(pfg|spgi|syf)$/i.test(words.join(""))
+      ? words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+      : "Archived ATS Requisition";
+
+  const keyword =
+    words.find((w) => w.length > 3 && !/^(senior|lead|staff|jibe|workday|greenhouse|ashby|lever)$/i.test(w)) ||
+    "Analyst";
+
+  return { title, company, keyword, reqId };
+}
+
 export default async function ApplyPreCheckPage({
   params,
 }: {
@@ -70,6 +107,7 @@ export default async function ApplyPreCheckPage({
   let job: VerifiedJobRow | null = null;
   let similarJobs: VerifiedJobRow[] = [];
   let popularJobs: VerifiedJobRow[] = [];
+  const inferred = inferFromIdentifier(id);
 
   if (supabaseUrl && supabaseKey) {
     const headers = {
@@ -77,24 +115,28 @@ export default async function ApplyPreCheckPage({
       Authorization: `Bearer ${supabaseKey}`,
     };
 
+    // 1. Exact ID match
     let jobRes = await fetch(
       `${supabaseUrl}/rest/v1/verified_jobs?select=*&id=eq.${encodeURIComponent(id)}&limit=1`,
       { headers, cache: "no-store" }
     );
     let rows = jobRes.ok ? await jobRes.json() : [];
-    if (!Array.isArray(rows) || rows.length === 0) {
+
+    // 2. Fallback: match trailing ID suffix (e.g. slug ending in -pfg-jibe-10101 or -10101)
+    if ((!Array.isArray(rows) || rows.length === 0) && inferred.reqId) {
       jobRes = await fetch(
-        `${supabaseUrl}/rest/v1/verified_jobs?select=*&slug=eq.${encodeURIComponent(id)}&limit=1`,
+        `${supabaseUrl}/rest/v1/verified_jobs?select=*&id=ilike.*-${encodeURIComponent(inferred.reqId)}&limit=1`,
         { headers, cache: "no-store" }
       );
       rows = jobRes.ok ? await jobRes.json() : [];
     }
+
     if (Array.isArray(rows) && rows.length > 0) {
       job = rows[0];
 
       const nextViews = Number(job?.view_count || 0) + 1;
       await fetch(
-        `${supabaseUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(id)}`,
+        `${supabaseUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(job!.id)}`,
         {
           method: "PATCH",
           headers: { ...headers, "Content-Type": "application/json" },
@@ -102,49 +144,69 @@ export default async function ApplyPreCheckPage({
         }
       ).catch(() => {});
       if (job) job.view_count = nextViews;
+    }
 
-      const keyword = encodeURIComponent(
-        (job?.title || "Analyst").split(/\s+/).find((w) => w.length > 3 && !/senior|lead|staff/i.test(w)) || "Analyst"
-      );
-      const [simRes, popRes] = await Promise.all([
-        fetch(
-          `${supabaseUrl}/rest/v1/verified_jobs?select=id,title,company,location,work_mode,salary_range,view_count&is_active=neq.false&id=neq.${encodeURIComponent(id)}&title=ilike.*${keyword}*&order=last_verified_at.desc.nullslast&limit=4`,
-          { headers, cache: "no-store" }
-        ),
-        fetch(
-          `${supabaseUrl}/rest/v1/verified_jobs?select=id,title,company,location,work_mode,salary_range,view_count&is_active=neq.false&id=neq.${encodeURIComponent(id)}&order=view_count.desc.nullslast&limit=4`,
-          { headers, cache: "no-store" }
-        ),
-      ]);
-      if (simRes.ok) similarJobs = await simRes.json();
-      if (popRes.ok) popularJobs = await popRes.json();
+    const activeTitle = job?.title || inferred.title;
+    const activeCompany = job?.company || inferred.company;
+    const keyword = encodeURIComponent(
+      activeTitle
+        .split(/\s+/)
+        .find((w) => w.length > 3 && !/senior|lead|staff|archived|requisition/i.test(w)) ||
+        inferred.keyword
+    );
+
+    const [simRes, compRes, popRes] = await Promise.all([
+      fetch(
+        `${supabaseUrl}/rest/v1/verified_jobs?select=id,title,company,location,work_mode,salary_range,view_count&is_active=neq.false&id=neq.${encodeURIComponent(job?.id || id)}&title=ilike.*${keyword}*&order=last_verified_at.desc.nullslast&limit=4`,
+        { headers, cache: "no-store" }
+      ),
+      activeCompany !== "Verified Employer"
+        ? fetch(
+            `${supabaseUrl}/rest/v1/verified_jobs?select=id,title,company,location,work_mode,salary_range,view_count&is_active=neq.false&id=neq.${encodeURIComponent(job?.id || id)}&company=ilike.*${encodeURIComponent(activeCompany)}*&order=last_verified_at.desc.nullslast&limit=4`,
+            { headers, cache: "no-store" }
+          )
+        : Promise.resolve(null),
+      fetch(
+        `${supabaseUrl}/rest/v1/verified_jobs?select=id,title,company,location,work_mode,salary_range,view_count&is_active=neq.false&id=neq.${encodeURIComponent(job?.id || id)}&order=view_count.desc.nullslast&limit=4`,
+        { headers, cache: "no-store" }
+      ),
+    ]);
+
+    const simList: VerifiedJobRow[] = simRes.ok ? await simRes.json() : [];
+    const compList: VerifiedJobRow[] = compRes && compRes.ok ? await compRes.json() : [];
+    const merged = [...compList, ...simList];
+    const seen = new Set<string>();
+    similarJobs = merged
+      .filter((r) => {
+        if (!r?.id || seen.has(r.id)) return false;
+        seen.add(r.id);
+        return true;
+      })
+      .slice(0, 4);
+
+    if (popRes.ok) popularJobs = await popRes.json();
+    if (similarJobs.length === 0 && popularJobs.length > 0) {
+      similarJobs = popularJobs.slice(0, 4);
     }
   }
 
-  if (!job) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">
-            Requisition Closed or Unavailable
-          </h1>
-          <p className="text-sm text-slate-600 mb-6">
-            This posting is no longer active on the employer ATS. Browse fresh verified openings on your dashboard.
-          </p>
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
-            Back to Jobs Dashboard
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // Render full normal page even if the expired requisition was purged from verified_jobs
+  const displayJob: VerifiedJobRow = job || {
+    id,
+    req_id: inferred.reqId,
+    title: inferred.title,
+    company: inferred.company,
+    location: "United States",
+    url: "",
+    work_mode: "Full-time",
+    is_active: false,
+    view_count: 1,
+  };
 
-  const formattedDescription = cleanDescription(job.description);
-  const isExpired = job.is_active === false;
-  const companySlug = buildCompanySlug(job.company);
+  const formattedDescription = cleanDescription(displayJob.description);
+  const isExpired = displayJob.is_active === false;
+  const companySlug = buildCompanySlug(displayJob.company);
+  const hasSpecificCompany = displayJob.company !== "Verified Employer";
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -163,41 +225,50 @@ export default async function ApplyPreCheckPage({
           </div>
           {isExpired ? (
             <span className="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/40">
-              Expired / Closed Requisition &middot; {Number(job.view_count || 1).toLocaleString()} views
+              Expired / Closed Requisition &middot; {Number(displayJob.view_count || 1).toLocaleString()} views
             </span>
           ) : (
             <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-              Active ATS Requisition &middot; {Number(job.view_count || 1).toLocaleString()} views
+              Active ATS Requisition &middot; {Number(displayJob.view_count || 1).toLocaleString()} views
             </span>
           )}
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-8 space-y-6">
-        {isExpired && similarJobs.length > 0 && (
-          <section className="rounded-2xl border border-amber-300 bg-amber-50/90 p-5 shadow-sm space-y-3">
+        {isExpired && (
+          <section className="rounded-2xl border border-amber-300 bg-amber-50/95 p-5 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800 mr-2">Expired Role</span>
-                <span className="text-sm font-bold text-slate-900">Active Similar Roles Accepting Applications Now</span>
+                <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800 mr-2">
+                  Expired Role
+                </span>
+                <span className="text-sm font-bold text-slate-900">
+                  This posting has expired — explore active recommended roles below
+                </span>
               </div>
-              <Link href={`/companies/${companySlug}`} className="text-xs font-semibold text-indigo-700 hover:underline">
-                View all open {job.company} roles &rarr;
+              <Link
+                href={hasSpecificCompany ? `/companies/${companySlug}` : "/search"}
+                className="text-xs font-semibold text-indigo-700 hover:underline"
+              >
+                {hasSpecificCompany ? `View all open ${displayJob.company} roles →` : "Browse all active jobs →"}
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {similarJobs.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/apply/${item.id}`}
-                  className="rounded-xl border border-amber-200 bg-white p-3.5 hover:border-indigo-400 transition block"
-                >
-                  <div className="text-[11px] font-bold text-indigo-600 truncate">{item.company}</div>
-                  <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{item.title}</div>
-                  <div className="text-[11px] text-slate-500 mt-1 truncate">{item.location || "United States"}</div>
-                </Link>
-              ))}
-            </div>
+            {similarJobs.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {similarJobs.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/apply/${item.id}`}
+                    className="rounded-xl border border-amber-200 bg-white p-3.5 hover:border-indigo-400 transition block"
+                  >
+                    <div className="text-[11px] font-bold text-indigo-600 truncate">{item.company}</div>
+                    <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{item.title}</div>
+                    <div className="text-[11px] text-slate-500 mt-1 truncate">{item.location || "United States"}</div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -205,45 +276,48 @@ export default async function ApplyPreCheckPage({
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 border-b border-slate-200 pb-6">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Link href={`/companies/${companySlug}`} className="font-bold text-indigo-600 uppercase tracking-wider hover:underline">
-                  {job.company}
+                <Link
+                  href={hasSpecificCompany ? `/companies/${companySlug}` : "/companies"}
+                  className="font-bold text-indigo-600 uppercase tracking-wider hover:underline"
+                >
+                  {displayJob.company}
                 </Link>
-                {job.work_mode && (
+                {displayJob.work_mode && (
                   <span className="rounded-md bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
-                    {job.work_mode}
+                    {displayJob.work_mode}
                   </span>
                 )}
-                {job.job_type && (
+                {displayJob.job_type && (
                   <span className="rounded-md bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
-                    {job.job_type}
+                    {displayJob.job_type}
                   </span>
                 )}
-                {job.req_id && (
+                {displayJob.req_id && (
                   <span className="rounded-md bg-slate-100 px-2.5 py-0.5 font-mono text-slate-600">
-                    Req #{job.req_id}
+                    Req #{displayJob.req_id}
                   </span>
                 )}
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                {job.title}
+                {displayJob.title}
               </h1>
 
               <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-                <span>{job.location || "United States"}</span>
-                {job.salary_range && (
+                <span>{displayJob.location || "United States"}</span>
+                {displayJob.salary_range && (
                   <>
                     <span className="text-slate-300">&bull;</span>
                     <span className="font-mono font-bold text-emerald-700">
-                      {job.salary_range}
+                      {displayJob.salary_range}
                     </span>
                   </>
                 )}
-                {job.sponsorship_status && (
+                {displayJob.sponsorship_status && (
                   <>
                     <span className="text-slate-300">&bull;</span>
                     <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800">
-                      {job.sponsorship_status}
+                      {displayJob.sponsorship_status}
                     </span>
                   </>
                 )}
@@ -257,40 +331,50 @@ export default async function ApplyPreCheckPage({
                     Expired / Closed Role
                   </span>
                   <Link
-                    href={similarJobs.length > 0 ? `/apply/${encodeURIComponent(similarJobs[0].id)}` : `/companies/${companySlug}`}
+                    href={
+                      similarJobs.length > 0
+                        ? `/apply/${encodeURIComponent(similarJobs[0].id)}`
+                        : hasSpecificCompany
+                          ? `/companies/${companySlug}`
+                          : "/search"
+                    }
                     className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
                   >
-                    {similarJobs.length > 0 ? "Apply to Active Similar Role →" : `View Active ${job.company} Roles →`}
+                    {similarJobs.length > 0
+                      ? "Apply to Active Similar Role →"
+                      : hasSpecificCompany
+                        ? `View Active ${displayJob.company} Roles →`
+                        : "Browse Active Open Jobs →"}
                   </Link>
-                  {job.url && (
+                  {displayJob.url && (
                     <a
-                      href={job.url}
+                      href={displayJob.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
                     >
-                      Check Original {job.company} Link ↗
+                      Check Original {displayJob.company} Link ↗
                     </a>
                   )}
                   <Link
-                    href={`/companies/${companySlug}`}
+                    href={hasSpecificCompany ? `/companies/${companySlug}` : "/companies"}
                     className="inline-flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition"
                   >
-                    All Open Roles at {job.company}
+                    {hasSpecificCompany ? `All Open Roles at ${displayJob.company}` : "Browse All Hiring Companies"}
                   </Link>
                 </>
               ) : (
                 <>
                   <a
-                    href={job.url}
+                    href={displayJob.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
                   >
-                    Continue to {job.company} Application &rarr;
+                    Continue to {displayJob.company} Application &rarr;
                   </a>
                   <Link
-                    href={`/dashboard?tailor=${encodeURIComponent(job.id)}`}
+                    href={`/dashboard?tailor=${encodeURIComponent(displayJob.id)}`}
                     className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
                   >
                     Tailor ATS Resume Before Applying
@@ -299,20 +383,20 @@ export default async function ApplyPreCheckPage({
                     href={`/companies/${companySlug}`}
                     className="inline-flex items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50/70 px-5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition"
                   >
-                    More Roles at {job.company} &rarr;
+                    More Roles at {displayJob.company} &rarr;
                   </Link>
                 </>
               )}
             </div>
           </div>
 
-          {Array.isArray(job.skills_extracted) && job.skills_extracted.length > 0 && (
+          {Array.isArray(displayJob.skills_extracted) && displayJob.skills_extracted.length > 0 && (
             <div className="space-y-2">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Extracted Key Skills
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {job.skills_extracted.slice(0, 14).map((skill) => (
+                {displayJob.skills_extracted.slice(0, 14).map((skill) => (
                   <span
                     key={skill}
                     className="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-900"
@@ -333,8 +417,15 @@ export default async function ApplyPreCheckPage({
                 <FormattedJobDescription text={formattedDescription} />
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
-                Click <strong>Continue to {job.company} Application &rarr;</strong> above to view full role details on the official career site.
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600 space-y-2">
+                <p>
+                  {isExpired
+                    ? "This requisition has closed on the employer's Applicant Tracking System, so the full archived text is no longer available."
+                    : `Click Continue to ${displayJob.company} Application above to view full role details on the official career site.`}
+                </p>
+                <p>
+                  Use the <strong>Recommended Roles</strong> below to apply directly to active verified positions.
+                </p>
               </div>
             )}
           </div>
@@ -347,7 +438,7 @@ export default async function ApplyPreCheckPage({
                 Recommended Courses to Close Skill Gaps
               </h2>
               <p className="text-xs text-slate-500">
-                Matched to {job.title} &middot; Partner affiliate links (at no extra cost to you)
+                Matched to {displayJob.title} &middot; Partner affiliate links (at no extra cost to you)
               </p>
             </div>
             <Link href="/courses" className="text-xs font-semibold text-indigo-600 hover:underline">
@@ -355,7 +446,7 @@ export default async function ApplyPreCheckPage({
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {matchCoursesForJob(job.title, job.skills_extracted, formattedDescription, 3).map((course) => (
+            {matchCoursesForJob(displayJob.title, displayJob.skills_extracted, formattedDescription, 3).map((course) => (
               <a
                 key={course.id}
                 href={`/api/out/course?id=${encodeURIComponent(course.id)}&src=job_detail`}
