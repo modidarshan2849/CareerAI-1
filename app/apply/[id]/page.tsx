@@ -92,7 +92,11 @@ function inferFromIdentifier(rawId: string): {
   return { title, company, keyword, reqId };
 }
 
-async function revalidateClosedJobUrl(url: string): Promise<boolean> {
+async function revalidateClosedJobUrl(
+  url: string,
+  title: string,
+  reqId?: string | null
+): Promise<boolean> {
   if (!url || !/^https?:\/\//i.test(url)) return false;
   try {
     const res = await fetch(url, {
@@ -106,15 +110,25 @@ async function revalidateClosedJobUrl(url: string): Promise<boolean> {
       },
     });
     if (!res.ok) return false;
-    const html = (await res.text()).slice(0, 40000);
+    const html = (await res.text()).slice(0, 50000);
     if (
-      /no longer available|position has been filled|job is closed|requisition is closed|this job has expired|posting has expired|page not found|404 not found/i.test(
+      /no longer available|position has been filled|job is closed|requisition is closed|this job has expired|posting has expired|page not found|404 not found|sorry, this job|we couldn't find that job/i.test(
         html
       )
     ) {
       return false;
     }
-    return true;
+    const lowerHtml = html.toLowerCase();
+    const cleanReq = String(reqId || "").trim().toLowerCase();
+    if (cleanReq.length >= 4 && lowerHtml.includes(cleanReq)) {
+      return true;
+    }
+    const titleTokens = String(title || "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !/^(senior|lead|staff|manager|analyst|engineer|with|from)$/.test(w));
+    const matchedTokens = titleTokens.filter((t) => lowerHtml.includes(t));
+    return titleTokens.length > 0 && matchedTokens.length >= Math.min(2, titleTokens.length);
   } catch {
     return false;
   }
@@ -165,7 +179,7 @@ export default async function ApplyPreCheckPage({
       const nextViews = Number(job?.view_count || 0) + 1;
       let reactivated = false;
       if (job?.is_active === false && job?.url) {
-        reactivated = await revalidateClosedJobUrl(job.url);
+        reactivated = await revalidateClosedJobUrl(job.url, job.title, job.req_id);
         if (reactivated) {
           job.is_active = true;
         }

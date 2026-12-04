@@ -3,8 +3,9 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { buildCompanySlug, buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { AdSlot } from "@/components/AdSlot";
+import { HubJobList } from "@/components/HubJobList";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
@@ -129,33 +130,7 @@ export default async function CompanyHubPage({
 
       <AdSlot slotId="company-hub-top" format="horizontal" />
 
-      <div className="space-y-3">
-        {jobs.map((job) => (
-          <div
-            key={job.id}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-indigo-300 transition"
-          >
-            <div>
-              <Link href={`/jobs/${buildJobSlug(job)}`} className="text-base font-bold text-slate-900 hover:text-indigo-600">
-                {sanitizeJobTitle(job.title)}
-              </Link>
-              <p className="text-xs text-slate-600 mt-0.5">
-                {job.company} • {job.location || "United States"}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-medium">
-                {job.salary_range && <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">{job.salary_range}</span>}
-                {job.work_mode && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700">{job.work_mode}</span>}
-                {job.job_type && <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-indigo-700">{job.job_type}</span>}
-                {job.sponsorship_status && <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sky-700">{job.sponsorship_status}</span>}
-              </div>
-            </div>
-
-            <Link href={`/jobs/${buildJobSlug(job)}`} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-600 transition">
-              View &amp; Apply Direct →
-            </Link>
-          </div>
-        ))}
-      </div>
+      <HubJobList jobs={jobs} emptyMessage={`No active roles currently listed for ${displayName}.`} />
     </main>
   );
 }

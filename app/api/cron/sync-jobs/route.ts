@@ -64,6 +64,15 @@ export async function GET(request: Request) {
       }
     }
 
+    if (staleMinutes >= 90 && cronSecret) {
+      await fetch(`${siteUrl}/api/cron/ingest`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${cronSecret}` },
+        signal: AbortSignal.timeout(15000),
+      }).catch(() => {});
+      watchdogStatus = `auto_healed_via_worker_ingest_${staleMinutes}m`;
+    }
+
     if (staleMinutes >= 90 && process.env.RESEND_API_KEY && process.env.ALERT_EMAIL) {
       const { data: recentRuns } = await admin
         .from("ingestion_runs")
