@@ -1,3 +1,4 @@
+import { PredictiveCostTab } from "@/components/admin/PredictiveCostTab";
 "use client";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
