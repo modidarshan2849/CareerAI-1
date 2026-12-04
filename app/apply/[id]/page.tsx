@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { FormattedJobDescription } from "@/components/FormattedJobDescription";
 import { matchCoursesForJob } from "@/lib/affiliateCourses";
 import { buildCompanySlug } from "@/lib/jobSlug";
@@ -163,6 +164,7 @@ export default async function ApplyPreCheckPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const reqHeaders = await headers();
   const supabaseUrl =
     process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey =
@@ -199,7 +201,9 @@ export default async function ApplyPreCheckPage({
     if (Array.isArray(rows) && rows.length > 0) {
       job = rows[0];
 
-      const nextViews = Number(job?.view_count || 0) + 1;
+      const uaHeader = reqHeaders?.get("user-agent") || "";
+      const isBotUa = /bot|crawl|spider|slurp|curl|wget|headless|lighthouse|preview/i.test(uaHeader);
+      const nextViews = Number(job?.view_count || 0) + (isBotUa ? 0 : 1);
       let reactivated = false;
       if (job?.is_active === false && job?.url) {
         reactivated = await revalidateClosedJobUrl(job.url, job.title, job.req_id);
