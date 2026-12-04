@@ -138,6 +138,44 @@ export function PredictiveCostTab() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-800">
+            Free-Tier Watch · Supabase DB &amp; Egress
+          </div>
+          <div className="text-sm font-bold text-slate-900">
+            DB {dbSizeGb.toFixed(1)} / 0.5 GB Free · Egress {((monthlyVisits * 0.8) / 1024).toFixed(1)} GB/mo est.
+          </div>
+          <p className="text-[11px] text-slate-700">
+            Watch 500 MB DB cap &amp; 5 GB Free egress limits so $0 hosting stays uninterrupted.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-1">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-800">
+            Free-Tier Watch · Cloudflare Workers
+          </div>
+          <div className="text-sm font-bold text-slate-900">
+            ~{Math.round((monthlyVisits * 3) / 30).toLocaleString()} req/day est. (100k/day Free cap)
+          </div>
+          <p className="text-[11px] text-slate-700">
+            Keep cron &amp; route CPU lightweight to stay inside 100k req/day and 10 ms CPU limits.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-1">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+            Free-Tier Watch · Resend &amp; Ingestion APIs
+          </div>
+          <div className="text-sm font-bold text-slate-900">
+            {dailyAlerts}/day ({(dailyAlerts * 30).toLocaleString()}/mo) · {searchQueriesPerDay * 30}/mo search
+          </div>
+          <p className="text-[11px] text-slate-700">
+            Stay under 100/day &amp; 3,000/mo Resend Free emails and lean on direct ATS feeds.
+          </p>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 rounded-2xl border border-slate-200 bg-white p-5">
         <label className="space-y-1.5 text-xs font-semibold text-slate-700">
           <span>Monthly Visits: {monthlyVisits.toLocaleString()}</span>
