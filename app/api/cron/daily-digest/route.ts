@@ -60,6 +60,17 @@ export async function GET(req: Request) {
       });
     }
 
+    if (!scenarios || scenarios.length === 0) {
+      return NextResponse.json({
+        ok: true,
+        windowHours,
+        activeScenarios: 0,
+        recentJobsScanned: 0,
+        emailsSent: 0,
+        digestItems: [],
+      });
+    }
+
     const { data: recentJobs, error: jobsErr } = await supabase
       .from("verified_jobs")
       .select("id, company, title, url, description, location, salary_range, work_mode, is_active, first_seen_at")
