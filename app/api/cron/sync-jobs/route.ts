@@ -121,7 +121,7 @@ export async function GET(request: Request) {
   let livenessCheckedCount = 0;
   let livenessExpiredCount = 0;
   try {
-    const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const sevenDaysAgoIso = new Date(Date.now() - 7 * 2 * 60 * 60 * 1000).toISOString();
     const [{ data: recentActive }, { data: oldestActive }] = await Promise.all([
       admin
         .from("verified_jobs")
