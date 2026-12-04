@@ -44,7 +44,7 @@ export function middleware(request: NextRequest) {
   }
 
   if (
-    (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/guides") || pathname.startsWith("/api") || pathname.startsWith("/search")) &&
+    (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/api") || pathname.startsWith("/search")) &&
     (!ua || BLOCKED_SCRAPERS.test(ua))
   ) {
     return NextResponse.rewrite(new URL("/api/tarpit", request.url));
