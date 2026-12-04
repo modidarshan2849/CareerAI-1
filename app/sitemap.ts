@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { buildCompanySlug, buildJobSlug } from "@/lib/jobSlug";
 
+export const revalidate = 21600;
+
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -9,7 +11,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const hubRoutes: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, lastModified: now, changeFrequency: "daily", priority: 1.0 },
     { url: `${siteUrl}/search`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/companies`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/companies`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/pricing`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${siteUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },

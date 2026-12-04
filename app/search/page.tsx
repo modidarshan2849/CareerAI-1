@@ -24,11 +24,11 @@ export default async function SearchPage() {
     supabase
       .from("verified_jobs")
       .select(
-        "id, title, company, location, city, state, country_code, is_remote, work_mode, experience_level, salary_range, sponsorship_status, first_seen_at, date_posted, is_active, url, description, keywords"
+        "id, title, company, location, city, state, country_code, is_remote, work_mode, experience_level, salary_range, sponsorship_status, first_seen_at, date_posted, is_active, url, keywords"
       )
       .neq("is_active", false)
       .order("first_seen_at", { ascending: false })
-      .limit(5000),
+      .limit(1200),
     supabase
       .from("verified_jobs")
       .select("id", { count: "exact", head: true })

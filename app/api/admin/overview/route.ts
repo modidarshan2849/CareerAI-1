@@ -229,7 +229,7 @@ export async function GET(request: Request) {
       .select("visitor_id, user_id, created_at, path, referrer")
       .gte("created_at", since14d)
       .order("created_at", { ascending: true })
-      .limit(50000);
+      .limit(5000);
 
     for (const row of pvRows || []) {
       const dayKey = String(row.created_at || "").slice(0, 10);
