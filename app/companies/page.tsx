@@ -3,7 +3,7 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { buildCompanySlug } from "@/lib/jobSlug";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 

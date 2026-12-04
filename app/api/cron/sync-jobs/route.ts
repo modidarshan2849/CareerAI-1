@@ -71,14 +71,14 @@ export async function GET(request: Request) {
   } catch {}
 
   // 1. Fetch newest active roles posted in the last 24 hours and enforce hygiene
-  const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const sinceIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const { data: rawRecentJobs } = await admin
     .from("verified_jobs")
     .select("id, title, company, location, city, state, salary_range, work_mode, is_remote, sponsorship_status, url, description, is_active, first_seen_at")
     .neq("is_active", false)
     .gte("first_seen_at", sinceIso)
     .order("first_seen_at", { ascending: false })
-    .limit(300);
+    .limit(100);
 
   let hygieneFixedCount = 0;
   let hygieneDeactivatedCount = 0;
