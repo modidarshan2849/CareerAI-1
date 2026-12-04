@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 interface PreviewJob {
   id: string;
