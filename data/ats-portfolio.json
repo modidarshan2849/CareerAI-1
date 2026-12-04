@@ -784,5 +784,11 @@
     "board_slug": "spacex",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-04T07:19:49.477Z"
+  },
+  {
+    "company_name": "AMPS",
+    "board_slug": "amps",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-04T19:40:08.353Z"
   }
 ]
