@@ -1,4 +1,5 @@
-import { sanitizeAndValidateJob } from "../lib/jobHygiene";
+import { sanitizeAndValidateJob, inferJobType, inferSponsorshipStatus, normalizeWorkMode, extractOrFallbackSalary } from "../lib/jobHygiene";
+import { isPlaceholderDescription, inspectAndFetchJobPosting } from "../lib/jobDescriptionExtractor";
 import { createClient } from "@supabase/supabase-js";
 import { runPortfolioSync } from "../lib/atsPortfolioHarvester";
 import { isDirectJobLandingUrl, verifyLiveJobStatus, findDirectJobUrl } from "../lib/jobValidator";
@@ -73,21 +74,125 @@ async function sweepStaleAndNonDirectJobs() {
 }
 
 
+async function hydratePendingDescriptionsBatch() {
+  const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!sbUrl || !sbKey) return;
+
+  const admin = createClient(sbUrl, sbKey);
+  const { data: candidates } = await admin
+    .from("verified_jobs")
+    .select("id, company, title, url, source, location, work_mode, salary_range, job_type, sponsorship_status, description")
+    .eq("is_active", true)
+    .order("first_seen_at", { ascending: false, nullsFirst: false })
+    .limit(600);
+
+  const pending = (candidates || []).filter((r) => isPlaceholderDescription(r.description)).slice(0, 120);
+  let hydrated = 0;
+  let closed = 0;
+  const nowIso = new Date().toISOString();
+
+  for (let i = 0; i < pending.length; i += 10) {
+    const batch = pending.slice(i, i + 10);
+    await Promise.all(
+      batch.map(async (row) => {
+        if (!row?.id || !row?.url) return;
+        const outcome = await inspectAndFetchJobPosting(row.url);
+        if (outcome.status === "CLOSED") {
+          await admin.from("verified_jobs").update({ is_active: false, last_verified_at: nowIso }).eq("id", row.id);
+          closed += 1;
+          return;
+        }
+        if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
+          const desc = outcome.description;
+          const nextSal = extractOrFallbackSalary(row.salary_range, desc);
+          const nextType = inferJobType(row.job_type, row.title, desc);
+          const nextSponsor = inferSponsorshipStatus(row.sponsorship_status, row.title, desc, row.source);
+          const nextMode = normalizeWorkMode(row.work_mode, row.title, `${row.location || ""} ${desc.slice(0, 600)}`);
+
+          const { error } = await admin
+            .from("verified_jobs")
+            .update({
+              description: desc,
+              salary_range: nextSal,
+              job_type: nextType,
+              sponsorship_status: nextSponsor,
+              work_mode: nextMode,
+              last_verified_at: nowIso,
+            })
+            .eq("id", row.id);
+          if (!error) hydrated += 1;
+        }
+      })
+    );
+  }
+
+  console.log("[GitHub Harvester] Incremental description hydration:", {
+    scannedPending: pending.length,
+    hydrated,
+    closed,
+  });
+}
+
 async function runInvariantCanaryCheck() {
   const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   if (!sbUrl || !sbKey) return;
 
   const admin = createClient(sbUrl, sbKey);
-  const [{ count: nullJobTypeCount }, { count: nullSponsorCount }] = await Promise.all([
-    admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true).is("job_type", null),
-    admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true).is("sponsorship_status", null),
-  ]);
+  const active: any[] = [];
+  for (let offset = 0; offset < 25000; offset += 1000) {
+    const { data, error } = await admin
+      .from("verified_jobs")
+      .select("id, company, title, url, location, work_mode, salary_range, job_type, sponsorship_status, description")
+      .eq("is_active", true)
+      .range(offset, offset + 999);
+    if (error || !Array.isArray(data) || data.length === 0) break;
+    active.push(...data);
+  }
 
-  console.log("[GitHub Harvester] Invariant Canary:", {
-    nullJobTypeCount: nullJobTypeCount ?? 0,
-    nullSponsorCount: nullSponsorCount ?? 0,
-  });
+  const total = active.length;
+  let g1Fail = 0;
+  let g2Pass = 0;
+  let g3SchemaFail = 0;
+  let g4Fail = 0;
+  let g5Fail = 0;
+  let g7Fail = 0;
+  let pfgCount = 0;
+  let spgiCount = 0;
+
+  for (const r of active) {
+    const title = String(r.title || "");
+    const company = String(r.company || "");
+    if (/performance food group/i.test(company)) pfgCount += 1;
+    if (/s&p global/i.test(company)) spgiCount += 1;
+
+    if (!isDirectJobLandingUrl(String(r.url || ""), company, title)) g1Fail += 1;
+    if (!isPlaceholderDescription(r.description)) g2Pass += 1;
+    if (!String(r.salary_range || "").trim()) g3SchemaFail += 1;
+    if (!["Full-time", "Part-time", "Contract", "Internship"].includes(String(r.job_type || ""))) g4Fail += 1;
+    if (!["Not Specified", "GC / Citizen Required", "Sponsorship Available"].includes(String(r.sponsorship_status || ""))) g5Fail += 1;
+    if (!String(r.location || "").trim() || !["Remote", "Hybrid", "On-site"].includes(String(r.work_mode || ""))) g7Fail += 1;
+  }
+
+  const gate2Pct = Number(((g2Pass / Math.max(1, total)) * 100).toFixed(2));
+  const summary = {
+    totalActiveJobs: total,
+    pfgActiveJobs: pfgCount,
+    spgiActiveJobs: spgiCount,
+    gate1Violations: g1Fail,
+    gate2DescriptionPct: gate2Pct,
+    gate3SchemaViolations: g3SchemaFail,
+    gate4JobTypeViolations: g4Fail,
+    gate5SponsorshipViolations: g5Fail,
+    gate7WorkModeViolations: g7Fail,
+  };
+
+  console.log("[GitHub Harvester] 7-Gate Invariant Canary:", JSON.stringify(summary));
+
+  if (g1Fail > 0 || g3SchemaFail > 0 || g4Fail > 0 || g5Fail > 0 || g7Fail > 0) {
+    throw new Error(`Canary invariant breach detected: ${JSON.stringify(summary)}`);
+  }
 }
 
 
@@ -253,6 +358,7 @@ async function main() {
   await syncPfgJibePortfolio();
   await syncSpGlobalJibePortfolio();
   await sweepStaleAndNonDirectJobs();
+  await hydratePendingDescriptionsBatch();
   await runInvariantCanaryCheck();
 
   if (!result.ok) {
