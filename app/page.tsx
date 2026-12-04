@@ -90,6 +90,9 @@ export default async function HomePage() {
             <Link href="/dashboard" className="transition hover:text-white">
               Split-Pane Hub
             </Link>
+            <Link href="/companies" className="transition hover:text-white">
+              Companies
+            </Link>
             <Link href="/search" className="transition hover:text-white">
               Search Ledger
             </Link>

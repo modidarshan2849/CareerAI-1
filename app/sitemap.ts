@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
-import { buildJobSlug } from "@/lib/jobSlug";
+import { buildCompanySlug, buildJobSlug } from "@/lib/jobSlug";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
@@ -9,6 +9,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const hubRoutes: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, lastModified: now, changeFrequency: "daily", priority: 1.0 },
     { url: `${siteUrl}/search`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/companies`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/companies`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/pricing`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${siteUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${siteUrl}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
@@ -73,5 +75,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.85
   }));
 
-  return [...hubRoutes, ...jobRoutes];
+  const uniqueCompanies = Array.from(new Set(activeJobs.map((j) => String(j.company || "").trim()).filter(Boolean))).slice(0, 300);
+  const companyRoutes: MetadataRoute.Sitemap = uniqueCompanies.map((comp) => ({
+    url: `${siteUrl}/companies/${buildCompanySlug(comp)}`,
+    lastModified: now,
+    changeFrequency: "daily",
+    priority: 0.88,
+  }));
+  return [...hubRoutes, ...companyRoutes, ...jobRoutes];
 }

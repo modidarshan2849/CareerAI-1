@@ -37,3 +37,11 @@ export function extractJobIdFromSlug(slug: string): string {
   return decodeURIComponent(slug.slice(sep + 2));
 }
 
+
+export function buildCompanySlug(company: string): string {
+  return (company || "employer")
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "employer";
+}
