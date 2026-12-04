@@ -394,9 +394,9 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                   {currentDetail.job.is_active === false ? (
                     <>
-                      <button type="button" disabled className="inline-flex items-center justify-center rounded-xl bg-slate-200 px-5 py-2.5 text-xs font-bold text-slate-500 cursor-not-allowed">
-                        Expired Role
-                      </button>
+                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                        Expired Role &middot; View Alternatives &rarr;
+                      </Link>
                       <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">
                         Tailor ATS Resume
                       </button>
