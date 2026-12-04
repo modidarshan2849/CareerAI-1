@@ -1,7 +1,53 @@
 import React from "react";
 
-const SECTION_HEADING_REGEX =
-  /\b(ABOUT THE ROLE|ABOUT YOU|ABOUT US|ABOUT THE TEAM|THE ROLE|THE OPPORTUNITY|RESPONSIBILITIES|WHAT YOU['’]LL DO|WHAT YOU WILL DO|REQUIREMENTS|QUALIFICATIONS|MINIMUM QUALIFICATIONS|PREFERRED QUALIFICATIONS|NICE TO HAVE|BENEFITS|COMPENSATION|APPLICATION INFORMATION|WHO YOU ARE|KEY RESPONSIBILITIES|EXPERIENCE|SKILLS)\s*:/gi;
+const SECTION_HEADINGS = [
+  "Position Summary",
+  "Position Responsibilities",
+  "Job Summary",
+  "Job Description",
+  "About the Role",
+  "About You",
+  "About Us",
+  "About the Team",
+  "The Role",
+  "The Opportunity",
+  "Overview",
+  "Responsibilities",
+  "Essential Duties and Responsibilities",
+  "Key Responsibilities",
+  "What You'll Do",
+  "What You Will Do",
+  "Requirements",
+  "Qualifications",
+  "Minimum Qualifications",
+  "Required Qualifications",
+  "Preferred Qualifications",
+  "Education and Experience",
+  "Nice to Have",
+  "Compensation",
+  "Benefits",
+  "Total Rewards",
+  "Physical Demands",
+  "Work Environment",
+  "Company Description",
+  "Additional Information",
+  "EEO Statement",
+  "Equal Opportunity Employer",
+];
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const INLINE_HEADING_REGEX = new RegExp(
+  "(?:^|(?<=[.!?\\n])\\s+|(?<=\\s))(" +
+    SECTION_HEADINGS.map(escapeRegExp).join("|") +
+    ")(?::|\\s+(?=[A-Z0-9$]))",
+  "g"
+);
+
+const ACTION_BULLET_STARTERS =
+  /^(Provide|Respond|Prepare|Perform|Develop|Support|Transform|Maintain|Partner|Work|Extract|Utilize|Identify|Build|Lead|Manage|Create|Design|Analyze|Collaborate|Ensure|Drive|Execute|Monitor|Evaluate|Deliver|Own|Bachelor['’]s|Master['’]s|Relevant experience|Advanced |Strong |Practical|Working knowledge|Experience |Demonstrated |Ability to|Proficiency |Knowledge of|Familiarity with|Competitive pay|Growth opportunities|Safe and inclusive)/;
 
 function renderTextWithLinks(text: string): React.ReactNode[] {
   const parts = text.split(/(https?:\/\/[^\s)]+)/g);
@@ -25,34 +71,70 @@ function renderTextWithLinks(text: string): React.ReactNode[] {
 
 export function FormattedJobDescription({ text }: { text?: string | null }) {
   const raw = String(text || "").trim();
-  if (!raw || /availableJobTitleOptions|location-dropdown-new-look-input|x-on:keydown|x-ref=/i.test(raw)) return null;
+  if (!raw || /availableJobTitleOptions|location-dropdown-new-look-input|x-on:keydown|x-ref=/i.test(raw)) {
+    return null;
+  }
 
-  // Normalize inline headers and inline " - " bullet lists into structured newlines
-  const normalized = raw
+  const cleanedRaw = raw
     .replace(/\r\n/g, "\n")
-    .replace(SECTION_HEADING_REGEX, "\n\n### $1\n")
-    .replace(/\s+-\s+(?=[A-Z0-9$])/g, "\n• ")
+    .replace(/\u00a0/g, " ")
+    .replace(/\s*[[\]]\s*/g, " ")
+    .replace(/\s+([,;:.!?])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .replace(INLINE_HEADING_REGEX, (_match, heading: string) => `\n\n### ${heading}\n`)
+    .replace(/\s+[-–•▪●]\s+(?=[A-Z0-9$])/g, "\n• ")
     .replace(/\s+•\s+/g, "\n• ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-  const lines = normalized
+  const lines = cleanedRaw
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
 
   const blocks: Array<{ type: "heading" | "bullets" | "paragraph"; items: string[] }> = [];
+  let currentSection = "";
 
   for (const line of lines) {
     if (line.startsWith("### ")) {
-      blocks.push({ type: "heading", items: [line.replace(/^###\s+/, "").trim()] });
-    } else if (/^[•\-*]\s+/.test(line)) {
-      const cleaned = line.replace(/^[•\-*]\s+/, "").trim();
+      currentSection = line.replace(/^###\s+/, "").replace(/:$/, "").trim();
+      blocks.push({ type: "heading", items: [currentSection] });
+      continue;
+    }
+
+    if (/^[•\-*▪●]\s+/.test(line)) {
+      const cleaned = line.replace(/^[•\-*▪●]\s+/, "").trim();
       const prev = blocks[blocks.length - 1];
       if (prev && prev.type === "bullets") {
         prev.items.push(cleaned);
       } else {
         blocks.push({ type: "bullets", items: [cleaned] });
+      }
+      continue;
+    }
+
+    const sentences = line.match(/[^.!?]+[.!?]+(?:\s+|$)/g) || [line];
+    const isListSection = /responsibilities|qualifications|requirements|benefits|skills|what you/i.test(currentSection);
+
+    if (isListSection && sentences.length >= 2) {
+      for (const s of sentences) {
+        const trimmed = s.trim();
+        if (!trimmed) continue;
+        if (ACTION_BULLET_STARTERS.test(trimmed) || trimmed.length <= 220) {
+          const prev = blocks[blocks.length - 1];
+          if (prev && prev.type === "bullets") {
+            prev.items.push(trimmed);
+          } else {
+            blocks.push({ type: "bullets", items: [trimmed] });
+          }
+        } else {
+          blocks.push({ type: "paragraph", items: [trimmed] });
+        }
+      }
+    } else if (sentences.length > 3) {
+      for (let i = 0; i < sentences.length; i += 2) {
+        const chunk = sentences.slice(i, i + 2).join(" ").trim();
+        if (chunk) blocks.push({ type: "paragraph", items: [chunk] });
       }
     } else {
       blocks.push({ type: "paragraph", items: [line] });
@@ -60,28 +142,34 @@ export function FormattedJobDescription({ text }: { text?: string | null }) {
   }
 
   return (
-    <div className="space-y-3 text-sm leading-relaxed text-slate-700">
+    <div className="space-y-4 text-[15px] leading-7 text-slate-700">
       {blocks.map((block, idx) => {
         if (block.type === "heading") {
           return (
-            <h4
+            <h3
               key={idx}
-              className="pt-2 text-xs font-extrabold uppercase tracking-wider text-slate-900 border-b border-slate-200/80 pb-1"
+              className="pt-3 first:pt-0 text-xs font-extrabold uppercase tracking-wider text-indigo-950 border-b border-slate-200 pb-1.5"
             >
               {block.items[0]}
-            </h4>
+            </h3>
           );
         }
         if (block.type === "bullets") {
           return (
-            <ul key={idx} className="list-disc pl-5 space-y-1.5 text-slate-700">
+            <ul key={idx} className="list-disc pl-5 space-y-2 text-slate-700 marker:text-indigo-500">
               {block.items.map((item, bIdx) => (
-                <li key={bIdx}>{renderTextWithLinks(item)}</li>
+                <li key={bIdx} className="leading-relaxed">
+                  {renderTextWithLinks(item)}
+                </li>
               ))}
             </ul>
           );
         }
-        return <p key={idx}>{renderTextWithLinks(block.items[0])}</p>;
+        return (
+          <p key={idx} className="leading-7 text-slate-700">
+            {renderTextWithLinks(block.items[0])}
+          </p>
+        );
       })}
     </div>
   );
