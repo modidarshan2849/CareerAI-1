@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 export default function AdminCommandCenterPage() {
+  const [healingAllGates, setHealingAllGates] = useState<boolean>(false);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +75,20 @@ export default function AdminCommandCenterPage() {
   );
 
   const adminApiEndpoints = ["/api/admin/overview","/api/admin/telemetry","/api/admin/usage","/api/cron/ingest","/api/jobs/live-sync","/api/jobs/sweep-active","/api/jobs/hydrate-descriptions","/api/ai/tailor-resume"];
+  async function runFullAppHeal() {
+    setHealingAllGates(true);
+    try {
+      await fetch("/api/admin/heal-gates", { method: "POST" }).catch(() => null);
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      if (res.ok) {
+        const fresh = await res.json().catch(() => null);
+        if (fresh) setData(fresh);
+      }
+    } finally {
+      setHealingAllGates(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
@@ -202,9 +217,25 @@ export default function AdminCommandCenterPage() {
                       Live automation progress for all 12 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI)
                     </p>
                   </div>
-                  <span className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 py-1 font-mono text-[11px] font-bold text-cyan-200">
-                    {data.elevenGateMatrix.length} / 12 Gates Active • ~99% Automated ($0.00/mo)
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold ${(data.unhealthyGateCount || 0) > 0 ? "border-amber-400/50 bg-amber-500/20 text-amber-200" : "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"}`}>
+                      {(data.unhealthyGateCount || 0) > 0
+                        ? `${data.unhealthyGateCount} Unhealthy Gate(s) • Auto-Heal Armed`
+                        : `${data.elevenGateMatrix.length} / 12 Gates Healthy • Auto-Heal Armed`}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={healingAllGates}
+                      onClick={runFullAppHeal}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 ${(data.unhealthyGateCount || 0) > 0 ? "bg-amber-600 hover:bg-amber-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
+                    >
+                      {healingAllGates
+                        ? "Healing All 12 Gates..."
+                        : (data.unhealthyGateCount || 0) > 0
+                          ? `Fix ${data.unhealthyGateCount} Unhealthy Gate(s) Now`
+                          : "Fix Any Unhealthy Gate"}
+                    </button>
+                  </div>
                 </div>
                 <table className="w-full text-left text-xs">
                   <thead>

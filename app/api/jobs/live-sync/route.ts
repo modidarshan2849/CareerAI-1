@@ -924,6 +924,25 @@ async function fetchSpGlobalUsJobs(): Promise<CandidateJob[]> {
 
 
 export async function GET(req: NextRequest) {
+  // Auto-trigger full-app 12-gate self-heal on cron ticks whenever Plan B heartbeat is stale (>45m)
+  try {
+    const u = new URL(req.url);
+    if (u.searchParams.get("autoHealCheck") !== "0") {
+      const sbUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (sbUrl && sbKey) {
+        const hbRes = await fetch(
+          `${sbUrl}/rest/v1/api_usage_logs?select=created_at&provider=eq.plan_b_heartbeat&order=created_at.desc&limit=1`,
+          { headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }, cache: "no-store" }
+        ).catch(() => null);
+        const hbRows = hbRes && hbRes.ok ? await hbRes.json().catch(() => []) : [];
+        const lastTs = hbRows?.[0]?.created_at ? new Date(hbRows[0].created_at).getTime() : 0;
+        if (!lastTs || Date.now() - lastTs > 45 * 60 * 1000) {
+          await fetch(`${u.origin}/api/admin/heal-gates?autoHealCheck=0`, { method: "POST" }).catch(() => {});
+        }
+      }
+    }
+  } catch {}
   // Plan B Egress Circuit Breaker: protect Supabase Free Tier (5 GB/month) during cron runs
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const { createClient: createGuardClient } = await import("@supabase/supabase-js");
