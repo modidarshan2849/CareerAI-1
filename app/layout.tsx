@@ -39,7 +39,10 @@ export const metadata: Metadata = {
       "msvalidate.01": "451F369CB7A57A7F49D06430021EA5AC",
     },
   },
-  title: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
+  title: {
+    default: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
+    template: "CareerAI — Verified ATS Intelligence & Tailored Resumes | %s",
+  },
   description:
     "Discover verified, active roles straight from employer ATS feeds, evaluate true fit, and generate role-tailored resumes.",
   openGraph: {

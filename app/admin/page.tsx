@@ -214,7 +214,7 @@ export default function AdminCommandCenterPage() {
                   <div>
                     <h2 className="text-sm font-bold text-white">12-Gate Quality, Expiry, Discovery &amp; AI Progress</h2>
                     <p className="text-xs text-slate-400">
-                      Live automation progress for all 12 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI)
+                      Live automation progress for all 15 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI + G13 CI/CD + G14 secrets + G15 .com SEO)
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

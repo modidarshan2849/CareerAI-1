@@ -9,6 +9,7 @@ import { AdSlot } from "@/components/AdSlot";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+const BRAND_TAGLINE = "CareerAI — Verified ATS Intelligence & Tailored Resumes";
 
 function getServerSupabase() {
   return createClient(supabaseUrl, supabaseAnonKey);
@@ -157,32 +158,56 @@ function mapEmploymentTypeSchema(jobType?: string | null): string {
   return "FULL_TIME";
 }
 
-export async function generateMetadata({
-  params
-}: {
-  params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const job = await getJobBySlug(slug);
-  if (!job) return { title: "Job Not Found" };
+  if (!job) {
+    return {
+      title: { absolute: `${BRAND_TAGLINE} | Role Not Found` },
+      description: "Explore active verified roles and role-tailored resumes on CareerAI.",
+      robots: { index: false, follow: true },
+    };
+  }
 
-  const cleanTitle = sanitizeJobTitle(job.title);
-  const company = job.company || "Employer";
-  const location = job.location || [job.city, job.state].filter(Boolean).join(", ") || "United States";
-  const isArchived = job.is_active === false;
-  const canonical = `${siteUrl}/jobs/${buildJobSlug(job)}`;
+  const cleanTitle = sanitizeJobTitle(job.title) || "Verified Role";
+  const company = (job.company || "Verified Employer").trim();
+  const loc = (job.location || "United States").trim();
+  const mode = (job.work_mode || "").trim();
+  const rawSal = (job.salary_range || "").trim();
+  const hasSalary = rawSal && !/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none)$/i.test(rawSal);
 
-  const ctrMeta = [job.salary_range && !/not disclosed/i.test(job.salary_range) ? job.salary_range : null, job.work_mode || null].filter(Boolean).join(" • ");
-  const title = `${cleanTitle} at ${company}${ctrMeta ? ` (${ctrMeta})` : ""}${isArchived ? " (Closed)" : ""}`;
-  const salarySnippet = job.salary_range ? ` • ${job.salary_range}` : "";
-  const description = `${cleanTitle} at ${company} (${location}${salarySnippet}). Verified direct ATS posting with visa/clearance signals and skill-gap roadmap.`;
+  const plainSnippet = String(job.description || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const metaParts = [
+    `${cleanTitle} at ${company}`,
+    `Location: ${loc}${mode ? ` (${mode})` : ""}`,
+    hasSalary ? `Pay: ${rawSal}` : null,
+    plainSnippet ? plainSnippet.slice(0, 95) : null,
+  ].filter(Boolean);
+
+  const description = metaParts.join(" · ").slice(0, 160);
+  const fullTitle = `${BRAND_TAGLINE} | ${cleanTitle} at ${company}`;
+  const canonicalUrl = `${siteUrl}/jobs/${slug}`;
 
   return {
-    title,
+    title: { absolute: fullTitle },
     description,
-    alternates: { canonical },
-    ...(isArchived ? { robots: { index: false, follow: true } } : {}),
-    openGraph: { title, description, url: canonical, type: "article" }
+    alternates: { canonical: canonicalUrl },
+    robots: job.is_active === false ? { index: false, follow: true } : { index: true, follow: true },
+    openGraph: {
+      title: fullTitle,
+      description,
+      url: canonicalUrl,
+      type: "article",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description,
+    },
   };
 }
 

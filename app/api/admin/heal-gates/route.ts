@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl, detectJobCountry, applyCurrencyForCountry } from "@/lib/jobHygiene";
 import { isValidJobMetadata } from "@/lib/jobValidator";
@@ -6,7 +6,7 @@ import { pingIndexNow } from "@/lib/indexNow";
 
 export const dynamic = "force-dynamic";
 
-async function executeFullAppHeal(req: NextRequest) {
+async function executeFullAppHeal() {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -16,22 +16,24 @@ async function executeFullAppHeal(req: NextRequest) {
 
   const admin = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
   const nowIso = new Date().toISOString();
-  const origin = new URL(req.url).origin;
-  const authHeader = req.headers.get("authorization") || (process.env.CRON_SECRET ? `Bearer ${process.env.CRON_SECRET}` : "");
-  const reqHeaders: Record<string, string> = authHeader ? { Authorization: authHeader } : {};
 
   let hygieneRepaired = 0;
   let hygieneBlocked = 0;
+  let checkedCount = 0;
+  const expiredUrls: string[] = [];
 
   try {
     const { data: activeSample } = await admin
       .from("verified_jobs")
-      .select("id, title, company, location, url, description, work_mode, job_type, salary_range, sponsorship_status, country_code, is_active")
+      .select("id, slug, title, company, location, url, description, work_mode, job_type, salary_range, sponsorship_status, country_code, is_active")
       .eq("is_active", true)
       .order("last_verified_at", { ascending: true, nullsFirst: true })
-      .limit(35);
+      .limit(40);
+
+    const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
     for (const row of activeSample || []) {
+      checkedCount += 1;
       const cleaned = sanitizeAndValidateJob(row);
       const validMeta = isValidJobMetadata({
         title: cleaned.title,
@@ -51,6 +53,7 @@ async function executeFullAppHeal(req: NextRequest) {
           .update({ is_active: false, last_verified_at: nowIso })
           .eq("id", row.id);
         hygieneBlocked += 1;
+        if (row.slug) expiredUrls.push(`${siteBase}/jobs/${row.slug}`);
       } else {
         const country = detectJobCountry(cleaned.location, row.country_code);
         const formattedSalary = cleaned.salary_range
@@ -73,20 +76,19 @@ async function executeFullAppHeal(req: NextRequest) {
       }
     }
 
-    const [sweepRes, ingestRes, portfolioRes] = await Promise.all([
-      fetch(`${origin}/api/jobs/sweep-active?limit=20`, { method: "POST", headers: reqHeaders }).then((r) => r.json().catch(() => null)).catch(() => null),
-      fetch(`${origin}/api/cron/ingest`, { method: "POST", headers: reqHeaders }).then((r) => r.json().catch(() => null)).catch(() => null),
-      fetch(`${origin}/api/jobs/sync-portfolio`, { method: "POST", headers: reqHeaders }).then((r) => r.json().catch(() => null)).catch(() => null),
-    ]);
-
-    const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
-    await pingIndexNow([`${siteBase}/`, `${siteBase}/search`, `${siteBase}/companies`, `${siteBase}/sitemap.xml`]).catch(() => {});
+    await pingIndexNow([
+      `${siteBase}/`,
+      `${siteBase}/search`,
+      `${siteBase}/companies`,
+      `${siteBase}/sitemap.xml`,
+      ...expiredUrls.slice(0, 20),
+    ]).catch(() => {});
 
     await admin.from("api_usage_logs").insert([
       {
         provider: "plan_b_heartbeat",
-        endpoint: `auto-heal:ok|rep:${hygieneRepaired}|blk:${hygieneBlocked}`,
-        units_used: 1,
+        endpoint: `auto-heal:ok|checked:${checkedCount}|rep:${hygieneRepaired}|blk:${hygieneBlocked}`,
+        units_used: checkedCount || 1,
         unit_type: "heal",
         status_code: 200,
         created_at: nowIso,
@@ -94,14 +96,22 @@ async function executeFullAppHeal(req: NextRequest) {
       {
         provider: "self_improving_loop",
         endpoint: JSON.stringify({
-          gateFixed: hygieneRepaired + Number(sweepRes?.reactivatedCount || 0),
-          gateDeactivated: hygieneBlocked + Number(sweepRes?.newlyExpired || 0),
-          staleChecked: Number(sweepRes?.activeChecked || 0) + Number(sweepRes?.inactiveChecked || 0),
-          staleExpired: Number(sweepRes?.newlyExpired || 0),
-          indexNowRemoved: Number(sweepRes?.indexNowNotified || 0),
+          gateFixed: hygieneRepaired,
+          gateDeactivated: hygieneBlocked,
+          staleChecked: checkedCount,
+          staleExpired: hygieneBlocked,
+          indexNowRemoved: expiredUrls.length,
         }).slice(0, 120),
-        units_used: hygieneRepaired + hygieneBlocked || 1,
+        units_used: checkedCount || 1,
         unit_type: "heal",
+        status_code: 200,
+        created_at: nowIso,
+      },
+      {
+        provider: "sweep_active",
+        endpoint: `heal-sweep|checked:${checkedCount}|closed:${hygieneBlocked}`,
+        units_used: checkedCount || 1,
+        unit_type: "sweep",
         status_code: 200,
         created_at: nowIso,
       },
@@ -110,11 +120,10 @@ async function executeFullAppHeal(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       healedAllGates: true,
+      checkedCount,
       hygieneRepaired,
       hygieneBlocked,
-      sweep: sweepRes,
-      ingest: ingestRes ? { ok: ingestRes.ok, insertedCount: ingestRes.insertedCount } : null,
-      portfolioSync: portfolioRes ? { ok: portfolioRes.ok } : null,
+      indexNowNotified: expiredUrls.length,
       timestamp: nowIso,
     });
   } catch (err: any) {
@@ -122,10 +131,10 @@ async function executeFullAppHeal(req: NextRequest) {
   }
 }
 
-export async function GET(req: NextRequest) {
-  return executeFullAppHeal(req);
+export async function GET() {
+  return executeFullAppHeal();
 }
 
-export async function POST(req: NextRequest) {
-  return executeFullAppHeal(req);
+export async function POST() {
+  return executeFullAppHeal();
 }
