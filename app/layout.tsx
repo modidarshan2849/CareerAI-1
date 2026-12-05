@@ -33,7 +33,12 @@ const baseSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.caree
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseSiteUrl),
-  verification: { google: "aLnQc1o0S6GGa9c6n6Bg5glKbFyAuHY80Ncu58nuyXU" },
+  verification: {
+    google: "aLnQc1o0S6GGa9c6n6Bg5glKbFyAuHY80Ncu58nuyXU",
+    other: {
+      "msvalidate.01": "451F369CB7A57A7F49D06430021EA5AC",
+    },
+  },
   title: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
   description:
     "Discover verified, active roles straight from employer ATS feeds, evaluate true fit, and generate role-tailored resumes.",
