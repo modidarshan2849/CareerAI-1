@@ -21,7 +21,7 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           TARGET="${BASE_URL%/}/api/cron/sync-jobs"
-          code=$(curl -sS -o /tmp/sync_jobs.json -w "%{http_code}" --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${CRON_SECRET}" "$TARGET")
+          code=$(curl --retry 3 --retry-delay 5 --max-time 45 -sS -o /tmp/sync_jobs.json -w "%{http_code}" --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${CRON_SECRET}" "$TARGET")
           cat /tmp/sync_jobs.json
           echo ""
           test "$code" = "200" || (echo "sync-jobs returned HTTP $code" && exit 1)
@@ -31,7 +31,7 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           TARGET="${BASE_URL%/}/api/cron/daily-digest?hours=24"
-          code=$(curl -sS -o /tmp/daily_digest.json -w "%{http_code}" --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${CRON_SECRET}" "$TARGET")
+          code=$(curl --retry 3 --retry-delay 5 --max-time 45 -sS -o /tmp/daily_digest.json -w "%{http_code}" --max-time 60 -A "CareerAI-Scheduler/1.0" -H "Authorization: Bearer ${CRON_SECRET}" "$TARGET")
           cat /tmp/daily_digest.json
           echo ""
           test "$code" = "200" || (echo "daily-digest returned HTTP $code" && exit 1)

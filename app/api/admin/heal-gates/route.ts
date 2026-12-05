@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl } from "@/lib/jobHygiene";
+import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl, detectJobCountry, applyCurrencyForCountry } from "@/lib/jobHygiene";
 import { isValidJobMetadata } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
 
@@ -24,10 +24,9 @@ async function executeFullAppHeal(req: NextRequest) {
   let hygieneBlocked = 0;
 
   try {
-    // 1. Heal G1-G5 & G7 across recent active rows in verified_jobs
     const { data: activeSample } = await admin
       .from("verified_jobs")
-      .select("id, title, company, location, url, description, work_mode, job_type, salary_range, sponsorship_status, is_active")
+      .select("id, title, company, location, url, description, work_mode, job_type, salary_range, sponsorship_status, country_code, is_active")
       .eq("is_active", true)
       .order("last_verified_at", { ascending: true, nullsFirst: true })
       .limit(35);
@@ -53,6 +52,10 @@ async function executeFullAppHeal(req: NextRequest) {
           .eq("id", row.id);
         hygieneBlocked += 1;
       } else {
+        const country = detectJobCountry(cleaned.location, row.country_code);
+        const formattedSalary = cleaned.salary_range
+          ? applyCurrencyForCountry(cleaned.salary_range, country)
+          : cleaned.salary_range;
         await admin
           .from("verified_jobs")
           .update({
@@ -61,7 +64,7 @@ async function executeFullAppHeal(req: NextRequest) {
             location: cleaned.location,
             work_mode: cleaned.work_mode,
             job_type: cleaned.job_type,
-            salary_range: cleaned.salary_range,
+            salary_range: formattedSalary,
             sponsorship_status: cleaned.sponsorship_status,
             last_verified_at: nowIso,
           })
@@ -70,18 +73,15 @@ async function executeFullAppHeal(req: NextRequest) {
       }
     }
 
-    // 2. Trigger G6 & G8 sweep + false-expiry recovery, G9-G10 multi-lane ingest, and G11-G12 sync in parallel
-    const [sweepRes, ingestRes, syncRes] = await Promise.all([
+    const [sweepRes, ingestRes, portfolioRes] = await Promise.all([
       fetch(`${origin}/api/jobs/sweep-active?limit=20`, { method: "POST", headers: reqHeaders }).then((r) => r.json().catch(() => null)).catch(() => null),
       fetch(`${origin}/api/cron/ingest`, { method: "POST", headers: reqHeaders }).then((r) => r.json().catch(() => null)).catch(() => null),
-      fetch(`${origin}/api/cron/sync-jobs`, { method: "GET", headers: reqHeaders }).then((r) => r.json().catch(() => null)).catch(() => null),
+      fetch(`${origin}/api/jobs/sync-portfolio`, { method: "POST", headers: reqHeaders }).then((r) => r.json().catch(() => null)).catch(() => null),
     ]);
 
-    // 3. Ping IndexNow for sitemap & AI discovery freshness (G11 & G12)
     const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
-    await pingIndexNow([`${siteBase}/`, `${siteBase}/search`, `${siteBase}/companies`]).catch(() => {});
+    await pingIndexNow([`${siteBase}/`, `${siteBase}/search`, `${siteBase}/companies`, `${siteBase}/sitemap.xml`]).catch(() => {});
 
-    // 4. Record healthy heartbeats so Admin G1-G12 status updates immediately
     await admin.from("api_usage_logs").insert([
       {
         provider: "plan_b_heartbeat",
@@ -114,7 +114,7 @@ async function executeFullAppHeal(req: NextRequest) {
       hygieneBlocked,
       sweep: sweepRes,
       ingest: ingestRes ? { ok: ingestRes.ok, insertedCount: ingestRes.insertedCount } : null,
-      sync: syncRes ? { ok: syncRes.ok } : null,
+      portfolioSync: portfolioRes ? { ok: portfolioRes.ok } : null,
       timestamp: nowIso,
     });
   } catch (err: any) {
