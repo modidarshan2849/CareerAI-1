@@ -9,8 +9,8 @@ interface ApplyTailorPanelProps {
   location?: string | null;
   workMode?: string | null;
   description?: string | null;
-  skills?: string[] | null;
-  applyUrl: string;
+  skills?: string[];
+  applyUrl?: string | null;
 }
 
 export function ApplyTailorPanel({
@@ -20,34 +20,28 @@ export function ApplyTailorPanel({
   location,
   workMode,
   description,
-  skills,
+  skills = [],
   applyUrl,
 }: ApplyTailorPanelProps) {
-  const [open, setOpen] = useState(false);
-  const [resumeText, setResumeText] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [tailoredOutput, setTailoredOutput] = useState<string | null>(null);
-  const [matchedKeywords, setMatchedKeywords] = useState<string[]>([]);
-  const [copied, setCopied] = useState(false);
+  const [tailoring, setTailoring] = useState(false);
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
+  const [tailoredObj, setTailoredObj] = useState<any>(null);
+  const [tailoredText, setTailoredText] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const suggestedKeywords = React.useMemo(() => {
-    const base = Array.isArray(skills) && skills.length > 0 ? skills : [];
-    const text = `${title} ${description || ""}`;
-    const common = ["SQL", "Python", "Snowflake", "dbt", "Tableau", "Power BI", "ETL", "A/B Testing", "Stakeholder Alignment", "TypeScript", "AWS"];
-    const found = common.filter((kw) => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
-    return Array.from(new Set([...base, ...found])).slice(0, 8);
-  }, [title, description, skills]);
-
-  async function handleGenerateTailoredResume(e?: React.FormEvent) {
-    if (e) e.preventDefault();
-    setLoading(true);
-    setCopied(false);
-
-    const sourceResume =
-      resumeText.trim() ||
-      `Experienced specialist targeting ${title} at ${company} (${location || "Remote / Hybrid"}). Proven track record translating complex workflows into measurable outcomes, automating checks, and collaborating cross-functionally.`;
-
+  async function handleTailorResume() {
+    setTailoring(true);
+    setErrorMsg("");
     try {
+      let profileData: Record<string, any> = {};
+      try {
+        profileData = JSON.parse(
+          localStorage.getItem("careerai_master_profile") ||
+            localStorage.getItem("careerai_profile") ||
+            "{}"
+        );
+      } catch {}
+
       const res = await fetch("/api/ai/tailor-resume", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -55,61 +49,82 @@ export function ApplyTailorPanel({
           jobId,
           jobTitle: title,
           company,
-          location: location || "United States",
+          location: location || "",
           workMode: workMode || "",
-          jobDescription: (description || "").slice(0, 4000),
-          resumeText: sourceResume,
-          keywords: suggestedKeywords,
+          description: description || "",
+          requiredSkills: skills,
+          profile: profileData,
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        const textOut =
-          data?.tailoredResume ||
-          data?.tailored_resume ||
-          data?.content ||
-          data?.result ||
-          (typeof data?.data === "string" ? data.data : null);
-
-        if (textOut && String(textOut).trim().length > 20) {
-          setTailoredOutput(String(textOut).trim());
-          setMatchedKeywords(Array.isArray(data?.keywords) ? data.keywords : suggestedKeywords);
-          setLoading(false);
-          return;
-        }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data?.error || "Unable to tailor resume right now. Please try again.");
+        return;
       }
+
+      const structured = data?.resume || data?.tailoredResume || data?.tailored_resume || null;
+      setTailoredObj(structured);
+
+      const formatted =
+        typeof structured === "string"
+          ? structured
+          : structured
+          ? [
+              structured.headline ? `Headline: ${structured.headline}` : null,
+              structured.summary ? `Summary: ${structured.summary}` : null,
+              Array.isArray(structured.bullets) && structured.bullets.length > 0
+                ? `Key Tailored Bullets:\n- ${structured.bullets.join("\n- ")}`
+                : null,
+              Array.isArray(structured.matchedSkills) && structured.matchedSkills.length > 0
+                ? `Matched Skills: ${structured.matchedSkills.join(", ")}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join("\n\n")
+          : data?.text || data?.message || `Tailored ATS resume ready for ${title} at ${company}.`;
+
+      setTailoredText(formatted);
     } catch {
-      // Deterministic local ATS draft fallback guarantees instant output
+      setErrorMsg("Network error while tailoring resume. Please try again.");
+    } finally {
+      setTailoring(false);
     }
-
-    const kwList = suggestedKeywords.length > 0 ? suggestedKeywords.join(", ") : "Domain Analytics, SQL, Cross-Functional Execution";
-    const draft = [
-      `TARGET ROLE: ${title} — ${company}`,
-      `LOCATION / MODE: ${location || "US / UK"} · ${workMode || "Verified ATS Role"}`,
-      "",
-      "EXECUTIVE SUMMARY",
-      `Results-oriented candidate aligned to ${title} at ${company}, focused on high-accuracy execution, clean data/process reliability, and measurable impact. Key ATS signals: ${kwList}.`,
-      "",
-      "HIGH-IMPACT EXPERIENCE BULLETS (ATS-ALIGNED)",
-      `• Partnered with cross-functional teams to deliver ${title}-aligned deliverables for ${company} with clear KPI tracking and zero regressions.`,
-      `• Standardized validation rules, documentation, and repeatable execution steps using ${kwList} to improve reliability and speed.`,
-      `• Synthesized requirements into clear executive summaries and actionable milestones tailored to ${company}.`,
-      "",
-      "VERIFIED KEYWORD COVERAGE",
-      kwList,
-    ].join("\n");
-
-    setTailoredOutput(draft);
-    setMatchedKeywords(suggestedKeywords);
-    setLoading(false);
   }
 
-  function handleCopy() {
-    if (!tailoredOutput) return;
-    navigator.clipboard?.writeText(tailoredOutput).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  async function handleDownloadDocx() {
+    if (!tailoredObj && !tailoredText) return;
+    setDownloadingDocx(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch("/api/resume/docx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId,
+          jobTitle: title,
+          company,
+          resume: tailoredObj || { summary: tailoredText },
+        }),
+      });
+      if (!res.ok) {
+        setErrorMsg("Could not export .DOCX resume.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Tailored_Resume_${(title || "Role").replace(/[^a-zA-Z0-9]/g, "_")}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg("Failed to download .DOCX resume.");
+    } finally {
+      setDownloadingDocx(false);
+    }
   }
 
   return (
@@ -117,95 +132,45 @@ export function ApplyTailorPanel({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          onClick={() => {
-            const nextOpen = !open;
-            setOpen(nextOpen);
-            if (nextOpen && !tailoredOutput && !loading) {
-              void handleGenerateTailoredResume();
-            }
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          onClick={handleTailorResume}
+          disabled={tailoring}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         >
-          <span>{open ? "Hide ATS Resume Studio" : "Tailor ATS Resume Before Applying"}</span>
+          <span>{tailoring ? "Tailoring ATS Resume..." : "Tailor ATS Resume Before Applying"}</span>
         </button>
 
-        <a
-          href={applyUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50"
-        >
-          <span>Apply Directly on Employer ATS →</span>
-        </a>
+        {applyUrl && (
+          <a
+            href={applyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700"
+          >
+            <span>Apply Directly on Employer ATS →</span>
+          </a>
+        )}
+
+        {(tailoredObj || tailoredText) && (
+          <button
+            type="button"
+            onClick={handleDownloadDocx}
+            disabled={downloadingDocx}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            <span>{downloadingDocx ? "Exporting .DOCX..." : "Download Tailored .DOCX"}</span>
+          </button>
+        )}
       </div>
 
-      {open && (
-        <div className="rounded-2xl border border-indigo-200 bg-slate-50 p-4 sm:p-5 space-y-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                ATS Resume Tailoring Studio · {title}
-              </h3>
-              <p className="text-xs text-slate-600">
-                Aligns your resume summary, bullets, and keywords for <span className="font-semibold">{company}</span> before applying.
-              </p>
-            </div>
-            {suggestedKeywords.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {suggestedKeywords.slice(0, 5).map((kw) => (
-                  <span
-                    key={kw}
-                    className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-800"
-                  >
-                    {kw}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {errorMsg}
+        </div>
+      )}
 
-          <form onSubmit={handleGenerateTailoredResume} className="space-y-3">
-            <label className="block text-xs font-semibold text-slate-700">
-              Paste your current resume or key bullets (optional — uses smart role baseline if left blank)
-            </label>
-            <textarea
-              rows={4}
-              value={resumeText}
-              onChange={(e) => setResumeText(e.target.value)}
-              placeholder="Paste your resume summary, recent roles, and core tools here..."
-              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="submit"
-                disabled={loading}
-                className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
-              >
-                {loading ? "Tailoring for ATS..." : "Regenerate Tailored ATS Draft"}
-              </button>
-              {tailoredOutput && (
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                >
-                  {copied ? "Copied to Clipboard ✓" : "Copy Tailored Draft"}
-                </button>
-              )}
-            </div>
-          </form>
-
-          {tailoredOutput && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <span>ATS-Optimized Resume Draft</span>
-                <span>{matchedKeywords.length} Key Signals Mapped</span>
-              </div>
-              <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-800">
-                {tailoredOutput}
-              </pre>
-            </div>
-          )}
+      {tailoredText && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
+          {tailoredText}
         </div>
       )}
     </div>
