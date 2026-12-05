@@ -284,7 +284,7 @@ export async function GET(request: Request) {
   let externalDiscoveredCount = 0;
   try {
     const museRes = await fetch(
-      "https://www.themuse.com/api/public/jobs?category=Data%20Science&category=Software%20Engineering&location=United%20States&location=United%20Kingdom&page=1",
+      "https://www.themuse.com/api/public/jobs?category=Data%20Science&category=Software%20Engineering&location=United%20States&location=London%2C%20United%20Kingdom&location=Manchester%2C%20United%20Kingdom&page=1",
       { signal: AbortSignal.timeout(5500) }
     ).catch(() => null);
 
@@ -327,6 +327,8 @@ export async function GET(request: Request) {
             location: cleaned.location,
             description: cleaned.description,
             url: cleaned.url,
+            country_code: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(cleaned.location || location) ? "GB" : "US",
+            country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(cleaned.location || location) ? "United Kingdom" : "United States",
             source: "External Discovery (The Muse)",
             is_active: true,
             last_verified_at: new Date().toISOString(),
