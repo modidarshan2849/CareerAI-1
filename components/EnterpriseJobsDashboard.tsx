@@ -1269,16 +1269,28 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         if (typeof p.hideApplied === "boolean") setHideApplied(p.hideApplied);
       }
 
-      const savedProfile = localStorage.getItem("careerai_master_profile_v27");
+      const savedProfile =
+        localStorage.getItem("careerai_master_profile_v27") ||
+        localStorage.getItem("careerai_master_profile") ||
+        localStorage.getItem("careerai_profile");
       if (savedProfile) {
         const prof = JSON.parse(savedProfile);
-        if (typeof prof.candidateName === "string") setCandidateName(prof.candidateName);
-        if (typeof prof.candidateHeadline === "string") setCandidateHeadline(prof.candidateHeadline);
-        if (typeof prof.candidateContact === "string") setCandidateContact(prof.candidateContact);
+        setCandidateName(prof.candidateName || prof.fullName || prof.full_name || "Darshan Modi");
+        setCandidateHeadline(prof.candidateHeadline || prof.headline || "Senior Data Analyst II — Snowflake, SQL & Enterprise BI");
+        setCandidateContact(prof.candidateContact || prof.location || "Virginia Beach, VA");
         if (typeof prof.socialProfileUrl === "string") setSocialProfileUrl(prof.socialProfileUrl);
-        if (typeof prof.profileSkillsText === "string") setProfileSkillsText(prof.profileSkillsText);
+        setProfileSkillsText(
+          prof.profileSkillsText ||
+            (Array.isArray(prof.skills) ? prof.skills.join(", ") : "") ||
+            "Snowflake, SQL, dbt, Tableau, Power BI, Qlik Sense, Python, AWS, Data Modeling, Revenue Protection"
+        );
         if (typeof prof.executiveSummary === "string") setExecutiveSummary(prof.executiveSummary);
         if (prof.attachedResume) setAttachedResume(prof.attachedResume);
+      } else {
+        setCandidateName("Darshan Modi");
+        setCandidateHeadline("Senior Data Analyst II — Snowflake, SQL & Enterprise BI");
+        setCandidateContact("Virginia Beach, VA");
+        setProfileSkillsText("Snowflake, SQL, dbt, Tableau, Power BI, Qlik Sense, Python, AWS, Data Modeling, Revenue Protection");
       }
     } catch {}
   }, []);
@@ -2849,6 +2861,27 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Target Country &amp; Currency</label>
+                <select
+                  value={typeof window !== "undefined" && localStorage.getItem("careerai_country") === "GB" ? "GB" : "US"}
+                  onChange={(e) => {
+                    const next = e.target.value === "GB" ? "GB" : "US";
+                    try {
+                      localStorage.setItem("careerai_country", next);
+                      const raw = localStorage.getItem("careerai_full_prefs_v1");
+                      const parsed = raw ? JSON.parse(raw) : {};
+                      localStorage.setItem("careerai_full_prefs_v1", JSON.stringify({ ...parsed, country: next }));
+                    } catch {}
+                    if (next === "GB") setZone("ALL");
+                  }}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 font-semibold"
+                >
+                  <option value="US">United States (US · USD $)</option>
+                  <option value="GB">United Kingdom (GB · GBP £)</option>
+                </select>
+              </div>
+
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5">Default Region / Zone</label>
                 <select
