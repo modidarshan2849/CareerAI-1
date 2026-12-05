@@ -14,10 +14,17 @@ function formatLocationLabel(slug: string): string {
 export async function generateMetadata({ params }: { params: Promise<{ location: string }> }): Promise<Metadata> {
   const { location } = await params;
   const label = formatLocationLabel(location);
+  const isRemoteSlug = location.toLowerCase() === "remote";
+  const term = label.replace(/Washington Dc/i, "Washington").trim() || "Remote";
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  const q = supabase.from("verified_jobs").select("id", { count: "exact", head: true }).neq("is_active", false);
+  const { count } = isRemoteSlug ? await q.eq("work_mode", "Remote") : await q.ilike("location", `%${term}%`);
+
   return {
     title: `Verified ${label} Jobs & Direct ATS Openings (2026) | CareerAI`,
     description: `Explore active verified job openings in ${label} with compensation details, work mode, and visa sponsorship signals.`,
     alternates: { canonical: `${siteUrl}/locations/${location}` },
+    ...((count ?? 0) < 3 ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { buildCompanySlug, buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { AdSlot } from "@/components/AdSlot";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
 function formatSkill(slug: string): string {
@@ -20,10 +20,18 @@ export async function generateMetadata({ params }: { params: Promise<{ skill: st
   const { skill } = await params;
   const label = formatSkill(skill);
   const canonical = `${siteUrl}/skills/${skill}`;
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  const { count } = await supabase
+    .from("verified_jobs")
+    .select("id", { count: "exact", head: true })
+    .neq("is_active", false)
+    .ilike("description", `%${label}%`);
+
   return {
     title: `Verified ${label} Jobs & Hiring Companies (2026) | CareerAI`,
     description: `Browse active verified roles requiring ${label} with direct ATS links, salary transparency, and visa sponsorship status.`,
     alternates: { canonical },
+    ...((count ?? 0) < 3 ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

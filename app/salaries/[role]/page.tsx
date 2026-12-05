@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { buildCompanySlug, buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { AdSlot } from "@/components/AdSlot";
 
-export const revalidate = 600;
+export const revalidate = 3600;
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
 function formatLabel(slug: string): string {
@@ -14,11 +14,21 @@ function formatLabel(slug: string): string {
 export async function generateMetadata({ params }: { params: Promise<{ role: string }> }): Promise<Metadata> {
   const { role } = await params;
   const label = formatLabel(role);
+  const phrase = label.replace(/^Senior\s+/i, "").trim() || "Data Analyst";
   const canonical = `${siteUrl}/salaries/${role}`;
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  const { count } = await supabase
+    .from("verified_jobs")
+    .select("id", { count: "exact", head: true })
+    .neq("is_active", false)
+    .ilike("title", `%${phrase}%`)
+    .not("salary_range", "is", null);
+
   return {
     title: `2026 ${label} Salary & Verified Disclosed Compensation | CareerAI`,
     description: `Real 2026 ${label} salary ranges sourced directly from verified employer ATS postings across the United States.`,
     alternates: { canonical },
+    ...((count ?? 0) < 3 ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

@@ -1222,7 +1222,7 @@ export async function POST(req: NextRequest) {
       const { data: upserted, error } = await supabase
         .from("verified_jobs")
         .upsert(await filterAndDedupeAgainstDb(supabase, chunk), { onConflict: "url", ignoreDuplicates: true })
-        .select("*");
+        .select("id, url");
       if (error) {
         insertError = error.message;
         break;

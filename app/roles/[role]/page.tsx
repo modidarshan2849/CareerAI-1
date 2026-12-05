@@ -14,10 +14,19 @@ function formatSlugLabel(slug: string): string {
 export async function generateMetadata({ params }: { params: Promise<{ role: string }> }): Promise<Metadata> {
   const { role } = await params;
   const label = formatSlugLabel(role);
+  const phrase = label.replace(/^Senior\s+/i, "").trim() || "Data Analyst";
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  const { count } = await supabase
+    .from("verified_jobs")
+    .select("id", { count: "exact", head: true })
+    .neq("is_active", false)
+    .ilike("title", `%${phrase}%`);
+
   return {
     title: `Verified ${label} Jobs & Salaries (2026) | CareerAI`,
     description: `Browse active verified ${label} roles with direct employer ATS links and salary transparency.`,
     alternates: { canonical: `${siteUrl}/roles/${role}` },
+    ...((count ?? 0) < 3 ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

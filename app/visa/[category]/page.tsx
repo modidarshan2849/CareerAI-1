@@ -26,10 +26,18 @@ function resolveVisaFilter(category: string): { label: string; dbStatus: string;
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category } = await params;
   const info = resolveVisaFilter(category);
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  const { count } = await supabase
+    .from("verified_jobs")
+    .select("id", { count: "exact", head: true })
+    .neq("is_active", false)
+    .eq("sponsorship_status", info.dbStatus);
+
   return {
     title: `${info.label} (2026) | CareerAI`,
     description: info.description,
     alternates: { canonical: `${siteUrl}/visa/${category}` },
+    ...((count ?? 0) < 3 ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
