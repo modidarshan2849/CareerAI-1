@@ -149,6 +149,49 @@ export default function AdminCommandCenterPage() {
           <div className="py-16 text-center text-sm text-slate-400">Loading telemetry...</div>
         ) : data && tab === "OVERVIEW" ? (
           <div className="space-y-6">
+            <div className="rounded-2xl border border-purple-500/40 bg-slate-900/90 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-white">AI Engine &amp; Crawler Intelligence</h2>
+                  <p className="text-xs text-slate-400">
+                    Live AI resume/interview usage, free-tier token headroom &amp; AI search engine crawler readiness
+                  </p>
+                </div>
+                <span className="rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 font-mono text-[11px] font-bold text-purple-200">
+                  /llms.txt + 6 AI Search Bots Allowed
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                  <div className="text-[11px] text-slate-400">AI Requests (24h / MTD)</div>
+                  <div className="mt-1 font-mono text-lg font-extrabold text-white">
+                    {data.aiTelemetry?.aiCallsLast24h ?? 0} / {data.aiTelemetry?.totalAiCallsMtd ?? 0}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">Tailor · Outreach · Interview Prep</div>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                  <div className="text-[11px] text-slate-400">Google Gemini (1K Tokens MTD)</div>
+                  <div className="mt-1 font-mono text-lg font-extrabold text-emerald-300">
+                    {(data.aiTelemetry?.geminiUnitsMtd ?? 0).toLocaleString()} / 15,000
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-emerald-400">$0.00 Free Tier Active</div>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                  <div className="text-[11px] text-slate-400">Claude + Bedrock (1K Tokens MTD)</div>
+                  <div className="mt-1 font-mono text-lg font-extrabold text-indigo-300">
+                    {((data.aiTelemetry?.anthropicUnitsMtd ?? 0) + (data.aiTelemetry?.bedrockUnitsMtd ?? 0)).toLocaleString()} / 2,000
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">Fallback &amp; Profile Extraction</div>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                  <div className="text-[11px] text-slate-400">AI Discovery &amp; Indexing</div>
+                  <div className="mt-1 font-mono text-xs font-bold text-purple-200">
+                    ChatGPT · Perplexity · Claude · Gemini
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">IndexNow + Sitemap + llms.txt Live</div>
+                </div>
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
                 <div className="text-xs font-semibold text-slate-400">Active Verified Jobs</div>
