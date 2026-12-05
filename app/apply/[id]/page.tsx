@@ -544,14 +544,7 @@ export default async function ApplyPreCheckPage({
                 </>
               ) : (
                 <>
-                  <a
-                    href={displayJob.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
-                  >
-                    Continue to {displayJob.company} Application &rarr;
-                  </a>
+                  
                   <ApplyTailorPanel
               jobId={String(job?.id || id)}
               title={String(job?.title || inferred?.title || "Verified Role")}
@@ -604,7 +597,7 @@ export default async function ApplyPreCheckPage({
                 <p>
                   {isExpired
                     ? "This requisition has closed on the employer's Applicant Tracking System, so the full archived text is no longer available."
-                    : `Click Continue to ${displayJob.company} Application above to view full role details on the official career site.`}
+                    : `Click Apply Directly on Employer Website above to view full role details on the official career site.`}
                 </p>
                 <p>
                   Use the <strong>Recommended Roles</strong> below to apply directly to active verified positions.

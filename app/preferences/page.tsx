@@ -89,7 +89,8 @@ export default function PreferencesPage() {
           if (Array.isArray(lp.work_modes) && lp.work_modes.length > 0) setSelectedModes(lp.work_modes);
           if (typeof lp.min_salary === "number") setMinSalary(lp.min_salary);
           if (Array.isArray(lp.target_locations) && lp.target_locations[0]) setLocation(lp.target_locations[0]);
-          if (lp.country === "GB" || lp.country === "UK") setCountry("GB"); else setCountry("US");
+          const savedCountry = localStorage.getItem("careerai_country") || lp.country;
+          if (savedCountry === "GB" || savedCountry === "UK") setCountry("GB"); else setCountry("US");
           if (lp.job_type) setJobType(lp.job_type);
           if (lp.work_status) setWorkStatus(normalizeWorkStatusValue(lp.work_status));
           if (typeof lp.min_score === "number") setMinScore(lp.min_score);
@@ -184,7 +185,7 @@ export default function PreferencesPage() {
       work_modes: selectedModes,
       min_salary: minSalary,
       target_locations: [location],
-      country,
+          country,
       job_type: jobType,
       work_status: normalizedStatus,
       min_score: minScore,
@@ -214,6 +215,7 @@ export default function PreferencesPage() {
           work_modes: selectedModes,
           min_salary: minSalary,
           target_locations: [location],
+          country,
           work_status: normalizedStatus,
           hide_green_card: hideGreenCard,
         }),
