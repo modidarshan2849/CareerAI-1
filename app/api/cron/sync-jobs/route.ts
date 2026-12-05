@@ -391,6 +391,29 @@ export async function GET(request: Request) {
     });
   } catch {}
 
+    // Gate 8b: Bulk False-Expiry Recovery (re-check inactive jobs and restore genuinely OPEN roles)
+  let recoveredFalseExpiredCount = 0;
+  try {
+    const { data: inactiveSample } = await admin
+      .from("verified_jobs")
+      .select("id, url")
+      .eq("is_active", false)
+      .order("last_verified_at", { ascending: false, nullsFirst: true })
+      .limit(10);
+
+    for (const item of inactiveSample || []) {
+      if (!item?.url || !/^https?:\/\//i.test(item.url)) continue;
+      const check = await verifyLiveJobStatus(item.url);
+      if (check.status === "OPEN") {
+        await admin
+          .from("verified_jobs")
+          .update({ is_active: true, last_verified_at: new Date().toISOString() })
+          .eq("id", item.id);
+        recoveredFalseExpiredCount += 1;
+      }
+    }
+  } catch {}
+
   return NextResponse.json({
     ok: true,
     timestamp: new Date().toISOString(),
