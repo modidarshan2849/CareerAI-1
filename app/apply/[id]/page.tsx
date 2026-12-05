@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { verifyLiveJobStatus } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
 import React from "react";
@@ -135,6 +136,67 @@ async function revalidateClosedJobUrl(
     }
     return false;
   }
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+
+  let roleTitle = "Verified Open Role";
+  let companyName = "Verified Employer";
+  let locLabel = "United States";
+  let salLabel = "";
+  let isClosed = false;
+
+  try {
+    if (supabaseUrl && serviceKey) {
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/verified_jobs?select=title,company,location,salary_range,is_active&id=eq.${encodeURIComponent(id)}&limit=1`,
+        {
+          headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+          cache: "no-store",
+        }
+      );
+      if (res.ok) {
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows[0]) {
+          roleTitle = String(rows[0].title || roleTitle).trim();
+          companyName = String(rows[0].company || companyName).trim();
+          if (rows[0].location) locLabel = String(rows[0].location).trim();
+          if (rows[0].salary_range && !/not disclosed|not available/i.test(String(rows[0].salary_range))) {
+            salLabel = String(rows[0].salary_range).trim();
+          }
+          isClosed = rows[0].is_active === false;
+        }
+      }
+    }
+  } catch {}
+
+  const fullTitle = `CareerAI — Verified ATS Intelligence & Tailored Resumes | ${roleTitle} at ${companyName}`;
+  const description = [
+    `${roleTitle} at ${companyName}`,
+    `Location: ${locLabel}`,
+    salLabel ? `Compensation: ${salLabel}` : null,
+    isClosed ? "Status: Closed / Archived — view active alternatives" : "Status: Live ATS requisition with AI resume tailoring",
+  ]
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, 160);
+
+  return {
+    title: { absolute: fullTitle },
+    description,
+    alternates: { canonical: `${siteBase}/apply/${encodeURIComponent(id)}` },
+    robots: isClosed ? { index: false, follow: true } : { index: true, follow: true },
+    openGraph: { title: fullTitle, description, type: "article" },
+    twitter: { card: "summary_large_image", title: fullTitle, description },
+  };
 }
 
 export default async function ApplyPreCheckPage({

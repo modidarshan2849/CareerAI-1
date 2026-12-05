@@ -533,14 +533,14 @@ export default function AdminCommandCenterPage() {
                 <div className="text-xs font-semibold text-amber-300">Google Search Index Status</div>
                 <div className="mt-1.5 text-2xl font-extrabold text-white">Sitemap Ready (10,000+ URLs)</div>
                 <p className="mt-1 text-xs text-amber-200/80">
-                  New deployment — submit /sitemap.xml in Google Search Console to trigger crawl
+                  Active catalog & programmatic hubs indexed via /sitemap.xml, /robots.txt, /llms.txt & IndexNow
                 </p>
               </div>
               <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-5">
                 <div className="text-xs font-semibold text-indigo-300">Page-1 Growth Action</div>
                 <div className="mt-1.5 text-lg font-extrabold text-white">Connect Custom Domain</div>
                 <p className="mt-1 text-xs text-indigo-200/80">
-                  Map careerai.io or careerai.ai in Cloudflare for stronger domain authority than .workers.dev
+                  Switch NEXT_PUBLIC_SITE_URL to your custom .com domain + 301 workers.dev redirects + Search Console sitemap
                 </p>
               </div>
             </div>

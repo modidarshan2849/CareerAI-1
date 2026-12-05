@@ -65,7 +65,7 @@ export function SeoHubDirectory() {
   return (
     <section
       aria-label="Explore Verified Career Hubs"
-      className="border-t border-slate-800/80 bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900/90 text-slate-100"
+      className="w-full border-t border-slate-800/80 bg-slate-950 text-slate-100"
     >
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-slate-800/80 pb-6">
