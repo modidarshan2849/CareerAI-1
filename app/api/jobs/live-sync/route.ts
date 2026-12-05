@@ -1,3 +1,4 @@
+import { checkCronEgressBudget } from "@/lib/egressGuard";
 import { verifyJobLiveness } from "@/lib/livenessVerifier";
 import { isDirectJobLandingUrl, findDirectJobUrl } from "@/lib/jobValidator";
 import { runPortfolioSync } from "@/lib/atsPortfolioHarvester";
@@ -923,6 +924,20 @@ async function fetchSpGlobalUsJobs(): Promise<CandidateJob[]> {
 
 
 export async function GET(req: NextRequest) {
+  // Plan B Egress Circuit Breaker: protect Supabase Free Tier (5 GB/month) during cron runs
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const { createClient: createGuardClient } = await import("@supabase/supabase-js");
+    const guardSupabase = createGuardClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+      { auth: { persistSession: false } }
+    );
+    const budget = await checkCronEgressBudget(guardSupabase, 288);
+    if (!budget.allowed) {
+      return Response.json({ ok: true, skipped: true, reason: budget.reason }, { status: 200 });
+    }
+  }
+
   const cronSecret = (process.env.CRON_SECRET || "").trim();
   const auth = req.headers.get("authorization") || "";
   const isInternalCron = req.headers.get("x-cloudflare-cron") === "1";
