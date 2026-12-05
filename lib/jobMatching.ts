@@ -275,7 +275,7 @@ export function evaluateJobFit(
     hardExclusions.push(`Role family mismatch ("${job.title}" is outside data/analytics scope)`);
   }
 
-  if (job.country && job.country.toUpperCase() !== "US") {
+  if (job.country && !["US", "USA", "UK", "GB", "GBR", "UNITED STATES", "UNITED KINGDOM"].includes(job.country.toUpperCase())) {
     hardExclusions.push(`Outside target country (${job.country})`);
   }
 

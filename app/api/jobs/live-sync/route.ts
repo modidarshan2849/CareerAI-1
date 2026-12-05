@@ -296,8 +296,8 @@ async function fetchGreenhouseBoardsDirect(
             salary_range: null,
             keywords: extractKeywords(`${title} ${decodeHtmlToCleanText(j?.content).slice(0, 1200)}`),
             source: "Greenhouse Direct",
-            country_code: "US",
-            country: "United States",
+            country_code: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "GB" : "US",
+          country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "United Kingdom" : "United States",
             description: decodeHtmlToCleanText(j?.content).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
         }
@@ -375,8 +375,8 @@ async function fetchLeverBoardsDirect(
             salary_range: salaryRange,
             keywords: extractKeywords(`${title} ${descPlain}`),
             source: "Lever Direct",
-            country_code: "US",
-            country: "United States",
+            country_code: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "GB" : "US",
+          country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "United Kingdom" : "United States",
             description: descPlain || `${title} at ${name} (${loc})`,
           });
         }
@@ -444,8 +444,8 @@ async function fetchAshbyBoardsDirect(
             salary_range: null,
             keywords: extractKeywords(`${title} ${String(j?.descriptionPlain || "").slice(0, 1200)}`),
             source: "Ashby Direct",
-            country_code: "US",
-            country: "United States",
+            country_code: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "GB" : "US",
+          country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "United Kingdom" : "United States",
             description: decodeHtmlToCleanText(j?.descriptionPlain || j?.descriptionHtml).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
         }
@@ -885,8 +885,9 @@ async function fetchSpGlobalUsJobs(): Promise<CandidateJob[]> {
 
         const explicitNonUs = countryRaw && !["united states", "us", "usa", "united states of america"].includes(countryRaw);
         if (explicitNonUs) continue;
-        if (nonUsRx.test(loc) && !usRx.test(loc.replace(/\bremote\b/gi, ""))) continue;
-        if (!usRx.test(loc) && !["united states", "us", "usa", "united states of america"].includes(countryRaw)) continue;
+        const isUkRow = /\b(united\s+kingdom|\buk\b|england|scotland|wales|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) || ["uk", "gb", "gbr", "united kingdom"].includes(countryRaw);
+        const isUsRow = usRx.test(loc) || ["united states", "us", "usa", "united states of america"].includes(countryRaw);
+        if (!isUsRow && !isUkRow) continue;
 
         const reqId = String(d?.req_id || d?.slug || "").trim();
         const isRemote = /remote/i.test(`${title} ${loc} ${d?.location_type || ""}`);
@@ -897,8 +898,8 @@ async function fetchSpGlobalUsJobs(): Promise<CandidateJob[]> {
           company: "S&P Global",
           title,
           location: loc,
-          country_code: "US",
-          country: "United States",
+          country_code: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "GB" : "US",
+          country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "United Kingdom" : "United States",
           url: applyUrl,
           req_id: reqId || "SPGI-API",
           source: "S&P Global",
