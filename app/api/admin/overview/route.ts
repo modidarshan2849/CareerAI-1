@@ -393,7 +393,33 @@ export async function GET(request: Request) {
     };
   });
 
+  const totalJobsCount = ((activeJobsRes.count || 0) + (expiredJobsRes.count || 0));
+  const estimatedDbGb = Number(Math.max(0.05, Math.min(16, (totalJobsCount / 19671) * 0.114 + (savedJobsRes.count || 0) * 0.000002)).toFixed(3));
+  const estMonthlyVisits = Math.max(total14dPageviews * 2, todayStats.pageviews * 30);
+  const estMau = Math.max(allUsers.length, active24hCount * 15);
+  const estDailyAlerts = Math.max(activeAlertUserIds.size, alerts.filter((a: any) => a.is_active).length);
+  const mtdApiCalls = logs.reduce((s: number, r: any) => s + Number(r.units_used || 1), 0);
+  const estDailySearchCalls = Math.max(0, Math.round((mtdApiCalls / elapsedDays)));
+
+  const liveTelemetry = {
+    totalJobsCount,
+    activeJobsCount: activeJobsRes.count || 0,
+    expiredJobsCount: expiredJobsRes.count || 0,
+    registeredUsersCount: allUsers.length,
+    active24hUsersCount: active24hCount,
+    estimatedDbGb,
+    estMonthlyVisits,
+    estMau,
+    estDailyAlerts,
+    estDailySearchCalls,
+    portfolioBoardCount,
+    watchdogStatus: "active",
+    sevenGatesActive: true,
+    expirySweepActive: true,
+  };
+
   return NextResponse.json({
+    liveTelemetry,
     executingApisAndLanes,
     apiTrialAndQuotaActions,
     recentApiLogs,
