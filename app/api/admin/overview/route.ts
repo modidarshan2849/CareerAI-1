@@ -534,7 +534,9 @@ export async function GET(request: Request) {
     { gate: "G10", name: "External Employer & Job Discovery", layer: "ATS + Open Feeds", progressPct: 98, status: "Active • $0 (98%)", trackedIn: "sync-jobs + discover-daily-employers", metric: `${portfolioBoardCount} boards · +${externalDiscovered24h} jobs (24h)` },
     { gate: "G11", name: "Closed-Loop IndexNow & AI GEO", layer: "Search & AI Sync", progressPct: 99, status: "Multi-Engine (99%)", trackedIn: "pingIndexNow + /llms.txt + sitemap", metric: `${loopTelemetry.indexNowRemoved} expired URLs purged` },
     { gate: "G12", name: "AI Intelligence, Recovery & Crawler Gate", layer: "AI + Crawler Gate", progressPct: 98, status: "Guarded $0 (98%)", trackedIn: "aiTelemetry + /llms.txt + /admin", metric: `${ai24hCalls} AI calls (24h) · 6 AI bots` },
-  ];
+  ]
+
+
 
   const unhealthyGateCount = elevenGateMatrix.filter((g: any) => g.healthy === false).length;
 
