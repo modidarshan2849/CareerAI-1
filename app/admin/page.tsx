@@ -221,7 +221,7 @@ export default function AdminCommandCenterPage() {
                     <span className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold ${(data.unhealthyGateCount || 0) > 0 ? "border-rose-500/50 bg-rose-500/20 text-rose-200" : "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"}`}>
                       {(data.unhealthyGateCount || 0) > 0
                         ? `${data.unhealthyGateCount} Unhealthy Gate(s) • Auto-Heal Armed`
-                        : `${data.elevenGateMatrix.length} / {data.elevenGateMatrix.length} Gates Healthy • Auto-Heal Armed`}
+                        : `${data.elevenGateMatrix.length} / ${data.elevenGateMatrix.length} Gates Healthy • Auto-Heal Armed`}
                     </span>
                     <button
                       type="button"
@@ -526,12 +526,12 @@ export default function AdminCommandCenterPage() {
                 <div className="text-xs font-semibold text-emerald-300">Technical Crawl &amp; Schema</div>
                 <div className="mt-1.5 text-2xl font-extrabold text-white">100% Ready</div>
                 <p className="mt-1 text-xs text-emerald-200/80">
-                  /sitemap.xml (10,000+ URLs), /robots.txt, /llms.txt &amp; JobPosting JSON-LD active
+                  /sitemap.xml ({Number(data?.activeJobs || data?.totalJobs || 0).toLocaleString()} live jobs + hubs), /robots.txt, /llms.txt &amp; JobPosting JSON-LD active
                 </p>
               </div>
               <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
                 <div className="text-xs font-semibold text-amber-300">Google Search Index Status</div>
-                <div className="mt-1.5 text-2xl font-extrabold text-white">Sitemap Ready (10,000+ URLs)</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-white">Sitemap Live ({Number(data?.activeJobs || data?.totalJobs || 0).toLocaleString()} Active Jobs)</div>
                 <p className="mt-1 text-xs text-amber-200/80">
                   Active catalog & programmatic hubs indexed via /sitemap.xml, /robots.txt, /llms.txt & IndexNow
                 </p>

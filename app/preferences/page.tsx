@@ -292,6 +292,7 @@ export default function PreferencesPage() {
               type="button"
               onClick={() => {
                 setCountry("US");
+                try { localStorage.setItem("careerai_country", "US"); } catch {}
                 if (location === "United Kingdom") setLocation("United States");
               }}
               className={`rounded-xl border p-3.5 text-left transition ${country === "US" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
@@ -303,6 +304,7 @@ export default function PreferencesPage() {
               type="button"
               onClick={() => {
                 setCountry("GB");
+                try { localStorage.setItem("careerai_country", "GB"); } catch {}
                 if (location === "United States") setLocation("United Kingdom");
               }}
               className={`rounded-xl border p-3.5 text-left transition ${country === "GB" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
@@ -446,13 +448,8 @@ export default function PreferencesPage() {
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Country Scope</label>
                 <select value={country} onChange={(e) => { const next = e.target.value === "GB" ? "GB" : "US"; setCountry(next); try { localStorage.setItem("careerai_country", next); } catch {} }} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
-                  <option value="ALL">United States (Default)</option>
-                  <option value="US">United States (Strict)</option>
-                  <option value="GB">United Kingdom</option>
-                  <option value="CA">Canada</option>
-                  <option value="IN">India</option>
-                  <option value="DE">Germany</option>
-                  <option value="GL">Global / Non-US</option>
+                  <option value="US">United States (US · USD $)</option>
+                  <option value="GB">United Kingdom (GB · GBP £)</option>
                 </select>
               </div>
               <div>
