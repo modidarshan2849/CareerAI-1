@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
+import { ProfileLocalFallback } from "@/components/ProfileLocalFallback";
 import {
   calculateContinuousExperienceMonths,
   formatExperienceDisplay,
@@ -65,6 +66,8 @@ export default async function ProfileReviewPage() {
             Verified documentary evidence extracted from your master career profile.
           </p>
         </div>
+
+        <ProfileLocalFallback hasServerData={workList.length > 0 || skills.length > 0} />
 
         {/* 1. Verified Tenure & Readiness Overview */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
