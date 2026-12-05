@@ -1,0 +1,23 @@
+name: Every-4-Hours 12-Gate Sweep & Recovery
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+jobs:
+  sweep-and-recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run 12-Gate Sweep & False-Expiry Recovery
+        env:
+          SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || 'https://careerai.careerai-intel.workers.dev' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          BASE_URL="${SITE_URL%/}"
+          AUTH_HEADER=""
+          if [ -n "$CRON_SECRET" ]; then
+            AUTH_HEADER="-H \"Authorization: Bearer $CRON_SECRET\""
+          fi
+          curl -fsS -X POST $AUTH_HEADER "${BASE_URL}/api/jobs/sweep-active?limit=20" || true
+          curl -fsS $AUTH_HEADER "${BASE_URL}/api/cron/sync-jobs" || true

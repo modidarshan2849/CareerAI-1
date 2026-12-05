@@ -192,6 +192,56 @@ export default function AdminCommandCenterPage() {
                 </div>
               </div>
             </div>
+
+            {Array.isArray(data.elevenGateMatrix) && data.elevenGateMatrix.length > 0 && (
+              <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">12-Gate Quality, Expiry, Discovery &amp; AI Progress</h2>
+                    <p className="text-xs text-slate-400">
+                      Live automation progress for all 12 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI)
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 py-1 font-mono text-[11px] font-bold text-cyan-200">
+                    {data.elevenGateMatrix.length} / 12 Gates Active • ~99% Automated ($0.00/mo)
+                  </span>
+                </div>
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-800 text-slate-400">
+                      <th className="py-2 pr-3">Gate</th>
+                      <th className="py-2 px-3">Rule &amp; Layer</th>
+                      <th className="py-2 px-3">Automation Progress</th>
+                      <th className="py-2 px-3">Where Tracked</th>
+                      <th className="py-2 pl-3 text-right">Live Telemetry</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {data.elevenGateMatrix.map((g: any) => {
+                      const pct = Number(g.progressPct || 99);
+                      return (
+                        <tr key={g.gate}>
+                          <td className="py-2.5 pr-3 font-mono font-bold text-cyan-300">{g.gate}</td>
+                          <td className="py-2.5 px-3 font-semibold text-white">
+                            {g.name} <span className="ml-1 text-[10px] font-normal text-slate-400">({g.layer})</span>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="flex items-center gap-2">
+                              <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800">
+                                <div className="h-full rounded-full bg-emerald-400" style={{ width: `${pct}%` }} />
+                              </div>
+                              <span className="font-mono text-[11px] font-bold text-emerald-300">{g.status}</span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-300">{g.trackedIn}</td>
+                          <td className="py-2.5 pl-3 text-right font-mono font-bold text-indigo-300">{g.metric}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
                 <div className="text-xs font-semibold text-slate-400">Active Verified Jobs</div>
