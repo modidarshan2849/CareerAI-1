@@ -280,6 +280,58 @@ export async function GET(request: Request) {
     `${baseHubUrl}/visa/h1b-sponsorship`,
   ]);
 
+    // Self-Improving Loop: Risk-tiered liveness check on oldest-verified active jobs + instant IndexNow URL_DELETED ping
+  let staleCheckedCount = 0;
+  let staleExpiredCount = 0;
+  const expiredJobUrls: string[] = [];
+  try {
+    const { data: oldestActive } = await admin
+      .from("verified_jobs")
+      .select("id, slug, url")
+      .eq("is_active", true)
+      .order("last_verified_at", { ascending: true, nullsFirst: true })
+      .limit(12);
+
+    for (const row of oldestActive || []) {
+      staleCheckedCount += 1;
+      const check = await verifyLiveJobStatus(row.url);
+      if (check.status === "CLOSED") {
+        await admin
+          .from("verified_jobs")
+          .update({ is_active: false, last_verified_at: new Date().toISOString() })
+          .eq("id", row.id);
+        staleExpiredCount += 1;
+        if (row.slug) {
+          expiredJobUrls.push(`${siteUrl}/jobs/${row.slug}`);
+        }
+      } else {
+        await admin
+          .from("verified_jobs")
+          .update({ last_verified_at: new Date().toISOString() })
+          .eq("id", row.id);
+      }
+    }
+
+    if (expiredJobUrls.length > 0) {
+      await pingIndexNow(expiredJobUrls);
+    }
+
+    await admin.from("api_usage_logs").insert({
+      provider: "self_improving_loop",
+      endpoint: JSON.stringify({
+        gateFixed: hygieneFixedCount,
+        gateDeactivated: hygieneDeactivatedCount,
+        staleChecked: staleCheckedCount,
+        staleExpired: staleExpiredCount,
+        indexNowRemoved: expiredJobUrls.length,
+      }).slice(0, 120),
+      units_used: staleCheckedCount || 1,
+      unit_type: "loop",
+      status_code: 200,
+      created_at: new Date().toISOString(),
+    });
+  } catch {}
+
   return NextResponse.json({
     ok: true,
     timestamp: new Date().toISOString(),

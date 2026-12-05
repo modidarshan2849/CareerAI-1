@@ -418,7 +418,68 @@ export async function GET(request: Request) {
     expirySweepActive: true,
   };
 
+  let loopTelemetry = { gateFixed: 0, gateDeactivated: 0, staleChecked: 0, staleExpired: 0, indexNowRemoved: 0, lastLoopAt: null as string | null };
+  try {
+    const { data: loopRows } = await admin
+      .from("api_usage_logs")
+      .select("endpoint, created_at")
+      .eq("provider", "self_improving_loop")
+      .gte("created_at", new Date(twentyFourHoursAgo).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (Array.isArray(loopRows) && loopRows.length > 0) {
+      loopTelemetry.lastLoopAt = loopRows[0].created_at || null;
+      for (const lr of loopRows) {
+        try {
+          const parsed = JSON.parse(String(lr.endpoint || "{}"));
+          loopTelemetry.gateFixed += Number(parsed.gateFixed || 0);
+          loopTelemetry.gateDeactivated += Number(parsed.gateDeactivated || 0);
+          loopTelemetry.staleChecked += Number(parsed.staleChecked || 0);
+          loopTelemetry.staleExpired += Number(parsed.staleExpired || 0);
+          loopTelemetry.indexNowRemoved += Number(parsed.indexNowRemoved || 0);
+        } catch {}
+      }
+    }
+  } catch {}
+
+  const selfImprovingLoops = [
+    {
+      id: "loop-7-gate",
+      name: "1. Adaptive 7-Gate Quality Filter",
+      status: "Active • Auto-Healing",
+      cadence: "Every 5m + 30m Sync",
+      metric: `${loopTelemetry.gateFixed} normalized · ${loopTelemetry.gateDeactivated} blocked (24h)`,
+      detail: "Auto-repairs titles/salaries/work-mode & quarantines invalid ATS/aggregator URLs",
+    },
+    {
+      id: "loop-expiry",
+      name: "2. Risk-Tiered Expiry & Deadlink Sweep",
+      status: "Active • Live ATS Check",
+      cadence: "Continuous Oldest-First Queue",
+      metric: `${loopTelemetry.staleChecked} re-verified · ${loopTelemetry.staleExpired} expired (24h)`,
+      detail: "Queries Greenhouse, Ashby, Lever & Workday CXS JSON APIs to retire closed reqs",
+    },
+    {
+      id: "loop-seo-geo",
+      name: "3. Closed-Loop SEO, IndexNow & AI GEO",
+      status: "Active • Multi-Engine",
+      cadence: "Event-Driven on Add/Expire",
+      metric: `${loopTelemetry.indexNowRemoved} expired URLs purged · Sitemap + llms.txt live`,
+      detail: "Pings Bing/DuckDuckGo/Yahoo/Copilot on changes & exposes Dataset schema for AI engines",
+    },
+    {
+      id: "loop-discovery",
+      name: "4. Zero-Cost Employer & Feed Discovery",
+      status: "Active • Self-Expanding",
+      cadence: "Daily 11:00 UTC + Hourly ATS",
+      metric: `${portfolioBoardCount} verified ATS boards · ${activeJobsRes.count || 0} live jobs`,
+      detail: "Probes new employer ATS slugs & merges LinkedIn/Indeed direct-ATS discoveries at $0",
+    },
+  ];
+
   return NextResponse.json({
+    selfImprovingLoops,
     liveTelemetry,
     executingApisAndLanes,
     apiTrialAndQuotaActions,
