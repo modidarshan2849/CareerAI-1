@@ -235,13 +235,16 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 onChange={(e) => setCountryFilter && setCountryFilter(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800"
               >
-                <option value="ALL">United States (Default)</option>
-                <option value="US">United States (Strict)</option>
-                <option value="GB">United Kingdom</option>
-                <option value="CA">Canada</option>
-                <option value="IN">India</option>
-                <option value="DE">Germany</option>
-                <option value="GL">Global / Non-US</option>
+                <option value="ALL">All Countries (USA & UK)</option>
+                {[
+                  { value: "US", label: "United States" },
+                  { value: "GB", label: "United Kingdom" },
+                  // Plug in additional countries here later as needed (e.g. CA, IN, DE)
+                ].map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 
