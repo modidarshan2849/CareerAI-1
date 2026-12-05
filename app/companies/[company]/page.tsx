@@ -40,7 +40,8 @@ export async function generateMetadata({
   const { company } = await params;
   const jobs = await getCompanyJobs(company);
   const displayName = jobs[0]?.company || labelFromSlug(company);
-  const canonical = `${siteUrl}/companies/${company}`;
+  const normalizedSlug = buildCompanySlug(displayName || company) || company;
+  const canonical = `${siteUrl}/companies/${normalizedSlug}`;
   const title = `${displayName} Careers & Verified Jobs (${jobs.length} Open Roles) | CareerAI`;
   const description = `Apply directly to ${jobs.length} verified open jobs at ${displayName}. View disclosed salary ranges, Remote/Hybrid roles, and visa sponsorship status.`;
 
@@ -48,6 +49,7 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical },
+    ...(jobs.length < 3 ? { robots: { index: false, follow: true } } : {}),
     openGraph: { title, description, url: canonical, type: "website" },
   };
 }

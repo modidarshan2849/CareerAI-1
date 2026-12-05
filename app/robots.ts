@@ -3,7 +3,23 @@ import { getSiteUrl } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
   const baseUrl = getSiteUrl();
-  const allowPaths = ["/", "/jobs/", "/companies/", "/companies/", "/roles/", "/locations/", "/visa/", "/guides/", "/search", "/pricing", "/about", "/privacy", "/terms", "/llms.txt"];
+  const allowPaths = [
+    "/",
+    "/jobs/",
+    "/companies/",
+    "/roles/",
+    "/locations/",
+    "/salaries/",
+    "/skills/",
+    "/visa/",
+    "/guides/",
+    "/search",
+    "/pricing",
+    "/about",
+    "/privacy",
+    "/terms",
+    "/llms.txt",
+  ];
   const disallowPaths = ["/api/", "/dashboard", "/admin/", "/auth/", "/matches/"];
 
   return {

@@ -7,39 +7,38 @@ export const revalidate = 21600;
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   const hubRoutes: MetadataRoute.Sitemap = [
-    { url: `${siteUrl}/`, lastModified: now, changeFrequency: "daily", priority: 1.0 },
-    { url: `${siteUrl}/search`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/companies`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/pricing`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
-    { url: `${siteUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${siteUrl}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
-    { url: `${siteUrl}/privacy`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
-    { url: `${siteUrl}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${siteUrl}/`, changeFrequency: "daily", priority: 1.0 },
+    { url: `${siteUrl}/search`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/companies`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/pricing`, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${siteUrl}/about`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${siteUrl}/contact`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${siteUrl}/privacy`, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${siteUrl}/terms`, changeFrequency: "monthly", priority: 0.3 },
     // Programmatic Role Hubs
-    { url: `${siteUrl}/roles/data-analyst`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/roles/senior-data-analyst`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/roles/business-intelligence`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/roles/analytics-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/roles/data-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/roles/data-scientist`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/roles/product-manager`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${siteUrl}/roles/snowflake-data-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${siteUrl}/roles/software-engineer`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/roles/data-analyst`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/roles/senior-data-analyst`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/roles/business-intelligence`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/roles/analytics-engineer`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/roles/data-engineer`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/roles/data-scientist`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/roles/product-manager`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/roles/snowflake-data-engineer`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/roles/software-engineer`, changeFrequency: "daily", priority: 0.85 },
     // Programmatic Corridor & Location Hubs
-    { url: `${siteUrl}/locations/remote`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/locations/virginia`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/locations/washington-dc`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${siteUrl}/locations/maryland`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${siteUrl}/locations/texas`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${siteUrl}/locations/california`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${siteUrl}/locations/new-york`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/locations/remote`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/locations/virginia`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/locations/washington-dc`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${siteUrl}/locations/maryland`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/locations/texas`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/locations/california`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/locations/new-york`, changeFrequency: "daily", priority: 0.85 },
     // Sponsorship & Market Guides
-    { url: `${siteUrl}/visa/green-card`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${siteUrl}/visa/h1b-sponsorship`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${siteUrl}/visa/opt-cpt`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
-    { url: `${siteUrl}/guides/verified-job-market-report`, lastModified: now, changeFrequency: "weekly", priority: 0.8 }
+    { url: `${siteUrl}/visa/green-card`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/visa/h1b-sponsorship`, changeFrequency: "daily", priority: 0.85 },
+    { url: `${siteUrl}/visa/opt-cpt`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${siteUrl}/guides/verified-job-market-report`, changeFrequency: "weekly", priority: 0.8 },
   ];
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -60,7 +59,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { data, error } = await supabase
       .from("verified_jobs")
       .select("id, title, company, last_verified_at, first_seen_at")
-      .eq("is_active", true).not("description", "is", null)
+      .eq("is_active", true)
+      .not("description", "is", null)
       .order("last_verified_at", { ascending: false })
       .range(from, from + pageSize - 1);
 
@@ -73,15 +73,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${siteUrl}/jobs/${buildJobSlug(job)}`,
     lastModified: new Date(job.last_verified_at || job.first_seen_at || Date.now()),
     changeFrequency: "daily",
-    priority: 0.85
+    priority: 0.85,
   }));
 
-  const uniqueCompanies = Array.from(new Set(activeJobs.map((j) => String(j.company || "").trim()).filter(Boolean))).slice(0, 300);
-  const companyRoutes: MetadataRoute.Sitemap = uniqueCompanies.map((comp) => ({
-    url: `${siteUrl}/companies/${buildCompanySlug(comp)}`,
-    lastModified: now,
-    changeFrequency: "daily",
-    priority: 0.88,
-  }));
+  // Gate 2: Only include company hubs with >= 3 active roles and use real latest verification date
+  const companyStats = new Map<string, { slug: string; count: number; latestTs: number }>();
+  for (const j of activeJobs) {
+    const rawComp = String(j.company || "").trim();
+    if (!rawComp) continue;
+    const slug = buildCompanySlug(rawComp);
+    if (!slug) continue;
+    const ts = new Date(j.last_verified_at || j.first_seen_at || 0).getTime();
+    const prev = companyStats.get(slug);
+    if (!prev) {
+      companyStats.set(slug, { slug, count: 1, latestTs: ts });
+    } else {
+      prev.count += 1;
+      if (ts > prev.latestTs) prev.latestTs = ts;
+    }
+  }
+
+  const companyRoutes: MetadataRoute.Sitemap = Array.from(companyStats.values())
+    .filter((c) => c.count >= 3)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 300)
+    .map((c) => ({
+      url: `${siteUrl}/companies/${c.slug}`,
+      lastModified: c.latestTs > 0 ? new Date(c.latestTs) : undefined,
+      changeFrequency: "daily",
+      priority: 0.88,
+    }));
+
   return [...hubRoutes, ...companyRoutes, ...jobRoutes];
 }
