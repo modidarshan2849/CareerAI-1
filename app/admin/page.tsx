@@ -458,7 +458,17 @@ export default function AdminCommandCenterPage() {
             </div>
           </div>
         ) : data && tab === "COST" ? (
-          <PredictiveCostTab />
+          <PredictiveCostTab
+    live={{
+      ...(data?.liveTelemetry || {}),
+      registeredUsersCount: data?.users?.totalUsers,
+      active24hUsersCount: data?.users?.activeLast24h,
+      activeJobsCount: data?.jobsAndInventory?.activeJobs,
+      expiredJobsCount: data?.jobsAndInventory?.expiredJobs,
+      estDailyAlerts: data?.emailSubscriptions?.totalActiveAlertRules,
+      portfolioBoardCount: data?.jobsAndInventory?.atsPortfolioBoards,
+    }}
+  />
         ) : data && tab === "USERS" ? (
           <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
             <div className="flex items-center justify-between mb-4">
