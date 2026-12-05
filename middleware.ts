@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const ALLOWED_BOTS =
-  /googlebot|bingbot|applebot|duckduckbot|slurp|perplexitybot|oai-searchbot|chatgpt-user|claudebot|linkedinbot|twitterbot/i;
+  /googlebot|google-inspectiontool|google-extended|bingbot|applebot|duckduckbot|slurp|perplexitybot|oai-searchbot|chatgpt-user|claudebot|linkedinbot|twitterbot/i;
 
 const BLOCKED_SCRAPERS =
   /curl\/|python-requests|python-urllib|scrapy|httpclient|go-http-client|java\/|wget\/|headlesschrome|puppeteer|playwright|phantomjs|mechanize|aiohttp|node-fetch|undici/i;
