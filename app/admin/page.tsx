@@ -320,7 +320,7 @@ export default function AdminCommandCenterPage() {
                           {b.label || b.provider}
                           <span className="ml-2 text-[10px] font-normal text-slate-400">({b.unitLabel || "calls"})</span>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-indigo-300">{used.toLocaleString()}</td>
+                        <td className={`py-2.5 px-3 text-right font-mono ${isNearExhausted ? "text-rose-400 font-bold" : "text-indigo-300"}`}>{used.toLocaleString()}</td>
                         <td className={`py-2.5 px-3 text-right font-mono ${isNearExhausted ? "text-rose-400 font-bold" : "text-slate-300"}`}>
                           {limit > 0 ? `${limit.toLocaleString()} (${pct}%${isNearExhausted ? " • 1% LEFT" : ""})` : "—"}
                         </td>
