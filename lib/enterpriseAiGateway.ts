@@ -30,7 +30,7 @@ async function callGemini(req: GatewayRequest): Promise<string> {
 
   // 11-second ceiling: allows complete generation without premature abort
   const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error("Gemini latency exceeded 11000ms")), 11000)
+    setTimeout(() => reject(new Error("Gemini latency exceeded 7500ms")), 7500)
   );
 
   const res: any = await Promise.race([responsePromise, timeoutPromise]);

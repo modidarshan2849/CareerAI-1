@@ -25,23 +25,14 @@ export function ApplyTailorPanel({
 }: ApplyTailorPanelProps) {
   const [tailoring, setTailoring] = useState(false);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
-  const [tailoredObj, setTailoredObj] = useState<any>(null);
-  const [tailoredText, setTailoredText] = useState("");
+  const [tailoredResume, setTailoredResume] = useState<any>(null);
   const [errorMsg, setErrorMsg] = useState("");
 
   async function handleTailorResume() {
     setTailoring(true);
     setErrorMsg("");
+    setTailoredResume(null);
     try {
-      let profileData: Record<string, any> = {};
-      try {
-        profileData = JSON.parse(
-          localStorage.getItem("careerai_master_profile") ||
-            localStorage.getItem("careerai_profile") ||
-            "{}"
-        );
-      } catch {}
-
       const res = await fetch("/api/ai/tailor-resume", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -53,47 +44,23 @@ export function ApplyTailorPanel({
           workMode: workMode || "",
           description: description || "",
           requiredSkills: skills,
-          profile: profileData,
         }),
       });
-
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMsg(data?.error || "Unable to tailor resume right now. Please try again.");
+        setErrorMsg(data?.error || "Could not tailor resume right now.");
         return;
       }
-
-      const structured = data?.resume || data?.tailoredResume || data?.tailored_resume || null;
-      setTailoredObj(structured);
-
-      const formatted =
-        typeof structured === "string"
-          ? structured
-          : structured
-          ? [
-              structured.headline ? `Headline: ${structured.headline}` : null,
-              structured.summary ? `Summary: ${structured.summary}` : null,
-              Array.isArray(structured.bullets) && structured.bullets.length > 0
-                ? `Key Tailored Bullets:\n- ${structured.bullets.join("\n- ")}`
-                : null,
-              Array.isArray(structured.matchedSkills) && structured.matchedSkills.length > 0
-                ? `Matched Skills: ${structured.matchedSkills.join(", ")}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join("\n\n")
-          : data?.text || data?.message || `Tailored ATS resume ready for ${title} at ${company}.`;
-
-      setTailoredText(formatted);
+      setTailoredResume(data.resume ?? data);
     } catch {
-      setErrorMsg("Network error while tailoring resume. Please try again.");
+      setErrorMsg("Network error while tailoring resume.");
     } finally {
       setTailoring(false);
     }
   }
 
   async function handleDownloadDocx() {
-    if (!tailoredObj && !tailoredText) return;
+    if (!tailoredResume) return;
     setDownloadingDocx(true);
     setErrorMsg("");
     try {
@@ -104,7 +71,7 @@ export function ApplyTailorPanel({
           jobId,
           jobTitle: title,
           company,
-          resume: tailoredObj || { summary: tailoredText },
+          resume: tailoredResume,
         }),
       });
       if (!res.ok) {
@@ -134,7 +101,7 @@ export function ApplyTailorPanel({
           type="button"
           onClick={handleTailorResume}
           disabled={tailoring}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
         >
           <span>{tailoring ? "Tailoring ATS Resume..." : "Tailor ATS Resume Before Applying"}</span>
         </button>
@@ -150,7 +117,7 @@ export function ApplyTailorPanel({
           </a>
         )}
 
-        {(tailoredObj || tailoredText) && (
+        {tailoredResume && (
           <button
             type="button"
             onClick={handleDownloadDocx}
@@ -168,10 +135,10 @@ export function ApplyTailorPanel({
         </div>
       )}
 
-      {tailoredText && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
-          {tailoredText}
-        </div>
+      {tailoredResume && (
+        <pre className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed overflow-x-auto">
+          {typeof tailoredResume === "string" ? tailoredResume : JSON.stringify(tailoredResume, null, 2)}
+        </pre>
       )}
     </div>
   );
