@@ -284,7 +284,7 @@ export async function GET(request: Request) {
   let externalDiscoveredCount = 0;
   try {
     const museRes = await fetch(
-      "https://www.themuse.com/api/public/jobs?category=Data%20Science&category=Software%20Engineering&location=United%20States&page=1",
+      "https://www.themuse.com/api/public/jobs?category=Data%20Science&category=Software%20Engineering&location=United%20States&location=United%20Kingdom&page=1",
       { signal: AbortSignal.timeout(5500) }
     ).catch(() => null);
 

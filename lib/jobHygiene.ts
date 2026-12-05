@@ -57,8 +57,12 @@ export function isInvalidOrMismatchedJobUrl(row: Pick<RawJobInput, "company" | "
 
 export function extractOrFallbackSalary(
   currentSalary?: string | null,
-  description?: string | null
+  description?: string | null,
+  location?: string | null,
+  countryCode?: string | null
 ): string {
+  const country = detectJobCountry(location, countryCode);
+  const sym = country === "UK" ? "£" : "$";
   const existing = (currentSalary || "").trim();
   if (existing && !/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none)$/i.test(existing)) {
     return existing;
@@ -75,16 +79,16 @@ export function extractOrFallbackSalary(
     if (rangeMatch) {
       const nums = rangeMatch[1].match(/[\d,]+/g)?.map((n) => parseInt(n.replace(/,/g, ""), 10)) || [];
       if (nums.length >= 2 && nums[0] >= 25 && nums[1] >= nums[0]) {
-        return rangeMatch[1].replace(/\s+/g, " ").trim();
+        return applyCurrencyForCountry(rangeMatch[1].replace(/\s+/g, " ").trim().replace(/^[$£]?/, sym), country);
       }
     }
 
     const singleMatch = cleanDesc.match(
       /(?:base\s+salary|annual\s+salary|compensation|pay\s+range)[^$]{0,25}(\$[\d,]{2,3}(?:,\d{3})+(?:\s*(?:per\s+year|\/?yr|annually))?|\$\d{2,3}[kK]\+?)/i
     );
-    if (singleMatch) return singleMatch[1].trim();
+    if (singleMatch) return applyCurrencyForCountry(singleMatch[1].trim(), country);
   }
-  return existing || "Salary Not Disclosed";
+  return applyCurrencyForCountry(existing || "Salary Not Disclosed", country);
 }
 
 export function inferJobType(
@@ -199,4 +203,34 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
     work_mode: cleanWorkMode,
     description: cleanDescription,
   };
+}
+
+export type SupportedJobCountry = "USA" | "UK";
+
+const UK_LOCATION_RX =
+  /\b(united\s+kingdom|\buk\b|england|scotland|wales|northern\s+ireland|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow|cambridge|oxford|belfast|cardiff|newcastle|sheffield|nottingham|liverpool|reading|brighton)\b/i;
+
+export function detectJobCountry(
+  location?: string | null,
+  countryCode?: string | null
+): SupportedJobCountry {
+  const cc = String(countryCode || "").trim().toUpperCase();
+  if (cc === "UK" || cc === "GB" || cc === "GBR") return "UK";
+  const loc = String(location || "").trim();
+  if (loc && UK_LOCATION_RX.test(loc)) return "UK";
+  return "USA";
+}
+
+export function applyCurrencyForCountry(
+  salary: string,
+  country: SupportedJobCountry
+): string {
+  const trimmed = String(salary || "").trim();
+  if (!trimmed || /^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none)$/i.test(trimmed)) {
+    return "Salary Not Disclosed";
+  }
+  if (country === "UK") {
+    return trimmed.replace(/\$/g, "£");
+  }
+  return trimmed.replace(/£/g, "$");
 }
