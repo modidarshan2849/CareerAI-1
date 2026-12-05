@@ -443,7 +443,7 @@ export default function PreferencesPage() {
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Location &amp; Country</h2>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Country Scope</label>
-                <select value={country} onChange={(e) => setCountry(e.target.value === "GB" ? "GB" : "US")} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={country} onChange={(e) => { const next = e.target.value === "GB" ? "GB" : "US"; setCountry(next); try { localStorage.setItem("careerai_country", next); } catch {} }} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
                   <option value="ALL">United States (Default)</option>
                   <option value="US">United States (Strict)</option>
                   <option value="GB">United Kingdom</option>
