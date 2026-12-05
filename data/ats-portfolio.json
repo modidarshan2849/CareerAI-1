@@ -790,5 +790,23 @@
     "board_slug": "amps",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-04T19:40:08.353Z"
+  },
+  {
+    "company_name": "LinkedIn Live",
+    "board_slug": "linkedin",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-05T19:11:32.667Z"
+  },
+  {
+    "company_name": "Form Health",
+    "board_slug": "formhealth",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-05T19:11:33.211Z"
+  },
+  {
+    "company_name": "FullStack",
+    "board_slug": "fullstack",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-05T19:11:33.211Z"
   }
 ]
