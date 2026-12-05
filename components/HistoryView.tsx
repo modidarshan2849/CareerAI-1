@@ -189,8 +189,7 @@ export function HistoryView({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <Link
-                  href={`/apply/${encodeURIComponent(item.id)}`}
+                <Link href={`/apply/${encodeURIComponent(item.id)}`} target="_blank" rel="noopener noreferrer"
                   className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition"
                 >
                   Apply Now &rarr;

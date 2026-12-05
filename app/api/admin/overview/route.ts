@@ -478,7 +478,31 @@ export async function GET(request: Request) {
     },
   ];
 
+  const aiProviders = ["gemini", "anthropic", "bedrock"];
+  const aiLogs = logs.filter((r: any) => aiProviders.includes(String(r.provider || "").toLowerCase()));
+  const aiMtdUnits = aiLogs.reduce((s: number, r: any) => s + Number(r.units_used || 0), 0);
+  const ai24hCalls = aiLogs.filter(
+    (r: any) => r.created_at && new Date(r.created_at).getTime() >= twentyFourHoursAgo
+  ).length;
+  const aiTelemetry = {
+    totalAiCallsMtd: aiLogs.length,
+    totalAiTokens1kMtd: aiMtdUnits,
+    aiCallsLast24h: ai24hCalls,
+    geminiUnitsMtd: aiLogs
+      .filter((r: any) => r.provider === "gemini")
+      .reduce((s: number, r: any) => s + Number(r.units_used || 0), 0),
+    anthropicUnitsMtd: aiLogs
+      .filter((r: any) => r.provider === "anthropic")
+      .reduce((s: number, r: any) => s + Number(r.units_used || 0), 0),
+    bedrockUnitsMtd: aiLogs
+      .filter((r: any) => r.provider === "bedrock")
+      .reduce((s: number, r: any) => s + Number(r.units_used || 0), 0),
+    llmsTxtActive: true,
+    aiBotsAllowed: ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot", "Google-Extended", "Applebot"],
+  };
+
   return NextResponse.json({
+    aiTelemetry,
     selfImprovingLoops,
     liveTelemetry,
     executingApisAndLanes,
