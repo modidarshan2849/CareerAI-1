@@ -86,7 +86,7 @@ export function ApplyTailorPanel({
         return;
       }
 
-      setTailoredResume(data.resume ?? data.tailoredResume ?? data);
+      setTailoredResume(data.data ?? data.resume ?? data.tailoredResume ?? data);
     } catch {
       setErrorMsg("Network error while tailoring resume. Please try again.");
     } finally {
