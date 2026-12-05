@@ -274,7 +274,11 @@ export default async function ApplyPreCheckPage({
     view_count: 1,
   };
 
-  const formattedDescription = cleanDescription(displayJob.description);
+  const rawCleanedDesc = cleanDescription(displayJob.description);
+  const formattedDescription =
+    /^(is no longer|this job is no longer|position has been filled|no longer accepting)/i.test(rawCleanedDesc)
+      ? "This role has been closed by the employer. Use the active similar roles above or browse all open jobs at this company."
+      : rawCleanedDesc;
   const isExpired = displayJob.is_active === false;
   const companySlug = buildCompanySlug(displayJob.company);
   const hasSpecificCompany = displayJob.company !== "Verified Employer";
