@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl, detectJobCountry, applyCurrencyForCountry } from "@/lib/jobHygiene";
-import { isValidJobMetadata } from "@/lib/jobValidator";
+import { isValidJobMetadata, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ async function executeFullAppHeal() {
 
   let hygieneRepaired = 0;
   let hygieneBlocked = 0;
+  let reactivatedCount = 0;
   let checkedCount = 0;
   const expiredUrls: string[] = [];
 
@@ -76,6 +77,27 @@ async function executeFullAppHeal() {
       }
     }
 
+    // Pass B: Recover false-expired jobs whose live ATS posting is still OPEN
+    const { data: inactiveSample } = await admin
+      .from("verified_jobs")
+      .select("id, url")
+      .eq("is_active", false)
+      .order("last_verified_at", { ascending: false, nullsFirst: true })
+      .limit(35);
+
+    for (const item of inactiveSample || []) {
+      if (!item?.url || !/^https?:\/\//i.test(item.url)) continue;
+      checkedCount += 1;
+      const liveCheck = await verifyLiveJobStatus(item.url);
+      if (liveCheck.status === "OPEN") {
+        await admin
+          .from("verified_jobs")
+          .update({ is_active: true, last_verified_at: nowIso })
+          .eq("id", item.id);
+        reactivatedCount += 1;
+      }
+    }
+
     await pingIndexNow([
       `${siteBase}/`,
       `${siteBase}/search`,
@@ -96,7 +118,7 @@ async function executeFullAppHeal() {
       {
         provider: "self_improving_loop",
         endpoint: JSON.stringify({
-          gateFixed: hygieneRepaired,
+          gateFixed: hygieneRepaired + reactivatedCount,
           gateDeactivated: hygieneBlocked,
           staleChecked: checkedCount,
           staleExpired: hygieneBlocked,
@@ -122,6 +144,7 @@ async function executeFullAppHeal() {
       healedAllGates: true,
       checkedCount,
       hygieneRepaired,
+      reactivatedCount,
       hygieneBlocked,
       indexNowNotified: expiredUrls.length,
       timestamp: nowIso,
