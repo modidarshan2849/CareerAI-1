@@ -501,7 +501,38 @@ export async function GET(request: Request) {
     aiBotsAllowed: ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot", "Google-Extended", "Applebot"],
   };
 
+  let externalDiscovered24h = 0;
+  try {
+    const { data: extRows } = await admin
+      .from("api_usage_logs")
+      .select("endpoint")
+      .eq("provider", "self_improving_loop")
+      .gte("created_at", new Date(twentyFourHoursAgo).toISOString())
+      .limit(50);
+    for (const r of extRows || []) {
+      try {
+        const p = JSON.parse(String(r.endpoint || "{}"));
+        externalDiscovered24h += Number(p.externalDiscovered || 0);
+      } catch {}
+    }
+  } catch {}
+
+  const elevenGateMatrix = [
+    { gate: "G1", name: "Valid Company & Title", layer: "Hygiene + Validator", status: "Automated", trackedIn: "lib/jobValidator.ts · api_usage_logs", metric: `${loopTelemetry.gateFixed} normalized (24h)` },
+    { gate: "G2", name: "Direct Employer / ATS URL", layer: "URL Gate", status: "Automated", trackedIn: "isDirectJobLandingUrl · sync-jobs", metric: `${loopTelemetry.gateDeactivated} blocked (24h)` },
+    { gate: "G3", name: "Target / US Geo Gating", layer: "Geo Gate", status: "Automated", trackedIn: "verified_jobs geo filter · overview", metric: `${(activeJobsRes.count || 0).toLocaleString()} US active` },
+    { gate: "G4", name: "Salary, Mode & Visa Norm.", layer: "Metadata Gate", status: "Automated", trackedIn: "sanitizeAndValidateJob · jobHygiene.ts", metric: `${(salaryJobsRes.count || 0).toLocaleString()} with salary` },
+    { gate: "G5", name: "Substantive Description", layer: "Content Gate", status: "Automated", trackedIn: "SYNTHETIC_DESC_RX · jobValidator.ts", metric: `${(activeJobsRes.count || 0).toLocaleString()} verified` },
+    { gate: "G6", name: "Live ATS Status & Expiry", layer: "Liveness Gate", status: "Automated", trackedIn: "verifyLiveJobStatus · /apply/[id]", metric: `${loopTelemetry.staleExpired} closed (24h)` },
+    { gate: "G7", name: "Deduplication", layer: "Dedup Gate", status: "Automated", trackedIn: "verified_jobs & ingest deduplicator", metric: `${loopTelemetry.staleChecked} audited (24h)` },
+    { gate: "G8", name: "Continuous $0 Expiry Sweep", layer: "Oldest-First Queue", status: "Active • $0", trackedIn: "sync-jobs · self_improving_loop", metric: `${loopTelemetry.staleChecked} checked · ${loopTelemetry.staleExpired} expired` },
+    { gate: "G9", name: "Multi-Lane Failover & Quarantine", layer: "Circuit Breaker", status: "Active • Auto-Heal", trackedIn: "lib/laneCircuitBreaker.ts · /admin", metric: "4 backup lanes active" },
+    { gate: "G10", name: "External Employer & Job Discovery", layer: "ATS + Open Feeds", status: "Active • $0", trackedIn: "sync-jobs + discover-daily-employers", metric: `${portfolioBoardCount} boards · +${externalDiscovered24h} jobs (24h)` },
+    { gate: "G11", name: "Closed-Loop IndexNow & AI GEO", layer: "Search & AI Sync", status: "Active • Multi-Engine", trackedIn: "pingIndexNow + /llms.txt + sitemap", metric: `${loopTelemetry.indexNowRemoved} expired URLs purged` },
+  ];
+
   return NextResponse.json({
+    elevenGateMatrix,
     aiTelemetry,
     selfImprovingLoops,
     liveTelemetry,

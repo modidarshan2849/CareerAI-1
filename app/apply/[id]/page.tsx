@@ -189,6 +189,12 @@ export default async function ApplyPreCheckPage({
         if (liveCheck.status === "OPEN") {
           reactivated = true;
           job.is_active = true;
+        } else if (liveCheck.status === "UNKNOWN") {
+          const pageStillOpen = await revalidateClosedJobUrl(job.url, job.title, job.req_id);
+          if (pageStillOpen) {
+            reactivated = true;
+            job.is_active = true;
+          }
         }
       } else if (job?.is_active !== false && job?.url) {
         const liveCheck = await verifyLiveJobStatus(job.url);

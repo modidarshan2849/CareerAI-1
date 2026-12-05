@@ -280,7 +280,65 @@ export async function GET(request: Request) {
     `${baseHubUrl}/visa/h1b-sponsorship`,
   ]);
 
-    // Self-Improving Loop: Risk-tiered liveness check on oldest-verified active jobs + instant IndexNow URL_DELETED ping
+    // Gate 10: Zero-Cost External Employer & Job Discovery (The Muse open feed -> 7-Gate Filter)
+  let externalDiscoveredCount = 0;
+  try {
+    const museRes = await fetch(
+      "https://www.themuse.com/api/public/jobs?category=Data%20Science&category=Software%20Engineering&location=United%20States&page=1",
+      { signal: AbortSignal.timeout(5500) }
+    ).catch(() => null);
+
+    if (museRes && museRes.ok) {
+      const museJson = await museRes.json().catch(() => null);
+      const results = Array.isArray(museJson?.results) ? museJson.results.slice(0, 12) : [];
+      for (const item of results) {
+        const landingUrl = String(item?.refs?.landing_page || "").trim();
+        const title = String(item?.name || "").trim();
+        const company = String(item?.company?.name || "").trim();
+        const location = String(item?.locations?.[0]?.name || "United States").trim();
+        if (!title || !company || !landingUrl) continue;
+
+        const cleaned = sanitizeAndValidateJob({
+          title,
+          company,
+          location,
+          url: landingUrl,
+          source: "The Muse Discovery",
+          description: String(item?.contents || "").replace(/<[^>]+>/g, " ").slice(0, 4000),
+          is_active: true,
+        });
+
+        if (!cleaned || !cleaned.is_active || !isDirectJobLandingUrl(cleaned.url || "", cleaned.company || "", cleaned.title || "")) {
+          continue;
+        }
+
+        const extId = `muse-${String(item?.id || Date.now())}`;
+        const slug = buildJobSlug({
+          id: extId,
+          title: sanitizeJobTitle(cleaned.title || title),
+          company: cleaned.company || company,
+        });
+        const { error: upsertErr } = await admin.from("verified_jobs").upsert(
+          {
+            id: extId,
+            slug,
+            title: sanitizeJobTitle(cleaned.title || title),
+            company: cleaned.company,
+            location: cleaned.location,
+            description: cleaned.description,
+            url: cleaned.url,
+            source: "External Discovery (The Muse)",
+            is_active: true,
+            last_verified_at: new Date().toISOString(),
+          },
+          { onConflict: "url", ignoreDuplicates: true }
+        );
+        if (!upsertErr) externalDiscoveredCount += 1;
+      }
+    }
+  } catch {}
+
+  // Self-Improving Loop: Risk-tiered liveness check on oldest-verified active jobs + instant IndexNow URL_DELETED ping
   let staleCheckedCount = 0;
   let staleExpiredCount = 0;
   const expiredJobUrls: string[] = [];
@@ -324,6 +382,7 @@ export async function GET(request: Request) {
         staleChecked: staleCheckedCount,
         staleExpired: staleExpiredCount,
         indexNowRemoved: expiredJobUrls.length,
+        externalDiscovered: externalDiscoveredCount,
       }).slice(0, 120),
       units_used: staleCheckedCount || 1,
       unit_type: "loop",
