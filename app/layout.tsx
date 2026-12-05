@@ -3,6 +3,7 @@ import { LiveJobsListener } from "@/components/LiveJobsListener";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import type { Metadata } from "next";
 import { LegalFooter } from "@/components/LegalFooter";
+import { SeoHubDirectory } from "@/components/SeoHubDirectory";
 import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="font-sans bg-[#F4F6FA] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
         {children}
         <div className="mx-auto max-w-[1480px] px-6 pb-10">
+          <SeoHubDirectory />
           <LegalFooter />
         </div>
         <LiveJobsListener />
