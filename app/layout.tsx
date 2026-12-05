@@ -43,6 +43,7 @@ export const metadata: Metadata = {
     default: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
     template: "CareerAI — Verified ATS Intelligence & Tailored Resumes | %s",
   },
+  keywords: ["verified ATS jobs", "AI resume tailor", "data analyst jobs", "software engineer jobs", "US and UK jobs", "visa sponsorship jobs"],
   description:
     "Discover verified, active roles straight from employer ATS feeds, evaluate true fit, and generate role-tailored resumes.",
   openGraph: {

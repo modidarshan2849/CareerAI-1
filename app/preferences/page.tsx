@@ -50,7 +50,7 @@ export default function PreferencesPage() {
   const [selectedModes, setSelectedModes] = useState<string[]>(["remote", "hybrid"]);
   const [minSalary, setMinSalary] = useState(100000);
   const [location, setLocation] = useState("United States");
-  const [country, setCountry] = useState("ALL");
+  const [country, setCountry] = useState<"US" | "GB">("US");
   const [jobType, setJobType] = useState("ALL");
   const [workStatus, setWorkStatus] = useState<string>("ALL");
   const [minScore, setMinScore] = useState(0);
@@ -89,7 +89,7 @@ export default function PreferencesPage() {
           if (Array.isArray(lp.work_modes) && lp.work_modes.length > 0) setSelectedModes(lp.work_modes);
           if (typeof lp.min_salary === "number") setMinSalary(lp.min_salary);
           if (Array.isArray(lp.target_locations) && lp.target_locations[0]) setLocation(lp.target_locations[0]);
-          if (lp.country) setCountry(lp.country);
+          if (lp.country === "GB" || lp.country === "UK") setCountry("GB"); else setCountry("US");
           if (lp.job_type) setJobType(lp.job_type);
           if (lp.work_status) setWorkStatus(normalizeWorkStatusValue(lp.work_status));
           if (typeof lp.min_score === "number") setMinScore(lp.min_score);
@@ -272,7 +272,46 @@ export default function PreferencesPage() {
           </div>
         )}
 
-        <form onSubmit={handleSave} className="space-y-6">
+        
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-white">Target Country &amp; Currency</h2>
+              <p className="text-xs text-slate-400">
+                Choose one country so your feed shows only that country&apos;s jobs and currency ($ for US, £ for UK).
+              </p>
+            </div>
+            <span className="rounded-full border border-indigo-500/40 bg-indigo-500/15 px-3 py-1 font-mono text-xs font-semibold text-indigo-200">
+              {country === "GB" ? "United Kingdom (GBP £)" : "United States (USD $)"}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setCountry("US");
+                if (location === "United Kingdom") setLocation("United States");
+              }}
+              className={`rounded-xl border p-3.5 text-left transition ${country === "US" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
+            >
+              <div className="text-sm font-bold">United States (US)</div>
+              <div className="mt-0.5 text-xs text-slate-400">US roles only · Salaries in USD ($)</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCountry("GB");
+                if (location === "United States") setLocation("United Kingdom");
+              }}
+              className={`rounded-xl border p-3.5 text-left transition ${country === "GB" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
+            >
+              <div className="text-sm font-bold">United Kingdom (GB)</div>
+              <div className="mt-0.5 text-xs text-slate-400">UK roles only · Salaries in GBP (£)</div>
+            </button>
+          </div>
+        </section>
+
+<form onSubmit={handleSave} className="space-y-6">
           <div className="p-6 bg-white border-2 border-indigo-200 rounded-2xl shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -404,7 +443,7 @@ export default function PreferencesPage() {
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Location &amp; Country</h2>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Country Scope</label>
-                <select value={country} onChange={(e) => setCountry(e.target.value)} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={country} onChange={(e) => setCountry(e.target.value === "GB" ? "GB" : "US")} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
                   <option value="ALL">United States (Default)</option>
                   <option value="US">United States (Strict)</option>
                   <option value="GB">United Kingdom</option>
