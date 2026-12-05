@@ -1,4 +1,5 @@
 "use client";
+import { extractProfileFieldsFromText, normalizeProfilePayload } from "@/lib/universalProfileSync";
 import { HistoryView } from "./HistoryView";
 import { expandTargetTitles, normalizeWorkStatusValue, FULL_PREFS_STORAGE_KEY, DEFAULT_CONTAINS_KEYWORDS, ExtendedFilterPrefs } from "@/lib/titleExpansion";
 import { readStoredMasterProfile, readStoredPreferences, resolveEffectiveTargetTitles, isJobMatchingRoleScope, normalizeAndDeduplicateCatalog } from "@/lib/unifiedCatalog";
@@ -926,6 +927,13 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [syncStatusBanner, setSyncStatusBanner] = useState<string | null>(null);
 
   React.useEffect(() => {
+    // hydrateMasterProfileOnce from saved storage or /api/profile
+    try {
+      const cached = localStorage.getItem("careerai_master_profile");
+      if (cached) {
+        const parsed = normalizeProfilePayload(JSON.parse(cached));
+      }
+    } catch {}
     setLiveJobs(initialJobs || []);
     let cancelled = false;
     const hydrateAllPages = async () => {
@@ -2526,6 +2534,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                     rows={6}
                     value={(roles[0]?.bullets || []).join("\n")}
                     onChange={(e) => {
+                const auto = extractProfileFieldsFromText(e.target.value);
                       const updated = [...roles];
                       updated[0] = {
                         ...updated[0],
