@@ -82,7 +82,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v3.1.2</span>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v3.1.0</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
@@ -268,11 +268,11 @@ export default function AdminCommandCenterPage() {
                     <tr key={item.provider}>
                       <td className="py-2.5 pr-3 font-semibold text-white">{item.label}</td>
                       <td className="py-2.5 px-3 text-slate-300">{item.expiryType}</td>
-                      <td className="py-2.5 px-3 text-right font-mono text-indigo-300">
+                      <td className={`py-2.5 px-3 text-right font-mono ${item.remainingPct <= 1 ? "text-rose-400 font-bold" : "text-indigo-300"}`}>
                         {item.remaining.toLocaleString()} / {item.limit.toLocaleString()} ({item.remainingPct}%)
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.status === "Exhausted" ? "bg-rose-500/20 text-rose-300" : item.status === "Action Needed" ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/20 text-emerald-300"}`}>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.status === "Exhausted" || item.remainingPct <= 1 ? "bg-rose-500/20 text-rose-300 border border-rose-500/40" : item.status === "Action Needed" ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/20 text-emerald-300"}`}>
                           {item.status}
                         </span>
                       </td>
@@ -313,6 +313,7 @@ export default function AdminCommandCenterPage() {
                     const used = Number(b.mtdUnits ?? b.unitsUsed ?? b.used ?? 0);
                     const limit = Number(b.monthlyFreeLimit ?? b.freeLimit ?? 0);
                     const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+                    const isNearExhausted = limit > 0 && (100 - pct) <= 1;
                     return (
                       <tr key={b.provider || b.label}>
                         <td className="py-2.5 pr-4 font-semibold text-white">
@@ -320,8 +321,8 @@ export default function AdminCommandCenterPage() {
                           <span className="ml-2 text-[10px] font-normal text-slate-400">({b.unitLabel || "calls"})</span>
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono text-indigo-300">{used.toLocaleString()}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-slate-300">
-                          {limit > 0 ? `${limit.toLocaleString()} (${pct}%)` : "—"}
+                        <td className={`py-2.5 px-3 text-right font-mono ${isNearExhausted ? "text-rose-400 font-bold" : "text-slate-300"}`}>
+                          {limit > 0 ? `${limit.toLocaleString()} (${pct}%${isNearExhausted ? " • 1% LEFT" : ""})` : "—"}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono text-emerald-400">${Number(b.mtdProdEquivUsd || 0).toFixed(2)}</td>
                         <td className="py-2.5 pl-3 text-right font-mono text-amber-300">${Number(b.forecastProdEquivUsd || 0).toFixed(2)}</td>

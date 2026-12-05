@@ -177,8 +177,8 @@ export async function GET(request: Request) {
     const mtdUsed = providerRows.reduce((acc, r) => acc + Number(r.units_used || 0), 0);
     const pctUsed = Number(((mtdUsed / cfg.monthlyFreeLimit) * 100).toFixed(1));
     const forecastMonthUnits = Math.round((mtdUsed / elapsedDays) * daysInMonth);
-    const mtdProdEquivUsd = Number((mtdUsed * cfg.prodUnitCostUsd).toFixed(2));
-    const forecastProdEquivUsd = Number((forecastMonthUnits * cfg.prodUnitCostUsd).toFixed(2));
+    const mtdProdEquivUsd = mtdUsed > cfg.monthlyFreeLimit ? Number(((mtdUsed - cfg.monthlyFreeLimit) * cfg.prodUnitCostUsd).toFixed(2)) : 0;
+    const forecastProdEquivUsd = forecastMonthUnits > cfg.monthlyFreeLimit ? Number(((forecastMonthUnits - cfg.monthlyFreeLimit) * cfg.prodUnitCostUsd).toFixed(2)) : 0;
 
     return {
       provider: key,
