@@ -26,8 +26,9 @@ export async function POST(req: Request) {
       p_job_id: jobId,
     });
 
-    // Opportunistic liveness check if last_verified_at is older than 3 hours
+    // Two-way liveness gate check (both active -> CLOSED and inactive -> OPEN)
     let closedOnView = false;
+    let reactivatedOnView = false;
     try {
       const { data: meta } = await sb
         .from("verified_jobs")
@@ -36,11 +37,14 @@ export async function POST(req: Request) {
         .maybeSingle();
 
       const lastMs = meta?.last_verified_at ? new Date(meta.last_verified_at).getTime() : 0;
-      const isStale = !lastMs || Date.now() - lastMs > 3 * 60 * 60 * 1000;
-      if (meta?.is_active !== false && meta?.url && isStale) {
+      const isStale = !lastMs || Date.now() - lastMs > 2 * 60 * 60 * 1000;
+      if (meta?.url && (meta.is_active === false || isStale)) {
         const live = await verifyLiveJobStatus(meta.url);
         const nowIso = new Date().toISOString();
-        if (live.status === "CLOSED") {
+        if (meta.is_active === false && live.status === "OPEN") {
+          await sb.from("verified_jobs").update({ is_active: true, last_verified_at: nowIso }).eq("id", jobId);
+          reactivatedOnView = true;
+        } else if (meta.is_active !== false && live.status === "CLOSED") {
           await sb.from("verified_jobs").update({ is_active: false, last_verified_at: nowIso }).eq("id", jobId);
           closedOnView = true;
         } else if (live.status === "OPEN") {
@@ -50,7 +54,13 @@ export async function POST(req: Request) {
     } catch {}
 
     if (!rpcErr && typeof rpcCount === "number") {
-      return NextResponse.json({ ok: true, jobId, view_count: rpcCount, ...(closedOnView ? { closed: true } : {}) });
+      return NextResponse.json({
+        ok: true,
+        jobId,
+        view_count: rpcCount,
+        ...(closedOnView ? { closed: true } : {}),
+        ...(reactivatedOnView ? { reactivated: true } : {}),
+      });
     }
 
     // Fallback if RPC is not deployed yet
