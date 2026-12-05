@@ -1,3 +1,4 @@
+import { pingIndexNow } from "@/lib/indexNow";
 import { checkCronEgressBudget } from "@/lib/egressGuard";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -268,6 +269,16 @@ export async function GET(request: Request) {
       emailsSent += 1;
     }
   }
+
+  // Notify Bing / DuckDuckGo / Yahoo / Copilot via IndexNow on refreshed hubs
+  const baseHubUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+  await pingIndexNow([
+    `${baseHubUrl}/`,
+    `${baseHubUrl}/search`,
+    `${baseHubUrl}/roles/data-analyst`,
+    `${baseHubUrl}/locations/remote`,
+    `${baseHubUrl}/visa/h1b-sponsorship`,
+  ]);
 
   return NextResponse.json({
     ok: true,
