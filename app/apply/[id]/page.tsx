@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { FormattedJobDescription } from "@/components/FormattedJobDescription";
 import { matchCoursesForJob } from "@/lib/affiliateCourses";
 import { buildCompanySlug } from "@/lib/jobSlug";
+import { ApplyTailorPanel } from "@/components/ApplyTailorPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -454,12 +455,16 @@ export default async function ApplyPreCheckPage({
                   >
                     Continue to {displayJob.company} Application &rarr;
                   </a>
-                  <Link
-                    href={`/dashboard?tailor=${encodeURIComponent(displayJob.id)}`}
-                    className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
-                  >
-                    Tailor ATS Resume Before Applying
-                  </Link>
+                  <ApplyTailorPanel
+              jobId={String(job?.id || id)}
+              title={String(job?.title || inferred?.title || "Verified Role")}
+              company={String(job?.company || inferred?.company || "Verified Employer")}
+              location={job?.location}
+              workMode={job?.work_mode}
+              description={rawCleanedDesc}
+              skills={Array.isArray(job?.skills_extracted) ? job.skills_extracted : []}
+              applyUrl={String(job?.url || "")}
+            />
                   <Link
                     href={`/companies/${companySlug}`}
                     className="inline-flex items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50/70 px-5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition"

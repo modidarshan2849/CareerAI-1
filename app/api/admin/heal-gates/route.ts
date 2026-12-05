@@ -21,6 +21,7 @@ async function executeFullAppHeal() {
   let hygieneBlocked = 0;
   let reactivatedCount = 0;
   let checkedCount = 0;
+  let remindersSent = 0;
   const expiredUrls: string[] = [];
 
   try {
@@ -98,6 +99,53 @@ async function executeFullAppHeal() {
       }
     }
 
+    // Automated verification reminders for unverified users (throttled to once every 48h)
+    try {
+      const resendKey = process.env.RESEND_API_KEY;
+      const siteBaseForMail = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+      if (resendKey && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        const { data: authUsersData } = await admin.auth.admin.listUsers({ page: 1, perPage: 100 });
+        const unverified = (authUsersData?.users || []).filter((u: any) => u?.email && !u?.email_confirmed_at);
+        const cutoffIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+        const { data: recentSent } = await admin
+          .from("api_usage_logs")
+          .select("endpoint")
+          .eq("provider", "verify_reminder_email")
+          .gte("created_at", cutoffIso)
+          .limit(200);
+        const alreadyEmailed = new Set((recentSent || []).map((r: any) => String(r?.endpoint || "").toLowerCase()));
+
+        for (const u of unverified.slice(0, 10)) {
+          const email = String(u.email).trim().toLowerCase();
+          if (!email || alreadyEmailed.has(email)) continue;
+          const mailRes = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${resendKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              from: process.env.RESEND_FROM_EMAIL || "CareerAI <onboarding@resend.dev>",
+              to: [email],
+              subject: "Action Required: Verify your email to unlock CareerAI alerts & tailored resumes",
+              html: `<p>Hi,</p><p>Your CareerAI account is still <strong>Unverified</strong>. Please sign in and verify your email address at <a href="${siteBaseForMail}/login">${siteBaseForMail}/login</a> so we can send verified role matches and resume exports.</p>`,
+            }),
+          }).catch(() => null);
+          if (mailRes && mailRes.ok) {
+            remindersSent += 1;
+            await admin.from("api_usage_logs").insert({
+              provider: "verify_reminder_email",
+              endpoint: email.slice(0, 120),
+              units_used: 1,
+              unit_type: "email",
+              status_code: 200,
+              created_at: nowIso,
+            });
+          }
+        }
+      }
+    } catch {}
+
     await pingIndexNow([
       `${siteBase}/`,
       `${siteBase}/search`,
@@ -147,6 +195,7 @@ async function executeFullAppHeal() {
       reactivatedCount,
       hygieneBlocked,
       indexNowNotified: expiredUrls.length,
+      remindersSent,
       timestamp: nowIso,
     });
   } catch (err: any) {

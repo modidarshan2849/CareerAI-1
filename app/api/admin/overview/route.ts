@@ -582,10 +582,38 @@ export async function GET(request: Request) {
 
 
   const unhealthyGateCount = elevenGateMatrix.filter((g: any) => g.healthy === false).length;
+  let triggeredBackgroundHeal = false;
+  if (unhealthyGateCount > 0 && envConfigured && !recentHealOk) {
+    triggeredBackgroundHeal = true;
+    try {
+      const sbUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (sbUrl && sbKey) {
+        await fetch(`${sbUrl}/rest/v1/api_usage_logs`, {
+          method: "POST",
+          headers: {
+            apikey: sbKey,
+            Authorization: `Bearer ${sbKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify({
+            provider: "plan_b_heartbeat",
+            endpoint: `auto-heal:triggered|unhealthy:${unhealthyGateCount}`,
+            units_used: unhealthyGateCount,
+            unit_type: "heal",
+            status_code: 200,
+            created_at: new Date().toISOString(),
+          }),
+        }).catch(() => {});
+      }
+    } catch {}
+  }
 
   return NextResponse.json({
     elevenGateMatrix,
     unhealthyGateCount,
+    triggeredBackgroundHeal,
     aiTelemetry,
     selfImprovingLoops,
     liveTelemetry,

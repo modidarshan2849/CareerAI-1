@@ -212,25 +212,25 @@ export default function AdminCommandCenterPage() {
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">12-Gate Quality, Expiry, Discovery &amp; AI Progress</h2>
+                    <h2 className="text-sm font-bold text-white">15-Gate Quality, Expiry, Discovery, Infra &amp; AI Progress</h2>
                     <p className="text-xs text-slate-400">
                       Live automation progress for all 15 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI + G13 CI/CD + G14 secrets + G15 .com SEO)
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold ${(data.unhealthyGateCount || 0) > 0 ? "border-amber-400/50 bg-amber-500/20 text-amber-200" : "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"}`}>
+                    <span className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold ${(data.unhealthyGateCount || 0) > 0 ? "border-rose-500/50 bg-rose-500/20 text-rose-200" : "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"}`}>
                       {(data.unhealthyGateCount || 0) > 0
                         ? `${data.unhealthyGateCount} Unhealthy Gate(s) • Auto-Heal Armed`
-                        : `${data.elevenGateMatrix.length} / 12 Gates Healthy • Auto-Heal Armed`}
+                        : `${data.elevenGateMatrix.length} / {data.elevenGateMatrix.length} Gates Healthy • Auto-Heal Armed`}
                     </span>
                     <button
                       type="button"
                       disabled={healingAllGates}
                       onClick={runFullAppHeal}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 ${(data.unhealthyGateCount || 0) > 0 ? "bg-amber-600 hover:bg-amber-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 ${(data.unhealthyGateCount || 0) > 0 ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
                     >
                       {healingAllGates
-                        ? "Healing All 12 Gates..."
+                        ? "Healing All 15 Gates..."
                         : (data.unhealthyGateCount || 0) > 0
                           ? `Fix ${data.unhealthyGateCount} Unhealthy Gate(s) Now`
                           : "Fix Any Unhealthy Gate"}
@@ -250,8 +250,9 @@ export default function AdminCommandCenterPage() {
                   <tbody className="divide-y divide-slate-800/70">
                     {data.elevenGateMatrix.map((g: any) => {
                       const pct = Number(g.progressPct || 99);
+                      const isHealthyGate = g.healthy !== false;
                       return (
-                        <tr key={g.gate}>
+                        <tr key={g.gate} className={!isHealthyGate ? "bg-rose-950/25" : undefined}>
                           <td className="py-2.5 pr-3 font-mono font-bold text-cyan-300">{g.gate}</td>
                           <td className="py-2.5 px-3 font-semibold text-white">
                             {g.name} <span className="ml-1 text-[10px] font-normal text-slate-400">({g.layer})</span>
@@ -259,9 +260,9 @@ export default function AdminCommandCenterPage() {
                           <td className="py-2.5 px-3">
                             <div className="flex items-center gap-2">
                               <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800">
-                                <div className="h-full rounded-full bg-emerald-400" style={{ width: `${pct}%` }} />
+                                <div className={`h-full rounded-full ${isHealthyGate ? "bg-emerald-400" : "bg-rose-500"}`} style={{ width: `${pct}%` }} />
                               </div>
-                              <span className="font-mono text-[11px] font-bold text-emerald-300">{g.status}</span>
+                              <span className={`font-mono text-[11px] font-bold ${isHealthyGate ? "text-emerald-300" : "text-rose-300"}`}>{g.status}</span>
                             </div>
                           </td>
                           <td className="py-2.5 px-3 font-mono text-[11px] text-slate-300">{g.trackedIn}</td>
@@ -619,7 +620,7 @@ export default function AdminCommandCenterPage() {
                 {users.map((u: any) => (
                   <tr key={u.id}>
                     <td className="py-2.5 pr-4 font-medium text-white">{u.email}</td>
-                    <td className="py-2.5 px-4 text-emerald-400">
+                    <td className={`py-2.5 px-4 font-semibold ${u.emailVerified ? "text-emerald-400" : "text-rose-400"}`}>
                       {u.emailVerified ? "Verified" : "Unverified"}
                     </td>
                     <td className="py-2.5 px-4 text-indigo-300">{u.subscriptionTier}</td>

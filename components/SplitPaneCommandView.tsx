@@ -235,7 +235,6 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 onChange={(e) => setCountryFilter && setCountryFilter(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800"
               >
-                <option value="ALL">All Countries (USA & UK)</option>
                 {[
                   { value: "US", label: "United States" },
                   { value: "GB", label: "United Kingdom" },
@@ -278,7 +277,6 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Employment Type</label>
               <select value={jobTypeFilter} onChange={(e) => setJobTypeFilter && setJobTypeFilter(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800">
-                <option value="ALL">All Employment Types</option>
                 <option value="Full-time">Full-time</option>
                 <option value="Contract">Contract</option>
                 <option value="Part-time">Part-time</option>
@@ -289,7 +287,6 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Work Authorization</label>
               <select value={workStatus} onChange={(e) => setWorkStatus && setWorkStatus(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800">
-                <option value="ALL">Any Visa / Authorization</option>
                 <option value="SPONSORSHIP_OK">Sponsorship Friendly</option>
                 <option value="OPT_CPT_OK">OPT / CPT OK</option>
                 <option value="NO_REQ_STATED">No Restriction Stated</option>
