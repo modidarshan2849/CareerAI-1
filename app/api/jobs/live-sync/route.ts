@@ -934,7 +934,27 @@ export async function GET(req: NextRequest) {
     );
     const budget = await checkCronEgressBudget(guardSupabase, 288);
     if (!budget.allowed) {
-      return Response.json({ ok: true, skipped: true, reason: budget.reason }, { status: 200 });
+      // Record Plan B heartbeat telemetry in api_usage_logs so /admin health monitor stays fresh
+  try {
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const { createClient: createHbClient } = await import("@supabase/supabase-js");
+      const hbSupabase = createHbClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY,
+        { auth: { persistSession: false } }
+      );
+      await hbSupabase.from("api_usage_logs").insert({
+        provider: "plan_b_heartbeat",
+        endpoint: JSON.stringify({ source: "cf-worker-live-sync", ts: new Date().toISOString() }).slice(0, 120),
+        units_used: 1,
+        unit_type: "sync",
+        status_code: 200,
+        created_at: new Date().toISOString(),
+      });
+    }
+  } catch {}
+
+  return Response.json({ ok: true, skipped: true, reason: budget.reason }, { status: 200 });
     }
   }
 
