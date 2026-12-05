@@ -152,43 +152,43 @@ export default function AdminCommandCenterPage() {
             <div className="rounded-2xl border border-purple-500/40 bg-slate-900/90 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-white">AI Engine &amp; Crawler Intelligence</h2>
+                  <h2 className="text-sm font-bold text-white">AI Assistant &amp; Search Visibility (Plain-English Summary)</h2>
                   <p className="text-xs text-slate-400">
-                    Live AI resume/interview usage, free-tier token headroom &amp; AI search engine crawler readiness
+                    How much AI resume help is being used, how much free AI budget is left, and how AI search engines see CareerAI
                   </p>
                 </div>
-                <span className="rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 font-mono text-[11px] font-bold text-purple-200">
-                  /llms.txt + 6 AI Search Bots Allowed
+                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                  4 Backup Lanes Active • $0.00/mo
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                  <div className="text-[11px] text-slate-400">AI Requests (24h / MTD)</div>
-                  <div className="mt-1 font-mono text-lg font-extrabold text-white">
-                    {data.aiTelemetry?.aiCallsLast24h ?? 0} / {data.aiTelemetry?.totalAiCallsMtd ?? 0}
+                  <div className="text-[11px] text-slate-400">AI Resume &amp; Prep Actions</div>
+                  <div className="mt-1 text-base font-extrabold text-white">
+                    {data.aiTelemetry?.aiCallsLast24h ?? 0} today · {data.aiTelemetry?.totalAiCallsMtd ?? 0} this month
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">Tailor · Outreach · Interview Prep</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">Tailored resumes, cover letters &amp; prep</div>
                 </div>
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                  <div className="text-[11px] text-slate-400">Google Gemini (1K Tokens MTD)</div>
-                  <div className="mt-1 font-mono text-lg font-extrabold text-emerald-300">
-                    {(data.aiTelemetry?.geminiUnitsMtd ?? 0).toLocaleString()} / 15,000
+                  <div className="text-[11px] text-slate-400">Free AI Credits Remaining</div>
+                  <div className="mt-1 text-base font-extrabold text-emerald-300">
+                    {Math.max(0, Math.round(100 - (((data.aiTelemetry?.geminiUnitsMtd ?? 0) / 15000) * 100)))}% left ($0.00 cost)
                   </div>
-                  <div className="mt-0.5 text-[11px] text-emerald-400">$0.00 Free Tier Active</div>
+                  <div className="mt-0.5 text-[11px] text-emerald-400">Primary + 2 automatic AI backups</div>
                 </div>
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                  <div className="text-[11px] text-slate-400">Claude + Bedrock (1K Tokens MTD)</div>
-                  <div className="mt-1 font-mono text-lg font-extrabold text-indigo-300">
-                    {((data.aiTelemetry?.anthropicUnitsMtd ?? 0) + (data.aiTelemetry?.bedrockUnitsMtd ?? 0)).toLocaleString()} / 2,000
+                  <div className="text-[11px] text-slate-400">AI Search Recommendations</div>
+                  <div className="mt-1 text-sm font-bold text-purple-200">
+                    ChatGPT · Perplexity · Claude · Google
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">Fallback &amp; Profile Extraction</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">AI engines can read &amp; cite your jobs</div>
                 </div>
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                  <div className="text-[11px] text-slate-400">AI Discovery &amp; Indexing</div>
-                  <div className="mt-1 font-mono text-xs font-bold text-purple-200">
-                    ChatGPT · Perplexity · Claude · Gemini
+                  <div className="text-[11px] text-slate-400">Multi-Lane Auto-Failover</div>
+                  <div className="mt-1 text-sm font-bold text-indigo-300">
+                    4 Independent Job Lanes
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">IndexNow + Sitemap + llms.txt Live</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">If 1 API slows down, 3 keep running</div>
                 </div>
               </div>
             </div>

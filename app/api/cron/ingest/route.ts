@@ -400,6 +400,8 @@ export async function GET(req: NextRequest) {
       await logEvent("cron_ingest", "warn:" + warnings.join(" | ").slice(0, 100), 207, 0);
     }
 
+    await logEvent("plan_b_heartbeat", `boards:${[ghSlug, ashSlug, levSlug].join(",")}|ins:${insertedCount}`, 200, 1);
+
     return NextResponse.json({
       ok: true,
       queryUsed: primaryQuery,
