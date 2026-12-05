@@ -1,3 +1,5 @@
+import { verifyLiveJobStatus } from "@/lib/jobValidator";
+import { pingIndexNow } from "@/lib/indexNow";
 import React from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -181,10 +183,20 @@ export default async function ApplyPreCheckPage({
       const isBotUa = /bot|crawl|spider|slurp|curl|wget|headless|lighthouse|preview/i.test(uaHeader);
       const nextViews = Number(job?.view_count || 0) + (isBotUa ? 0 : 1);
       let reactivated = false;
+      let newlyExpired = false;
       if (job?.is_active === false && job?.url) {
-        reactivated = await revalidateClosedJobUrl(job.url, job.title, job.req_id);
-        if (reactivated) {
+        const liveCheck = await verifyLiveJobStatus(job.url);
+        if (liveCheck.status === "OPEN") {
+          reactivated = true;
           job.is_active = true;
+        }
+      } else if (job?.is_active !== false && job?.url) {
+        const liveCheck = await verifyLiveJobStatus(job.url);
+        if (liveCheck.status === "CLOSED") {
+          newlyExpired = true;
+          job.is_active = false;
+          const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+          await pingIndexNow([`${siteBase}/apply/${encodeURIComponent(job.id)}`]).catch(() => {});
         }
       }
       await fetch(
@@ -196,6 +208,8 @@ export default async function ApplyPreCheckPage({
             view_count: nextViews,
             ...(reactivated
               ? { is_active: true, last_verified_at: new Date().toISOString() }
+              : newlyExpired
+              ? { is_active: false, last_verified_at: new Date().toISOString() }
               : {}),
           }),
         }
