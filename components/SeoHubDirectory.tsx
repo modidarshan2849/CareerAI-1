@@ -63,7 +63,8 @@ export function SeoHubDirectory() {
   }, [query]);
 
   return (
-    <section
+    <>
+      <section
       aria-label="Explore Verified Career Hubs"
       className="w-full border-t border-slate-800/80 bg-slate-950 text-slate-100"
     >
@@ -131,5 +132,18 @@ export function SeoHubDirectory() {
         </div>
       </div>
     </section>
+  
+      <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-950/50 px-4 py-3 text-xs text-slate-200">
+        <div>
+          <span className="font-bold text-white">Top 10 Preview Active:</span> Showing top matches per hub with live counts. Subscribe to unlock full hub access and alerts.
+        </div>
+        <a
+          href="/pricing"
+          className="inline-flex items-center justify-center rounded-lg bg-emerald-500 px-3.5 py-1.5 font-bold text-slate-950 transition hover:bg-emerald-400 whitespace-nowrap"
+        >
+          Subscribe for Full Access →
+        </a>
+      </div>
+    </>
   );
 }
