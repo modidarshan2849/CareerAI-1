@@ -147,7 +147,7 @@ function isNonUsJobLocation(job: any): boolean {
   if (cc === "US" || /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us)\b/i.test(loc)) {
     return false;
   }
-  if (/\b(canada|toronto|vancouver|montreal|ottawa|calgary|waterloo|halifax|united kingdom|\buk\b|london|england|scotland|manchester|edinburgh|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|noida|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|emea|apac|latam)\b/i.test(loc)) {
+  if (/\b(canada|toronto|vancouver|montreal|ottawa|calgary|waterloo|halifax|united kingdom|\buk\b|london|england|scotland|birmingham|bristol|leeds|glasgow|cambridge|oxford|manchester|edinburgh|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|noida|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|emea|apac|latam)\b/i.test(loc)) {
     return true;
   }
   return Boolean(cc && cc !== "US" && cc !== "GL");
@@ -942,19 +942,25 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
-      try {
-        const ukRes = await fetch("/api/jobs/search?country=GB&limit=250", { cache: "no-store" });
-        if (ukRes.ok) {
+      for (let ukOffset = 0; ukOffset < 1000; ukOffset += 200) {
+        if (cancelled) break;
+        try {
+          const ukRes = await fetch(`/api/jobs/search?country=GB&limit=200&offset=${ukOffset}`, { cache: "no-store" });
+          if (!ukRes.ok) break;
           const ukData = await ukRes.json();
           const ukList = Array.isArray(ukData?.results) ? ukData.results : Array.isArray(ukData?.jobs) ? ukData.jobs : Array.isArray(ukData?.items) ? ukData.items : Array.isArray(ukData) ? ukData : [];
+          if (ukList.length === 0) break;
           for (const item of ukList) {
-            if (item?.id) mergedMap.set(item.id, item);
+            if (item?.id && !/ukraine/i.test(String(item.location || ""))) mergedMap.set(item.id, item);
           }
-          if (!cancelled && ukList.length > 0) {
+          if (!cancelled) {
             setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
           }
+          if (ukList.length < 200) break;
+        } catch {
+          break;
         }
-      } catch {}
+      }
       for (let page = 0; page < 25; page++) {
         if (cancelled) return;
         try {

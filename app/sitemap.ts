@@ -15,6 +15,8 @@ const HUB_PATHS = [
   "/locations/washington-dc",
   "/locations/texas",
   "/locations/california",
+  "/locations/united-kingdom",
+  "/locations/london",
   "/companies/spacex",
   "/companies/performance-food-group",
   "/companies/databricks",

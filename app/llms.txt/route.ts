@@ -24,6 +24,8 @@ export async function GET() {
     `- Remote Jobs: ${siteUrl}/locations/remote`,
     `- Virginia Jobs: ${siteUrl}/locations/virginia`,
     `- Washington, DC Jobs: ${siteUrl}/locations/washington-dc`,
+    `- United Kingdom Jobs: ${siteUrl}/locations/united-kingdom`,
+    `- London Tech & Data Jobs: ${siteUrl}/locations/london`,
     `- H1B & Visa Sponsorship Jobs: ${siteUrl}/visa/h1b-sponsorship`,
     `- Green Card & US Citizen Jobs: ${siteUrl}/visa/green-card`,
     `- Data Analyst Salary Benchmarks: ${siteUrl}/salaries/data-analyst`,

@@ -13,6 +13,7 @@ jobs:
   ingest-plan-b:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
