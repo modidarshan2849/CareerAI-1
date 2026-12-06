@@ -1947,7 +1947,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (yearsExpFilter === "8+" && yrs < 8) return false;
     }
 
-      if (zone !== "ALL") {
+      if (zone !== "ALL" && dashCountryFilter !== "GB") {
         const locStr = `${job.zone || ""} ${job.location || ""}`.toLowerCase();
         if (
           zone === "VA_DMV" &&
