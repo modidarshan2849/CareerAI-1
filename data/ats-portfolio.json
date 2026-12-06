@@ -808,5 +808,149 @@
     "board_slug": "fullstack",
     "ats_provider": "ashby",
     "discovered_at": "2026-12-05T19:11:33.211Z"
+  },
+  {
+    "company": "Monzo Bank",
+    "provider": "greenhouse",
+    "slug": "monzo",
+    "country": "GB"
+  },
+  {
+    "company": "Deliveroo",
+    "provider": "greenhouse",
+    "slug": "deliveroo",
+    "country": "GB"
+  },
+  {
+    "company": "GoCardless",
+    "provider": "greenhouse",
+    "slug": "gocardless",
+    "country": "GB"
+  },
+  {
+    "company": "Starling Bank",
+    "provider": "greenhouse",
+    "slug": "starlingbank",
+    "country": "GB"
+  },
+  {
+    "company": "Checkout.com",
+    "provider": "greenhouse",
+    "slug": "checkoutcom",
+    "country": "GB"
+  },
+  {
+    "company": "Darktrace",
+    "provider": "greenhouse",
+    "slug": "darktrace",
+    "country": "GB"
+  },
+  {
+    "company": "Thought Machine",
+    "provider": "greenhouse",
+    "slug": "thoughtmachine",
+    "country": "GB"
+  },
+  {
+    "company": "Quantexa",
+    "provider": "greenhouse",
+    "slug": "quantexa",
+    "country": "GB"
+  },
+  {
+    "company": "Improbable",
+    "provider": "greenhouse",
+    "slug": "improbable",
+    "country": "GB"
+  },
+  {
+    "company": "BenevolentAI",
+    "provider": "greenhouse",
+    "slug": "benevolentai",
+    "country": "GB"
+  },
+  {
+    "company": "Synthesia",
+    "provider": "ashby",
+    "slug": "synthesia",
+    "country": "GB"
+  },
+  {
+    "company": "Wayve",
+    "provider": "ashby",
+    "slug": "wayve",
+    "country": "GB"
+  },
+  {
+    "company": "Ashby UK",
+    "provider": "ashby",
+    "slug": "ashby",
+    "country": "GB"
+  },
+  {
+    "company": "Wise",
+    "provider": "smartrecruiters",
+    "slug": "Wise",
+    "country": "GB"
+  },
+  {
+    "company": "Revolut",
+    "provider": "lever",
+    "slug": "revolut",
+    "country": "GB"
+  },
+  {
+    "company": "Endava",
+    "provider": "smartrecruiters",
+    "slug": "Endava",
+    "country": "GB"
+  },
+  {
+    "company": "Kainos",
+    "provider": "workday",
+    "slug": "kainos",
+    "country": "GB"
+  },
+  {
+    "company": "Accenture UK",
+    "provider": "workday",
+    "slug": "accenture",
+    "country": "GB"
+  },
+  {
+    "company": "Capgemini UK",
+    "provider": "smartrecruiters",
+    "slug": "Capgemini",
+    "country": "GB"
+  },
+  {
+    "company": "Arm",
+    "provider": "workday",
+    "slug": "arm",
+    "country": "GB"
+  },
+  {
+    "company": "Skyscanner",
+    "provider": "greenhouse",
+    "slug": "skyscanner",
+    "country": "GB"
+  },
+  {
+    "company": "Trainline",
+    "provider": "greenhouse",
+    "slug": "trainline",
+    "country": "GB"
+  },
+  {
+    "company": "Octopus Energy",
+    "provider": "lever",
+    "slug": "octopusenergy",
+    "country": "GB"
+  },
+  {
+    "company": "Multiverse",
+    "provider": "greenhouse",
+    "slug": "multiverse",
+    "country": "GB"
   }
 ]

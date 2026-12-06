@@ -8,6 +8,7 @@ on:
 jobs:
   sweep-and-recover:
     runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
       - name: Run 12-Gate Sweep & False-Expiry Recovery
         env:

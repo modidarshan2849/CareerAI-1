@@ -13,6 +13,7 @@ jobs:
   harvest:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
