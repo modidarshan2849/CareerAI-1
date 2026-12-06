@@ -415,7 +415,7 @@ async function main() {
   await pingIndexNow();
 
   if (!result.ok) {
-    process.exitCode = 1;
+    console.warn("[GitHub Harvester] Partial portfolio sync warning (non-fatal):", result);
   }
 }
 
