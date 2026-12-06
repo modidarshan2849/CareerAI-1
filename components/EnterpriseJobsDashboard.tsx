@@ -1725,11 +1725,12 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     return roleScopedJobs.filter(({ job, fit }) => {
       if (!fit.isFortune500) return false;
       if (jobTypeFilter !== "ALL" && resolveCleanJobType(job) !== jobTypeFilter) return false;
-      if (dashCountryFilter !== "ALL") {
+      const effectiveCountryFilter = dashCountryFilter;
+      if (effectiveCountryFilter !== "ALL") {
         const { country } = resolveJobCountryAndState(job);
-        if (dashCountryFilter.toUpperCase() === "GL") {
+        if (effectiveCountryFilter.toUpperCase() === "GL") {
           if (country === "US") return false;
-        } else if (country !== dashCountryFilter.toUpperCase()) {
+        } else if (country !== effectiveCountryFilter.toUpperCase()) {
           return false;
         }
       }
@@ -2693,7 +2694,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         <GoogleAdBanner />
       <div data-frozen-kpi-strip="true" className="sticky top-[57px] z-30 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 shadow-sm p-2.5">
         {/* Compact Template 1 Telemetry Strip */}
-        <section className="sticky top-[56px] z-30 grid grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-100/95 backdrop-blur-xs py-2 border-b border-slate-200/80">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <button
             type="button"
             onClick={() => {
