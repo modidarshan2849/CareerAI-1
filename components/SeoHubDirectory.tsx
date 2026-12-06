@@ -73,11 +73,11 @@ export function SeoHubDirectory() {
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/jobs?limit=2000")
+    fetch("/api/jobs/search?limit=1000").then((r) => (r.ok ? r : fetch("/api/jobs?limit=1000&minScore=0")))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;
-        const rows = Array.isArray(d.jobs) ? d.jobs : Array.isArray(d.data) ? d.data : [];
+        const rows = Array.isArray(d.jobs) ? d.jobs : Array.isArray(d.data) ? d.data : Array.isArray(d.results) ? d.results : [];
         if (rows.length === 0) return;
         const next: Record<string, number> = {};
         const countMatch = (pred: (j: any) => boolean) => rows.filter(pred).length;
