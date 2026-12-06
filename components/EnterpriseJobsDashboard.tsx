@@ -2448,6 +2448,12 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               >
                 Profile
               </button>
+              <a
+                href="/search"
+                className="rounded-md px-3 py-1.5 text-xs font-semibold text-indigo-300 transition hover:bg-white/10 hover:text-white"
+              >
+                Advance Search
+              </a>
             </div>
             <button
               type="button"
@@ -2687,7 +2693,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         <GoogleAdBanner />
       <div data-frozen-kpi-strip="true" className="sticky top-[57px] z-30 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 shadow-sm p-2.5">
         {/* Compact Template 1 Telemetry Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <section className="sticky top-[56px] z-30 grid grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-100/95 backdrop-blur-xs py-2">
           <button
             type="button"
             onClick={() => {

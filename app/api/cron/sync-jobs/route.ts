@@ -22,6 +22,18 @@ export async function GET(request: Request) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
   const admin = createClient(supabaseUrl, serviceKey);
 
+  try {
+    await admin.from("api_usage_logs").insert({
+      provider: "heal-gates-heartbeat",
+      endpoint: "/api/cron/sync-jobs",
+      units_used: 1,
+      unit_type: "heartbeat",
+      user_id: "system_auto_heal_5m",
+    });
+  } catch {}
+
+
+
 
   // 0. Self-Healing Stall Watchdog (45m auto-heal via GitHub Actions, 90m Resend alert)
   let watchdogStatus = "healthy";
