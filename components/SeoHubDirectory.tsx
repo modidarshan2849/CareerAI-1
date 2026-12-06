@@ -73,7 +73,7 @@ export function SeoHubDirectory() {
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/jobs?limit=250")
+    fetch("/api/jobs?limit=1000")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;

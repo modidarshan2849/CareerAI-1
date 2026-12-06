@@ -143,3 +143,116 @@ export async function GET(request: Request) {
 
   return new NextResponse(htmlContent, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
+
+
+function escapePdfText(str: string): string {
+  return String(str || "")
+    .replace(/[^\x20-\x7E]/g, " ")
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)");
+}
+
+function wrapLines(text: string, maxChars = 90): string[] {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    if (!cur) {
+      cur = w;
+    } else if ((cur + " " + w).length <= maxChars) {
+      cur += " " + w;
+    } else {
+      lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function buildSimplePdfBytes(lines: string[]): Uint8Array {
+  const pageLines = lines.slice(0, 52);
+  let stream = "BT\n/F1 11 Tf\n50 740 Td\n14 TL\n";
+  for (const ln of pageLines) {
+    stream += `(${escapePdfText(ln)}) Tj T*\n`;
+  }
+  stream += "ET\n";
+
+  const objects: string[] = [
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+    `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`,
+    "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+  ];
+
+  let pdf = "%PDF-1.4\n";
+  const offsets: number[] = [0];
+  for (const obj of objects) {
+    offsets.push(pdf.length);
+    pdf += obj;
+  }
+  const xrefPos = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i < offsets.length; i++) {
+    pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+  return new TextEncoder().encode(pdf);
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const jobTitle = String(body.jobTitle || "Tailored Role").trim();
+    const company = String(body.company || "Target Employer").trim();
+    const resume = body.resume || {};
+
+    const lines: string[] = [
+      "TAILORED ATS RESUME",
+      `Target Role: ${jobTitle} — ${company}`,
+      "------------------------------------------------------------------------",
+    ];
+
+    if (resume.summary) {
+      lines.push("EXECUTIVE SUMMARY");
+      lines.push(...wrapLines(resume.summary, 88));
+      lines.push("");
+    }
+
+    if (Array.isArray(resume.coreCompetencies) && resume.coreCompetencies.length > 0) {
+      lines.push("CORE COMPETENCIES");
+      for (const grp of resume.coreCompetencies) {
+        const sk = Array.isArray(grp.skills) ? grp.skills.join(", ") : "";
+        lines.push(...wrapLines(`- ${grp.category}: ${sk}`, 88));
+      }
+      lines.push("");
+    }
+
+    if (Array.isArray(resume.tailoredExperience) && resume.tailoredExperience.length > 0) {
+      lines.push("ALIGNED EXPERIENCE");
+      for (const exp of resume.tailoredExperience) {
+        lines.push(...wrapLines(`${exp.position || ""} — ${exp.company || ""} (${exp.period || ""})`, 88));
+        if (Array.isArray(exp.alignedBullets)) {
+          for (const b of exp.alignedBullets) {
+            lines.push(...wrapLines(`  * ${b}`, 86));
+          }
+        }
+        lines.push("");
+      }
+    }
+
+    const bytes = buildSimplePdfBytes(lines);
+    return new NextResponse(bytes, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="Tailored_Resume_${jobTitle.replace(/[^a-zA-Z0-9]/g, "_")}.pdf"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || "Failed to build PDF" }, { status: 500 });
+  }
+}
