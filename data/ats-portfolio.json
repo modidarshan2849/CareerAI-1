@@ -1024,5 +1024,47 @@
     "company_name": "Multiverse",
     "ats_provider": "greenhouse",
     "board_slug": "multiverse"
+  },
+  {
+    "company_name": "Zopa",
+    "ats_provider": "greenhouse",
+    "board_slug": "zopa",
+    "discovery_source": "uk_expansion",
+    "country": "GB"
+  },
+  {
+    "company_name": "OakNorth",
+    "ats_provider": "greenhouse",
+    "board_slug": "oaknorth",
+    "discovery_source": "uk_expansion",
+    "country": "GB"
+  },
+  {
+    "company_name": "TrueLayer",
+    "ats_provider": "greenhouse",
+    "board_slug": "truelayer",
+    "discovery_source": "uk_expansion",
+    "country": "GB"
+  },
+  {
+    "company_name": "Cleo AI",
+    "ats_provider": "greenhouse",
+    "board_slug": "cleo",
+    "discovery_source": "uk_expansion",
+    "country": "GB"
+  },
+  {
+    "company_name": "Pleo",
+    "ats_provider": "greenhouse",
+    "board_slug": "pleo",
+    "discovery_source": "uk_expansion",
+    "country": "GB"
+  },
+  {
+    "company_name": "ContentSquare",
+    "ats_provider": "lever",
+    "board_slug": "contentsquare",
+    "discovery_source": "uk_expansion",
+    "country": "GB"
   }
 ]
