@@ -208,6 +208,17 @@ export default function AdminCommandCenterPage() {
               </div>
             </div>
 
+            <div className="rounded-xl border border-amber-500/30 bg-slate-900/90 p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
+                <div className="mt-0.5 text-xs text-slate-300">
+                  {data?.automationGating?.policy || "Strict multi-gate verification (G1-G16) with automated 5m heartbeat & C3 hub pruning (<3 roles noindex)"}
+                </div>
+              </div>
+              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-200">
+                AUTO-GATING ARMED (*/5m)
+              </span>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-emerald-500/30 bg-slate-900/80 p-3.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Phase C2 · Cron &amp; Heartbeat</div>

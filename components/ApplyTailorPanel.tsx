@@ -222,6 +222,34 @@ export function ApplyTailorPanel({
     }
   }
 
+  function buildPrintableResumeHtml() {
+    const payload = buildExportPayload();
+    const r = payload.resume || {};
+    const expHtml = Array.isArray(r.tailoredExperience)
+      ? r.tailoredExperience
+          .map(
+            (e: any) => `
+          <div class="role-block">
+            <div class="role-hdr">${e.position || "Role"}</div>
+            <div class="role-meta">${e.company || ""}${e.period ? " • <strong>" + e.period + "</strong>" : ""}</div>
+            <ul>${(Array.isArray(e.alignedBullets) ? e.alignedBullets : []).map((b: any) => `<li>${b}</li>`).join("")}</ul>
+          </div>
+        `
+          )
+          .join("")
+      : "";
+    const skillsHtml = Array.isArray(r.coreCompetencies)
+      ? r.coreCompetencies
+          .map((g: any) => `<div style="margin-bottom:4px;"><strong>${g.category || "Skills"}:</strong> ${Array.isArray(g.skills) ? g.skills.join(", ") : ""}</div>`)
+          .join("")
+      : "";
+    const eduHtml = Array.isArray(r.education) && r.education.length > 0
+      ? `<h2>Education &amp; Certifications</h2><ul>${r.education.map((ed: any) => `<li>${typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" • ")}</li>`).join("")}</ul>`
+      : "";
+
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${payload.candidateName} - Resume</title><style>@page{size:letter;margin:0.48in;}body{font-family:Inter,-apple-system,Arial,sans-serif;color:#0f172a;line-height:1.44;margin:0;}.header{border-bottom:2.5px solid #4f46e5;padding-bottom:8px;margin-bottom:10px;}.name{font-size:20px;font-weight:800;letter-spacing:-0.02em;}.headline{font-size:11px;font-weight:700;color:#4338ca;margin-top:2px;}.contact{font-size:9.8px;color:#475569;margin-top:2px;}h2{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#0f172a;border-bottom:1px solid #cbd5e1;padding-bottom:2px;margin:11px 0 5px;break-after:avoid;}p{font-size:9.8px;margin:3px 0 7px;color:#1e293b;}.role-block{break-inside:avoid;margin-bottom:7px;}.role-hdr{font-size:10.2px;font-weight:700;color:#0f172a;}.role-meta{font-size:9.3px;color:#475569;margin-bottom:2px;}ul{margin:2px 0 6px 16px;padding:0;}li{font-size:9.6px;margin-bottom:3px;color:#1e293b;}</style></head><body onload="window.print()"><div class="header"><div class="name">${payload.candidateName}</div><div class="headline">${r.headline || "Tailored for " + (title || "Role") + (company ? " — " + company : "")}</div><div class="contact">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div></div><h2>Executive Summary</h2><p>${r.summary || ""}</p><h2>Core Competencies</h2><div>${skillsHtml}</div><h2>Professional Experience</h2>${expHtml}${eduHtml}</body></html>`;
+  }
+
   async function handleDownloadPdf() {
     if (!tailoredResume) return;
     setDownloadingPdf(true);
@@ -232,17 +260,11 @@ export function ApplyTailorPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildExportPayload()),
       });
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `Tailored_Resume_${(title || "Role").replace(/[^a-zA-Z0-9]/g, "_")}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      } else {
+      const win = window.open("", "_blank", "width=940,height=1180");
+      if (win) {
+        win.document.write(buildPrintableResumeHtml());
+        win.document.close();
+      } else if (res.ok) {
         window.print();
       }
     } catch {
