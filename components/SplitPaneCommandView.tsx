@@ -192,7 +192,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
         </section>
       )}
 
-      <div className="sticky top-[198px] lg:top-[146px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
+      <div className="sticky top-[236px] lg:top-[154px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
           <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
             {sidebarOpen ? "Hide Filters" : "Show All Filters"}
@@ -224,7 +224,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {sidebarOpen && (
-          <aside className="lg:col-span-3 lg:sticky lg:top-[202px] lg:max-h-[calc(100vh-218px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+          <aside className="lg:col-span-3 lg:sticky lg:top-[212px] lg:max-h-[calc(100vh-226px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
               <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-indigo-600 hover:underline">Reset All</button>

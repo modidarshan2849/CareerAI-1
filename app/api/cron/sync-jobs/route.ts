@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
   try {
     await admin.from("api_usage_logs").insert({
-      provider: "heal-gates-heartbeat",
+      provider: "plan_b_heartbeat",
       endpoint: "/api/cron/sync-jobs",
       units_used: 1,
       unit_type: "heartbeat",
