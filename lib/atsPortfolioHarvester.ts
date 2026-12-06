@@ -383,8 +383,28 @@ const ROLE_FILTER_RX =
 const EXCLUDE_ROLE_RX =
   /\b(intern|internship|phd|postdoc|sales\s*development\s*rep|sdr|bdr|account\s*executive|recruiter|nurse|physician|driver|warehouse\s*associate)\b/i;
 
+const UK_LOC_RX =
+  /\b(united\s*kingdom|\buk\b|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|england|scotland|wales)\b/i;
+
+function isUkBoardLocation(loc: string): boolean {
+  const low = String(loc || "").toLowerCase();
+  if (/\bukraine\b/i.test(low)) return false;
+  if (/\b(united\s*states|usa|cambridge,\s*ma|massachusetts)\b/i.test(low) && !/\b(united\s*kingdom|\buk\b)\b/i.test(low)) {
+    return false;
+  }
+  return UK_LOC_RX.test(low);
+}
+
+function normalizeUkSalarySymbol(sal: string | null | undefined, loc: string): string | null {
+  if (!sal) return null;
+  const s = String(sal).trim();
+  if (!s || /^salary\s+not\s+disclosed$/i.test(s)) return s;
+  if (!isUkBoardLocation(loc)) return s;
+  return s.replace(/\$/g, "£");
+}
+
 const NON_US_RX =
-  /\b(london|uk|united\s*kingdom|toronto|vancouver|montreal|canada|berlin|munich|germany|paris|france|amsterdam|netherlands|dublin|ireland|bangalore|bengaluru|mumbai|hyderabad|delhi|pune|india|sydney|melbourne|australia|tokyo|japan|singapore|china|shanghai|shenzhen|beijing|hong\s*kong|taiwan|taipei|seoul|korea|brazil|sao\s*paulo|mexico|poland|warsaw|krakow|spain|madrid|barcelona|israel|tel\s*aviv|emea|apac|latam)\b/i;
+  /\b(toronto|vancouver|montreal|canada|berlin|munich|germany|paris|france|amsterdam|netherlands|dublin|ireland|bangalore|bengaluru|mumbai|hyderabad|delhi|pune|india|sydney|melbourne|australia|tokyo|japan|singapore|china|shanghai|shenzhen|beijing|hong\s*kong|taiwan|taipei|seoul|korea|brazil|sao\s*paulo|mexico|poland|warsaw|krakow|spain|madrid|barcelona|israel|tel\s*aviv|emea|apac|latam)\b/i;
 
 function getServiceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
@@ -507,7 +527,7 @@ export async function runPortfolioSync(options?: {
       .from("company_ats_portfolio")
       .select("company_key, company_name, ats_provider, board_slug, discovery_source, last_synced_at, is_active, consecutive_failures, next_retry_at")
       .eq("is_active", true)
-      .in("ats_provider", ["greenhouse", "ashby", "lever"])
+      .in("ats_provider", ["greenhouse", "ashby", "lever", "smartrecruiters"])
       .or(`next_retry_at.is.null,next_retry_at.lte.${new Date().toISOString()}`)
       .order("last_synced_at", { ascending: true, nullsFirst: true })
       .limit(companiesLimit);
@@ -557,10 +577,11 @@ export async function runPortfolioSync(options?: {
 
     const matching = jobs.filter((j) => {
       const combined = `${j.title} ${j.location}`;
-      if (NON_US_RX.test(combined)) return false;
+      const isUk = isUkBoardLocation(j.location);
+      if (!isUk && NON_US_RX.test(combined)) return false;
       if (EXCLUDE_ROLE_RX.test(j.title)) return false;
       if (!isValidJobMetadata(j).valid) return false;
-      return ROLE_FILTER_RX.test(j.title);
+      return isUk || ROLE_FILTER_RX.test(j.title);
     });
 
     attempted.push({ company: company.company_name, provider: company.ats_provider, slug: company.board_slug, ok: true, rawJobs: jobs.length, matchingJobs: matching.length });
@@ -599,19 +620,21 @@ export async function runPortfolioSync(options?: {
         .slice(0, 35)
         .map((m) => {
           const isRemote = /remote/i.test(`${m.title} ${m.location}`);
+          const isUk = isUkBoardLocation(m.location);
           return {
             id: crypto.randomUUID(),
             req_id: extractExternalReqId(m.url, m.external_id),
             title: m.title,
             company: m.company,
             location: m.location,
+            country_code: isUk ? "GB" : "US",
             url: m.url,
             score: 88,
             is_remote: isRemote,
             work_mode: isRemote ? "Remote" : "Hybrid",
             sponsorship_code: "NOT_SPECIFIED",
             description: m.description,
-            salary_range: m.salary_range,
+            salary_range: normalizeUkSalarySymbol(m.salary_range, m.location),
             source: m.source,
             is_active: true,
             applied: false,
