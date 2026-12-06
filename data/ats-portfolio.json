@@ -813,144 +813,216 @@
     "company": "Monzo Bank",
     "provider": "greenhouse",
     "slug": "monzo",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Monzo Bank",
+    "ats_provider": "greenhouse",
+    "board_slug": "monzo"
   },
   {
     "company": "Deliveroo",
     "provider": "greenhouse",
     "slug": "deliveroo",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Deliveroo",
+    "ats_provider": "greenhouse",
+    "board_slug": "deliveroo"
   },
   {
     "company": "GoCardless",
     "provider": "greenhouse",
     "slug": "gocardless",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "GoCardless",
+    "ats_provider": "greenhouse",
+    "board_slug": "gocardless"
   },
   {
     "company": "Starling Bank",
     "provider": "greenhouse",
     "slug": "starlingbank",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Starling Bank",
+    "ats_provider": "greenhouse",
+    "board_slug": "starlingbank"
   },
   {
     "company": "Checkout.com",
     "provider": "greenhouse",
     "slug": "checkoutcom",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Checkout.com",
+    "ats_provider": "greenhouse",
+    "board_slug": "checkoutcom"
   },
   {
     "company": "Darktrace",
     "provider": "greenhouse",
     "slug": "darktrace",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Darktrace",
+    "ats_provider": "greenhouse",
+    "board_slug": "darktrace"
   },
   {
     "company": "Thought Machine",
     "provider": "greenhouse",
     "slug": "thoughtmachine",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Thought Machine",
+    "ats_provider": "greenhouse",
+    "board_slug": "thoughtmachine"
   },
   {
     "company": "Quantexa",
     "provider": "greenhouse",
     "slug": "quantexa",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Quantexa",
+    "ats_provider": "greenhouse",
+    "board_slug": "quantexa"
   },
   {
     "company": "Improbable",
     "provider": "greenhouse",
     "slug": "improbable",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Improbable",
+    "ats_provider": "greenhouse",
+    "board_slug": "improbable"
   },
   {
     "company": "BenevolentAI",
     "provider": "greenhouse",
     "slug": "benevolentai",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "BenevolentAI",
+    "ats_provider": "greenhouse",
+    "board_slug": "benevolentai"
   },
   {
     "company": "Synthesia",
     "provider": "ashby",
     "slug": "synthesia",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Synthesia",
+    "ats_provider": "ashby",
+    "board_slug": "synthesia"
   },
   {
     "company": "Wayve",
     "provider": "ashby",
     "slug": "wayve",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Wayve",
+    "ats_provider": "ashby",
+    "board_slug": "wayve"
   },
   {
     "company": "Ashby UK",
     "provider": "ashby",
     "slug": "ashby",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Ashby UK",
+    "ats_provider": "ashby",
+    "board_slug": "ashby"
   },
   {
     "company": "Wise",
     "provider": "smartrecruiters",
     "slug": "Wise",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Wise",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "Wise"
   },
   {
     "company": "Revolut",
     "provider": "lever",
     "slug": "revolut",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Revolut",
+    "ats_provider": "lever",
+    "board_slug": "revolut"
   },
   {
     "company": "Endava",
     "provider": "smartrecruiters",
     "slug": "Endava",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Endava",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "Endava"
   },
   {
     "company": "Kainos",
     "provider": "workday",
     "slug": "kainos",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Kainos",
+    "ats_provider": "workday",
+    "board_slug": "kainos"
   },
   {
     "company": "Accenture UK",
     "provider": "workday",
     "slug": "accenture",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Accenture UK",
+    "ats_provider": "workday",
+    "board_slug": "accenture"
   },
   {
     "company": "Capgemini UK",
     "provider": "smartrecruiters",
     "slug": "Capgemini",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Capgemini UK",
+    "ats_provider": "smartrecruiters",
+    "board_slug": "Capgemini"
   },
   {
     "company": "Arm",
     "provider": "workday",
     "slug": "arm",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Arm",
+    "ats_provider": "workday",
+    "board_slug": "arm"
   },
   {
     "company": "Skyscanner",
     "provider": "greenhouse",
     "slug": "skyscanner",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Skyscanner",
+    "ats_provider": "greenhouse",
+    "board_slug": "skyscanner"
   },
   {
     "company": "Trainline",
     "provider": "greenhouse",
     "slug": "trainline",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Trainline",
+    "ats_provider": "greenhouse",
+    "board_slug": "trainline"
   },
   {
     "company": "Octopus Energy",
     "provider": "lever",
     "slug": "octopusenergy",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Octopus Energy",
+    "ats_provider": "lever",
+    "board_slug": "octopusenergy"
   },
   {
     "company": "Multiverse",
     "provider": "greenhouse",
     "slug": "multiverse",
-    "country": "GB"
+    "country": "GB",
+    "company_name": "Multiverse",
+    "ats_provider": "greenhouse",
+    "board_slug": "multiverse"
   }
 ]

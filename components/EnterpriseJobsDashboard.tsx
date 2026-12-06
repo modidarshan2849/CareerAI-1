@@ -400,9 +400,12 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
     if (parsedPrimary) return parsedPrimary;
     const rawCandidate = (job.salary_range || "").trim();
   const parsedRange = parseSalaryRange(rawCandidate);
-  const cleanLabel = !rawCandidate || /^(not available|not specified|n\/a|none|—|-)$/i.test(rawCandidate)
+  const isUkJob = resolveJobCountryAndState(job).country === "GB";
+  const sym = isUkJob ? "£" : "$";
+  const normalizedRaw = rawCandidate.replace(isUkJob ? /\$/g : /£/g, sym);
+  const cleanLabel = !normalizedRaw || /^(not available|not specified|n\/a|none|—|-)$/i.test(normalizedRaw)
     ? "Salary not listed"
-    : (parsedRange.formatted || rawCandidate);
+    : (parsedRange.formatted ? parsedRange.formatted.replace(isUkJob ? /\$/g : /£/g, sym) : normalizedRaw);
   return { label: normalizeDollarSalaryLabel(cleanLabel || rawPrimary), minAnnual: null };
   }
 
