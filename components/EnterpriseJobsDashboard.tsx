@@ -890,7 +890,7 @@ function resolveJobCountryAndState(job: any): { country: string; state: string }
       country = "US";
     } else if (/\b(india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|noida|chennai)\b/i.test(locLower)) {
       country = "IN";
-    } else if (/\b(united kingdom|\buk\b|london|england|scotland|manchester)\b/i.test(locLower)) {
+    } else if (/\b(united kingdom|\buk\b|u\.k\.|great britain|london|england|scotland|wales|northern ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|cambridge|oxford|belfast|cardiff|uk remote|remote\s*-\s*uk)\b/i.test(locLower)) {
       country = "GB";
     } else if (/\b(canada|toronto|vancouver|montreal|ottawa)\b/i.test(locLower)) {
       country = "CA";
@@ -1696,9 +1696,9 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 }
 
   const roleScopedJobs = useMemo(() => {
-    if (bypassTitleScope) return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
+    if (bypassTitleScope || dashCountryFilter === "GB") return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
     return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && isJobMatchingRoleScope(job.title, activeTitlesList, search));
-  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs]);
+  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter]);
 
   const fortune500Count = useMemo(() => {
     return roleScopedJobs.filter(({ job, fit }) => {
@@ -1994,12 +1994,14 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
       return true;
     }).sort((a, b) => {
-      const aTime = Date.parse(String((a.job as any).first_seen_at || a.job.created_at || a.job.posted_at || 0)) || 0;
-      const bTime = Date.parse(String((b.job as any).first_seen_at || b.job.created_at || b.job.posted_at || 0)) || 0;
-      if (bTime !== aTime) return bTime - aTime;
-      if (b.fit.score !== a.fit.score) return b.fit.score - a.fit.score;
       const aId = String((a.job as any).id || (a.job as any).requisitionId || (a.job as any).slug || "");
       const bId = String((b.job as any).id || (b.job as any).requisitionId || (b.job as any).slug || "");
+      const rankMap = stableSessionRankRef.current;
+      if (!rankMap.has(aId)) rankMap.set(aId, rankMap.size);
+      if (!rankMap.has(bId)) rankMap.set(bId, rankMap.size);
+      const rA = rankMap.get(aId)!;
+      const rB = rankMap.get(bId)!;
+      if (rA !== rB) return rA - rB;
       return aId.localeCompare(bId);
     });
   }, [enriched, search, titleQuery, activeTitlesList, bypassTitleScope, zone, trackFilter, workMode, jobTypeFilter, dashCountryFilter, dashStateFilter, dashCityFilter, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter]);
@@ -2035,6 +2037,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       .slice(0, 60);
   }, [roleScopedJobs]);
   const initialHydrationDoneRef = React.useRef<boolean>(false);
+  const stableSessionRankRef = React.useRef(new Map<string, number>());
 
   useEffect(() => {
     if (autoBatchHydratingRef.current || initialHydrationDoneRef.current) return;

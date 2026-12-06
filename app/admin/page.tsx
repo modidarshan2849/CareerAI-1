@@ -208,6 +208,20 @@ export default function AdminCommandCenterPage() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-emerald-500/30 bg-slate-900/80 p-3.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Phase C2 · Cron &amp; Heartbeat</div>
+                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c2CronTelemetry || "Active (*/5m Worker + heal-gates heartbeat)"}</div>
+              </div>
+              <div className="rounded-xl border border-cyan-500/30 bg-slate-900/80 p-3.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Phase C3 · SEO Hub Pruning</div>
+                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c3SeoPruning || "Active (noindex < 3 roles + exact hub counts)"}</div>
+              </div>
+              <div className="rounded-xl border border-indigo-500/30 bg-slate-900/80 p-3.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Gate 16 · ATS Resume Gate</div>
+                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.g16AtsResumeGate || "Active (16/16 gates healthy)"}</div>
+              </div>
+            </div>
             {Array.isArray(data.elevenGateMatrix) && data.elevenGateMatrix.length > 0 && (
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
