@@ -3,6 +3,23 @@ import { createClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
+function localizeApiJobSalary(job: any) {
+  const cc = String(job?.country_code || "").trim().toUpperCase();
+  const loc = String(job?.location || "").toLowerCase();
+  const isUk =
+    cc === "GB" ||
+    cc === "UK" ||
+    (!/\bukraine\b/i.test(loc) &&
+      !/\b(united\s*states|usa|cambridge,\s*ma|massachusetts)\b/i.test(loc) &&
+      /\b(united\s*kingdom|\buk\b|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|england|scotland|wales)\b/i.test(loc));
+  if (!isUk || !job?.salary_range) return job;
+  return {
+    ...job,
+    country_code: "GB",
+    salary_range: String(job.salary_range).replace(/\$/g, "£"),
+  };
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get("q") || "").trim();
