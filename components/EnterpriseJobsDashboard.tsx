@@ -1089,6 +1089,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   };
 
   const hydratedAttemptedRef = React.useRef<Set<string>>(new Set());
+  const stableSessionRankRef = React.useRef(new Map<string, number>());
   const autoBatchHydratingRef = React.useRef<boolean>(false);
   const attemptedBatchIdsRef = React.useRef<Set<string>>(new Set());
 
@@ -2037,7 +2038,6 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       .slice(0, 60);
   }, [roleScopedJobs]);
   const initialHydrationDoneRef = React.useRef<boolean>(false);
-  const stableSessionRankRef = React.useRef(new Map<string, number>());
 
   useEffect(() => {
     if (autoBatchHydratingRef.current || initialHydrationDoneRef.current) return;
