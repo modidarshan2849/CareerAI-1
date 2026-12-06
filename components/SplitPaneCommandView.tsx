@@ -170,7 +170,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   }, [items, currentDetail]);
 
   const resolvedDescription = currentDetail ? cleanDescriptionText(currentDetail.job.description) : "";
-  const resolvedSalary = currentDetail ? (currentDetail.job.salary_range || currentDetail.fit.salaryLabel || "Competitive / Unlisted") : "";
+  const resolvedSalary = currentDetail ? formatJobSalary(currentDetail.job.salary_range || currentDetail.fit.salaryLabel || "Competitive / Unlisted", currentDetail.job) : "";
 
   return (
     <div className="mx-auto max-w-[1540px] px-4 sm:px-6 pb-12 space-y-4">

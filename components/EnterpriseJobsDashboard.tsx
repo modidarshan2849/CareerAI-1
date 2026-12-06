@@ -438,8 +438,10 @@ function detectWorkStatus(job: JobRecord): WorkStatusKey {
   return "NOT_SPECIFIED";
 }
 
-function workStatusDisplay(key: WorkStatusKey): string {
-  if (key === "GC_OR_CITIZEN_REQ") return "Requires Green Card / Citizenship";
+function workStatusDisplay(key: WorkStatusKey, isUk = false): string {
+  if (key === "GC_OR_CITIZEN_REQ") {
+    return isUk ? "Requires UK Right to Work / Citizenship" : "Requires Green Card / Citizenship";
+  }
   return "Not Specified";
 }
 
@@ -695,9 +697,10 @@ function evaluateCandidateScore(job: JobRecord, profileSkillsLower: string[]) {
     factors.push({ label: `Outside VA / Non-Remote (${distInfo.label})`, delta: "-5", positive: false });
   }
 
+  const isUkRole = resolveJobCountryAndState(job).country === "GB";
   const workStatus = detectWorkStatus(job);
   if (workStatus === "GC_OR_CITIZEN_REQ") {
-    factors.push({ label: "Requires Green Card / Citizenship", delta: "Note", positive: false });
+    factors.push({ label: isUkRole ? "Requires UK Right to Work / Citizenship" : "Requires Green Card / Citizenship", delta: "Note", positive: false });
   } else {
     factors.push({ label: "Work status: Not Specified", delta: "0", positive: true });
   }
@@ -723,7 +726,7 @@ function evaluateCandidateScore(job: JobRecord, profileSkillsLower: string[]) {
     distanceLabel: distInfo.label,
     factors,
     workStatus,
-    workStatusText: workStatusDisplay(workStatus),
+    workStatusText: workStatusDisplay(workStatus, isUkRole),
     salaryLabel: salaryInfo.label,
     minSalaryAnnual: salaryInfo.minAnnual,
     dates: datesInfo,
@@ -1257,7 +1260,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         reqId: job.req_id ?? null,
         location: job.location ?? "United States",
         workMode: resolveCleanWorkMode(job),
-        workStatus: workStatusText || workStatusDisplay(detectWorkStatus(job)),
+        workStatus: workStatusText || workStatusDisplay(detectWorkStatus(job), resolveJobCountryAndState(job).country === "GB"),
         url: job.url || "#",
         status: status === "APPLIED" || existing?.status === "APPLIED" ? "APPLIED" : "VIEWED",
         timestamp: formattedTs
@@ -2981,7 +2984,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 >
                   <option value="ALL">All Work Statuses</option>
                   <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly</option>
-                  <option value="GC_OR_CITIZEN_REQ">GC / Citizen Required</option>
+                  <option value="GC_OR_CITIZEN_REQ">{dashCountryFilter === "GB" ? "UK Right to Work / Citizenship" : "GC / Citizen Required"}</option>
                   <option value="NOT_SPECIFIED">Not Specified</option>
                 </select>
               </div>
@@ -3029,7 +3032,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                       : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
                   }
                 >
-                  {hideGreenCard ? "✓ Hiding Green Card / Citizen Only Roles" : "Hide Green Card / Citizen Only Roles"}
+                  {dashCountryFilter === "GB" ? (hideGreenCard ? "✓ Hiding UK Citizenship-Only Roles" : "Hide UK Citizenship-Only Roles") : (hideGreenCard ? "✓ Hiding Green Card / Citizen Only Roles" : "Hide Green Card / Citizen Only Roles")}
                 </button>
                 <button
                   type="button"
