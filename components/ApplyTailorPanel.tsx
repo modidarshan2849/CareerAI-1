@@ -111,6 +111,7 @@ export function ApplyTailorPanel({
           jobId,
           jobTitle: title,
           company,
+          location: location || "",
           resume: tailoredResume,
         }),
       });

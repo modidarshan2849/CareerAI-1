@@ -243,6 +243,14 @@ export async function POST(request: Request) {
       }
     }
 
+    if (Array.isArray(resume.education) && resume.education.length > 0) {
+      lines.push("EDUCATION & CERTIFICATIONS");
+      for (const ed of resume.education) {
+        const lineStr = typeof ed === "string" ? ed : [ed.degree, ed.institution, ed.period].filter(Boolean).join(" — ");
+        lines.push(...wrapLines(`- ${lineStr}`, 88));
+      }
+      lines.push("");
+    }
     const bytes = buildSimplePdfBytes(lines);
     return new NextResponse(bytes, {
       status: 200,
