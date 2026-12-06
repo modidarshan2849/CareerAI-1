@@ -942,6 +942,19 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
+      try {
+        const ukRes = await fetch("/api/jobs/search?country=GB&limit=250", { cache: "no-store" });
+        if (ukRes.ok) {
+          const ukData = await ukRes.json();
+          const ukList = Array.isArray(ukData?.jobs) ? ukData.jobs : Array.isArray(ukData) ? ukData : [];
+          for (const item of ukList) {
+            if (item?.id) mergedMap.set(item.id, item);
+          }
+          if (!cancelled && ukList.length > 0) {
+            setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
+          }
+        }
+      } catch {}
       for (let page = 0; page < 25; page++) {
         if (cancelled) return;
         try {
@@ -1022,7 +1035,14 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             setLiveJobs((prev) => {
               const map = new Map(prev.map((x) => [x.id, x]));
               for (const item of data) if (item?.id) map.set(item.id, item);
-              return normalizeAndDeduplicateCatalog(Array.from(map.values()));
+              const nextList = normalizeAndDeduplicateCatalog(Array.from(map.values()));
+              for (const item of nextList) {
+                const k = String((item as any)?.id || (item as any)?.requisitionId || (item as any)?.slug || "");
+                if (k && !stableSessionRankRef.current.has(k)) {
+                  stableSessionRankRef.current.set(k, stableSessionRankRef.current.size);
+                }
+              }
+              return nextList;
             });
           }
         })
@@ -1998,6 +2018,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       const aId = String((a.job as any).id || (a.job as any).requisitionId || (a.job as any).slug || "");
       const bId = String((b.job as any).id || (b.job as any).requisitionId || (b.job as any).slug || "");
       const rankMap = stableSessionRankRef.current;
+      // Assign stable monotonically increasing ranks once; never re-assign on card click or expired toggle
       if (!rankMap.has(aId)) rankMap.set(aId, rankMap.size);
       if (!rankMap.has(bId)) rankMap.set(bId, rankMap.size);
       const rA = rankMap.get(aId)!;

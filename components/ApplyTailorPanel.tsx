@@ -120,6 +120,53 @@ export function ApplyTailorPanel({
     }
   }
 
+  function buildExportPayload() {
+    let savedProfile: any = null;
+    try {
+      savedProfile = JSON.parse(
+        localStorage.getItem("careerai_master_profile_v27") ||
+          localStorage.getItem("careerai_master_profile") ||
+          localStorage.getItem("careerai_profile") ||
+          "null"
+      );
+    } catch {}
+    const candidateName =
+      savedProfile?.name || savedProfile?.fullName || "Darshan Modi";
+    const candidateEmail =
+      savedProfile?.email || "modidarshan2849@gmail.com";
+    const candidatePhone =
+      savedProfile?.phone || "";
+    const candidateLocation =
+      savedProfile?.location || "Virginia Beach, VA";
+    const candidateLinkedin =
+      savedProfile?.linkedin || "";
+    return {
+      jobId,
+      jobTitle: title,
+      company,
+      location: location || "",
+      candidateName,
+      candidateEmail,
+      candidatePhone,
+      candidateLocation,
+      candidateLinkedin,
+      profile: savedProfile || undefined,
+      resume: {
+        ...tailoredResume,
+        candidateName,
+        name: candidateName,
+        email: candidateEmail,
+        phone: candidatePhone,
+        location: candidateLocation,
+        linkedin: candidateLinkedin,
+        education:
+          Array.isArray(tailoredResume?.education) && tailoredResume.education.length > 0
+            ? tailoredResume.education
+            : savedProfile?.education || [],
+      },
+    };
+  }
+
   async function handleDownloadDocx() {
     if (!tailoredResume) return;
     setDownloadingDocx(true);
@@ -128,13 +175,7 @@ export function ApplyTailorPanel({
       const res = await fetch("/api/resume/docx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jobId,
-          jobTitle: title,
-          company,
-          location: location || "",
-          resume: tailoredResume,
-        }),
+        body: JSON.stringify(buildExportPayload()),
       });
       if (!res.ok) {
         setErrorMsg("Could not export .DOCX resume.");
@@ -164,12 +205,7 @@ export function ApplyTailorPanel({
       const res = await fetch("/api/resume/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jobId,
-          jobTitle: title,
-          company,
-          resume: tailoredResume,
-        }),
+        body: JSON.stringify(buildExportPayload()),
       });
       if (res.ok) {
         const blob = await res.blob();
