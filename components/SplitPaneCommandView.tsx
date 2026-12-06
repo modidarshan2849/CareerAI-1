@@ -1,4 +1,17 @@
 "use client";
+function formatJobSalary(raw: any, job: any): string {
+  const s = String(raw || "").trim();
+  if (!s) return "Salary Not Disclosed";
+  if (/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none|—|-)$/i.test(s)) return s;
+  const loc = String(job?.location || "").toLowerCase();
+  const cc = String(job?.country_code || "").trim().toUpperCase();
+  const isUk = cc === "GB" || cc === "UK" || (!/\bukraine\b/i.test(loc) && /\b(united kingdom|\buk\b|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|england|scotland|wales)\b/i.test(loc));
+  const sym = isUk ? "£" : "$";
+  let out = s.replace(isUk ? /\$/g : /£/g, sym);
+  if (/^\d/.test(out)) out = sym + out;
+  return /^[$£]0\s*-\s*[$£]0$/.test(out) ? "Salary Not Disclosed" : out;
+}
+
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { FormattedJobDescription } from "./FormattedJobDescription";
@@ -172,7 +185,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
                 <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {spot.job.salary_range || spot.fit.salaryLabel}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
           })}
@@ -185,7 +198,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
                 <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {spot.job.salary_range || spot.fit.salaryLabel}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
           })}
@@ -339,7 +352,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 const isApplied = Boolean(appliedMap[job.id]);
                 const addedStamp = formatAddedTime(job.first_seen_at);
                 const vCount = viewCountsById[job.id] ?? Number(job.view_count || 0);
-                const rawSal = String(job.salary_range || fit.salaryLabel || "").trim(); const salaryText = /^\$0\s*-\s*\$0$/.test(rawSal) ? "Salary Not Disclosed" : /^\d/.test(rawSal) ? "$" + rawSal : (rawSal || "Salary Not Disclosed");
+                const salaryText = formatJobSalary(job.salary_range || fit.salaryLabel, job);
 
                 return (
                   <button key={job.id} type="button" onClick={() => onSelectJob({ job, fit })} className={(job.is_active === false ? "opacity-55 grayscale bg-slate-100/80 " : "") + (isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50")}>
@@ -481,7 +494,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                       <div key={"sim-" + sim.job.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 hover:border-indigo-300 transition">
                         <button type="button" onClick={() => onSelectJob(sim)} className="text-left min-w-0 flex-1">
                           <div className="text-xs font-bold text-slate-900 truncate">{sim.job.title}</div>
-                          <div className="text-[11px] text-slate-500 truncate">{sim.job.company} &middot; {sim.job.salary_range || sim.fit.salaryLabel}</div>
+                          <div className="text-[11px] text-slate-500 truncate">{sim.job.company} &middot; {formatJobSalary(sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
                         </button>
                         <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target="_blank" rel="noopener noreferrer" onClick={() => onRecordApplyClick(sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
                       </div>

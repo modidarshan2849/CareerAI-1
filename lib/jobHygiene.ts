@@ -55,6 +55,40 @@ export function isInvalidOrMismatchedJobUrl(row: Pick<RawJobInput, "company" | "
   return false;
 }
 
+
+export function isUkJobLocation(location?: string | null, countryCode?: string | null): boolean {
+  const cc = String(countryCode || "").trim().toUpperCase();
+  if (cc === "GB" || cc === "UK") return true;
+  const loc = String(location || "").toLowerCase();
+  if (/\bukraine\b/i.test(loc)) return false;
+  return /\b(united kingdom|\buk\b|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|england|scotland|wales)\b/i.test(loc);
+}
+
+export function localizeSalaryCurrency(
+  rawSalary?: string | null,
+  location?: string | null,
+  countryCode?: string | null
+): string {
+  const s = String(rawSalary || "").trim();
+  if (!s) return "";
+  if (/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none|—|-)$/i.test(s)) {
+    return s;
+  }
+  const isUk = isUkJobLocation(location, countryCode);
+  const targetSym = isUk ? "£" : "$";
+  const otherSym = isUk ? "\$" : "£";
+
+  // Replace leading/inline currency symbols with the country's target symbol (£ for UK, $ for US)
+  let out = s.replace(new RegExp(otherSym, "g"), targetSym);
+  if (/^\d/.test(out)) {
+    out = targetSym + out;
+  }
+  if (/^£0\s*-\s*£0$|^\$0\s*-\s*\$0$/.test(out)) {
+    return "Salary Not Disclosed";
+  }
+  return out;
+}
+
 export function extractOrFallbackSalary(
   currentSalary?: string | null,
   description?: string | null,
@@ -181,7 +215,7 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
     }
   }
 
-  const cleanSalary = extractOrFallbackSalary(job.salary_range, job.description);
+  const cleanSalary = localizeSalaryCurrency(extractOrFallbackSalary(job.salary_range, job.description, job.location, (job as any).country_code), job.location, (job as any).country_code);
   const cleanJobType = inferJobType(job.job_type, cleanTitle, job.description);
   const cleanSponsorship = inferSponsorshipStatus(job.sponsorship_status, cleanTitle, job.description, job.source);
   const cleanWorkMode = normalizeWorkMode(job.work_mode, cleanTitle, job.location);
