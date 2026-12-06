@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 export default function AdminCommandCenterPage() {
+  const [autoGatingArmed, setAutoGatingArmed] = React.useState<boolean>(true);
   const [healingAllGates, setHealingAllGates] = useState<boolean>(false);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -215,9 +216,23 @@ export default function AdminCommandCenterPage() {
                   {data?.automationGating?.policy || "Strict multi-gate verification (G1-G16) with automated 5m heartbeat & C3 hub pruning (<3 roles noindex)"}
                 </div>
               </div>
-              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-200">
-                AUTO-GATING ARMED (*/5m)
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAutoGatingArmed((v) => !v)}
+                  className={`rounded-full border px-3 py-1 font-mono text-[11px] font-bold transition ${autoGatingArmed ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25" : "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"}`}
+                >
+                  {autoGatingArmed ? "AUTO-GATING ARMED (*/5m)" : "AUTO-GATING PAUSED"}
+                </button>
+                <button
+                  type="button"
+                  disabled={healingAllGates}
+                  onClick={runFullAppHeal}
+                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {healingAllGates ? "Verifying..." : "Run Gate Sweep"}
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-emerald-500/30 bg-slate-900/80 p-3.5">

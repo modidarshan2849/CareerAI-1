@@ -104,6 +104,12 @@ export default async function HomePage() {
 
           <div className="flex items-center gap-2.5">
             <Link
+              href="/search"
+              className="rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-3 py-2 text-xs font-bold text-indigo-200 transition hover:bg-indigo-500/25 hover:text-white md:hidden"
+            >
+              Advance Search
+            </Link>
+            <Link
               href="/login"
               className="rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
             >
@@ -177,6 +183,12 @@ export default async function HomePage() {
             >
               <span>Open Split-Pane Hub ({totalActive.toLocaleString()})</span>
               <span aria-hidden="true">→</span>
+            </Link>
+            <Link
+              href="/search"
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-400/40 bg-indigo-500/20 px-6 py-3.5 text-sm font-bold text-indigo-100 backdrop-blur-md transition hover:bg-indigo-500/30 hover:text-white"
+            >
+              <span>Advance Search →</span>
             </Link>
             <Link
               href="/dashboard"
