@@ -25,6 +25,82 @@ export async function GET(req: Request) {
     query = query.or(`title.ilike.%${safe}%,company.ilike.%${safe}%,location.ilike.%${safe}%,req_id.ilike.%${safe}%`);
   }
 
+  const countsOnly = searchParams.get("counts") === "1";
+  if (countsOnly) {
+    const activeFilter = (qBuilder: any) => qBuilder.or("is_active.eq.true,is_active.is.null");
+    const exactCount = async (applyFilter: (q: any) => any) => {
+      const base = activeFilter(sb.from("verified_jobs").select("id", { count: "exact", head: true }));
+      const { count } = await applyFilter(base);
+      return count ?? 0;
+    };
+
+    const [
+      dataAnalyst,
+      seniorDataAnalyst,
+      dataEngineer,
+      softwareEngineer,
+      productManager,
+      remote,
+      virginia,
+      washingtonDc,
+      texas,
+      california,
+      spacex,
+      pfg,
+      databricks,
+      openai,
+      stripe,
+      h1b,
+      greenCard,
+      salaryDa,
+      sqlJobs,
+    ] = await Promise.all([
+      exactCount((q) => q.ilike("title", "%data analyst%")),
+      exactCount((q) => q.ilike("title", "%senior%data analyst%")),
+      exactCount((q) => q.ilike("title", "%data engineer%")),
+      exactCount((q) => q.ilike("title", "%software engineer%")),
+      exactCount((q) => q.ilike("title", "%product manager%")),
+      exactCount((q) => q.or("location.ilike.%remote%,work_mode.ilike.%remote%")),
+      exactCount((q) => q.or("location.ilike.%virginia%,location.ilike.%, VA%")),
+      exactCount((q) => q.or("location.ilike.%washington%,location.ilike.%dc%")),
+      exactCount((q) => q.or("location.ilike.%texas%,location.ilike.%, TX%")),
+      exactCount((q) => q.or("location.ilike.%california%,location.ilike.%, CA%")),
+      exactCount((q) => q.ilike("company", "%spacex%")),
+      exactCount((q) => q.or("company.ilike.%performance food%,company.ilike.%pfg%")),
+      exactCount((q) => q.ilike("company", "%databricks%")),
+      exactCount((q) => q.ilike("company", "%openai%")),
+      exactCount((q) => q.ilike("company", "%stripe%")),
+      exactCount((q) => q.or("sponsorship_status.ilike.%h1b%,sponsorship_status.ilike.%sponsor%,title.ilike.%h1b%")),
+      exactCount((q) => q.or("sponsorship_status.ilike.%green card%,sponsorship_status.ilike.%citizen%,title.ilike.%clearance%")),
+      exactCount((q) => q.ilike("title", "%data analyst%").not("salary_range", "is", null)),
+      exactCount((q) => q.or("title.ilike.%sql%,description.ilike.%sql%")),
+    ]);
+
+    return NextResponse.json({
+      counts: {
+        "/roles/data-analyst": dataAnalyst,
+        "/roles/senior-data-analyst": seniorDataAnalyst,
+        "/roles/data-engineer": dataEngineer,
+        "/roles/software-engineer": softwareEngineer,
+        "/roles/product-manager": productManager,
+        "/locations/remote": remote,
+        "/locations/virginia": virginia,
+        "/locations/washington-dc": washingtonDc,
+        "/locations/texas": texas,
+        "/locations/california": california,
+        "/companies/spacex": spacex,
+        "/companies/performance-food-group": pfg,
+        "/companies/databricks": databricks,
+        "/companies/openai": openai,
+        "/companies/stripe": stripe,
+        "/visa/h1b-sponsorship": h1b,
+        "/visa/green-card-citizen": greenCard,
+        "/salaries/data-analyst": salaryDa,
+        "/skills/sql": sqlJobs,
+      },
+    });
+  }
+
   const { data, count, error } = await query;
   if (error) {
     return NextResponse.json({ jobs: [], total: 0, error: error.message }, { status: 500 });
