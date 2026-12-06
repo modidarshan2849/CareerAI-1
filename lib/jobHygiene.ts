@@ -234,3 +234,20 @@ export function applyCurrencyForCountry(
   }
   return trimmed.replace(/£/g, "$");
 }
+
+
+const GB_LOCATION_RX = /\b(united kingdom|uk|u\.k\.|great britain|england|scotland|wales|northern ireland|london|manchester|edinburgh|bristol|birmingham|leeds|glasgow|cambridge|oxford)\b/i;
+const US_EXPLICIT_RX = /\b(united states|u\.s\.a\.|usa|us remote|remote\s*-\s*us|remote\s*\(us\)|washington,\s*dc|new york|san francisco|los angeles|seattle|austin|chicago|boston|atlanta|denver|virginia|california|texas)\b/i;
+
+export function resolveStrictCountry(location?: string | null, workMode?: string | null, existingCountry?: string | null): "US" | "GB" | "OTHER" {
+  const loc = String(location || "").trim();
+  const mode = String(workMode || "").trim();
+  const combined = `${loc} ${mode}`.trim();
+
+  if (GB_LOCATION_RX.test(combined)) return "GB";
+  if (US_EXPLICIT_RX.test(combined) || /,\s*(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|DC)\b/.test(loc)) {
+    return "US";
+  }
+  if (existingCountry === "GB" || existingCountry === "US") return existingCountry;
+  return "US";
+}

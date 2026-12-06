@@ -73,7 +73,7 @@ export function SeoHubDirectory() {
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/jobs?limit=1000")
+    fetch("/api/jobs?limit=2000")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;
@@ -100,6 +100,10 @@ export function SeoHubDirectory() {
         ] as const) {
           next[slug] = countMatch((j) => (j.company || "").toLowerCase().includes(labelKey));
         }
+                next["/visa/h1b-sponsorship"] = countMatch((j) => /h1b|sponsor|visa/i.test(String(j.sponsorship_status || "") + " " + String(j.title || "") + " " + String(j.description || "")));
+        next["/visa/green-card-citizen"] = countMatch((j) => /green card|citizen|us citizen|clearance/i.test(String(j.sponsorship_status || "") + " " + String(j.title || "") + " " + String(j.description || "")));
+        next["/salaries/data-analyst"] = countMatch((j) => /data analyst/i.test(j.title || "") && /\$|£|k\b/i.test(String(j.salary_range || "")));
+        next["/skills/sql"] = countMatch((j) => /\bsql\b|snowflake|bigquery|postgres/i.test(String(j.title || "") + " " + String(j.description || "")));
         setHubCounts((prev) => ({ ...prev, ...next }));
       })
       .catch(() => {});

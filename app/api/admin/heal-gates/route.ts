@@ -15,6 +15,15 @@ async function executeFullAppHeal() {
   }
 
   const admin = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+  try {
+    await admin.from("api_usage_logs").insert({
+      provider: "heal-gates-heartbeat",
+      endpoint: "/api/admin/heal-gates",
+      units_used: 1,
+      unit_type: "heartbeat",
+      user_id: "system_auto_heal",
+    });
+  } catch {}
   const nowIso = new Date().toISOString();
 
   let hygieneRepaired = 0;
