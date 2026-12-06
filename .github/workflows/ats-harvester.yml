@@ -2,7 +2,7 @@ name: CareerAI Backup ATS Harvester
 
 on:
   schedule:
-    - cron: "15 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 concurrency:
