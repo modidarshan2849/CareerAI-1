@@ -525,7 +525,7 @@ export async function GET(request: Request) {
   const recentHealOk = Boolean(
     (usageRows || []).some(
       (r: any) =>
-        (r?.provider === "plan_b_heartbeat" || r?.provider === "self_improving_loop") &&
+        (r?.provider === "plan_b_heartbeat" || r?.provider === "self_improving_loop" || r?.provider === "heal-gates-heartbeat") &&
         r?.created_at &&
         Date.now() - new Date(r.created_at).getTime() < 45 * 60 * 1000
     )
