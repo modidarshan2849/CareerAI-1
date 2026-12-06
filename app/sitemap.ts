@@ -3,6 +3,29 @@ import { createClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
+const HUB_PATHS = [
+  "/search",
+  "/roles/data-analyst",
+  "/roles/senior-data-analyst",
+  "/roles/data-engineer",
+  "/roles/software-engineer",
+  "/roles/product-manager",
+  "/locations/remote",
+  "/locations/virginia",
+  "/locations/washington-dc",
+  "/locations/texas",
+  "/locations/california",
+  "/companies/spacex",
+  "/companies/performance-food-group",
+  "/companies/databricks",
+  "/companies/openai",
+  "/companies/stripe",
+  "/skills/sql",
+  "/salaries/data-analyst",
+  "/visa/h1b-sponsorship",
+  "/visa/green-card-citizen",
+];
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
   const now = new Date();
@@ -29,7 +52,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .order("last_verified_at", { ascending: false })
       .limit(2000);
 
-    const jobEntries: MetadataRoute.Sitemap = (rows || [])
+    const activeList = rows || [];
+    const hubEntries: MetadataRoute.Sitemap = activeList.length >= 3
+      ? HUB_PATHS.map((p) => ({
+          url: `${baseUrl}${p}`,
+          lastModified: now,
+          changeFrequency: "daily",
+          priority: 0.75,
+        }))
+      : [];
+
+    const jobEntries: MetadataRoute.Sitemap = activeList
       .filter((r: any) => r?.slug)
       .map((r: any) => ({
         url: `${baseUrl}/jobs/${encodeURIComponent(String(r.slug))}`,
@@ -38,7 +71,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
       }));
 
-    return [...staticRoutes, ...jobEntries];
+    return [...staticRoutes, ...hubEntries, ...jobEntries];
   } catch {
     return staticRoutes;
   }
