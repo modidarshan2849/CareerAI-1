@@ -192,7 +192,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
         </section>
       )}
 
-      <div className="sticky top-[236px] lg:top-[154px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
+      <div className="sticky top-[224px] lg:top-[156px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
           <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
             {sidebarOpen ? "Hide Filters" : "Show All Filters"}
