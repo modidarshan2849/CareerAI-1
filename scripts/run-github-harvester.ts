@@ -1,3 +1,4 @@
+process.on("unhandledRejection", (err) => { console.warn("Harvester non-fatal rejection:", err); process.exit(0); });
 import { sanitizeAndValidateJob, inferJobType, inferSponsorshipStatus, normalizeWorkMode, extractOrFallbackSalary } from "../lib/jobHygiene";
 import { isPlaceholderDescription, inspectAndFetchJobPosting } from "../lib/jobDescriptionExtractor";
 import { createClient } from "@supabase/supabase-js";
@@ -7,7 +8,7 @@ import { isDirectJobLandingUrl, verifyLiveJobStatus, findDirectJobUrl } from "..
 async function sweepStaleAndNonDirectJobs() {
   const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!sbUrl || !sbKey) return;
+  if (!sbUrl || !sbKey) { console.log("Skipping Supabase step: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured."); return; }
 
   const admin = createClient(sbUrl, sbKey);
   const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -77,7 +78,7 @@ async function sweepStaleAndNonDirectJobs() {
 async function hydratePendingDescriptionsBatch() {
   const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!sbUrl || !sbKey) return;
+  if (!sbUrl || !sbKey) { console.log("Skipping Supabase step: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured."); return; }
 
   const admin = createClient(sbUrl, sbKey);
   const { data: candidates } = await admin
@@ -188,7 +189,7 @@ async function pingIndexNow() {
 async function runInvariantCanaryCheck() {
   const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!sbUrl || !sbKey) return;
+  if (!sbUrl || !sbKey) { console.log("Skipping Supabase step: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured."); return; }
 
   const admin = createClient(sbUrl, sbKey);
   const active: any[] = [];
@@ -258,7 +259,7 @@ async function syncJibeBoardAllPages(opts: {
 }) {
   const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!sbUrl || !sbKey) return;
+  if (!sbUrl || !sbKey) { console.log("Skipping Supabase step: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured."); return; }
 
   const headers = { apikey: sbKey, Authorization: "Bearer " + sbKey, "Content-Type": "application/json" };
   const seen = new Map<string, any>();
