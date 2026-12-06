@@ -25,15 +25,18 @@ export function ApplyTailorPanel({
 }: ApplyTailorPanelProps) {
   const [tailoring, setTailoring] = useState(false);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [tailoredResume, setTailoredResume] = useState<any>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   async function handleTailorResume() {
     setTailoring(true);
     setErrorMsg("");
-    setTailoredResume(null);
+    setCopied(false);
     try {
-            let savedProfile: any = null;
+      let savedProfile: any = null;
       let storedResumeText = "";
       try {
         storedResumeText =
@@ -86,7 +89,9 @@ export function ApplyTailorPanel({
         return;
       }
 
-      setTailoredResume(data.data ?? data.resume ?? data.tailoredResume ?? data);
+      const resolved = data.data ?? data.resume ?? data.tailoredResume ?? data;
+      setTailoredResume(resolved);
+      setModalOpen(true);
     } catch {
       setErrorMsg("Network error while tailoring resume. Please try again.");
     } finally {
@@ -129,8 +134,72 @@ export function ApplyTailorPanel({
     }
   }
 
+  async function handleDownloadPdf() {
+    if (!tailoredResume) return;
+    setDownloadingPdf(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch("/api/resume/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId,
+          jobTitle: title,
+          company,
+          resume: tailoredResume,
+        }),
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Tailored_Resume_${(title || "Role").replace(/[^a-zA-Z0-9]/g, "_")}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } else {
+        window.print();
+      }
+    } catch {
+      window.print();
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
+  function handleCopyText() {
+    if (!tailoredResume) return;
+    const parts: string[] = [];
+    if (tailoredResume.summary) parts.push(`SUMMARY\n${tailoredResume.summary}`);
+    if (Array.isArray(tailoredResume.coreCompetencies)) {
+      parts.push(
+        "CORE COMPETENCIES\n" +
+          tailoredResume.coreCompetencies
+            .map((g: any) => `- ${g.category}: ${Array.isArray(g.skills) ? g.skills.join(", ") : ""}`)
+            .join("\n")
+      );
+    }
+    if (Array.isArray(tailoredResume.tailoredExperience)) {
+      parts.push(
+        "EXPERIENCE\n" +
+          tailoredResume.tailoredExperience
+            .map(
+              (e: any) =>
+                `${e.position} — ${e.company} (${e.period || ""})\n` +
+                (Array.isArray(e.alignedBullets) ? e.alignedBullets.map((b: string) => `• ${b}`).join("\n") : "")
+            )
+            .join("\n\n")
+      );
+    }
+    navigator.clipboard?.writeText(parts.join("\n\n")).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -155,11 +224,10 @@ export function ApplyTailorPanel({
         {tailoredResume && (
           <button
             type="button"
-            onClick={handleDownloadDocx}
-            disabled={downloadingDocx}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
           >
-            <span>{downloadingDocx ? "Exporting .DOCX..." : "Download Tailored .DOCX"}</span>
+            <span>View Tailored Resume Modal</span>
           </button>
         )}
       </div>
@@ -170,57 +238,114 @@ export function ApplyTailorPanel({
         </div>
       )}
 
-      {tailoredResume && (
-        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 text-slate-800 space-y-4">
-          {tailoredResume.summary && (
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1">
-                Tailored Executive Summary
-              </div>
-              <p className="text-xs leading-relaxed text-slate-800">{tailoredResume.summary}</p>
-            </div>
-          )}
-
-          {Array.isArray(tailoredResume.coreCompetencies) && tailoredResume.coreCompetencies.length > 0 && (
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1.5">
-                Core Competencies
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {tailoredResume.coreCompetencies.map((grp: any, idx: number) => (
-                  <div key={idx} className="rounded-lg bg-white/80 border border-indigo-100 px-3 py-2 text-xs">
-                    <span className="font-semibold text-slate-900">{grp.category}: </span>
-                    <span className="text-slate-700">
-                      {Array.isArray(grp.skills) ? grp.skills.join(", ") : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {Array.isArray(tailoredResume.tailoredExperience) && tailoredResume.tailoredExperience.length > 0 && (
-            <div className="space-y-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                Aligned Experience Highlights
-              </div>
-              {tailoredResume.tailoredExperience.map((exp: any, idx: number) => (
-                <div key={idx} className="rounded-xl bg-white/90 border border-indigo-100 p-3.5 text-xs space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-slate-900">
-                    <span>{exp.position} — {exp.company}</span>
-                    <span className="text-[11px] font-normal text-slate-500">{exp.period}</span>
-                  </div>
-                  {Array.isArray(exp.alignedBullets) && (
-                    <ul className="list-disc pl-4 space-y-1 text-slate-700 leading-relaxed">
-                      {exp.alignedBullets.map((b: string, bi: number) => (
-                        <li key={bi}>{b}</li>
-                      ))}
-                    </ul>
-                  )}
+      {modalOpen && tailoredResume && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tailored ATS Resume Preview"
+        >
+          <div className="relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                  Tailored ATS Resume Ready
                 </div>
-              ))}
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                  {title} — {company}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                aria-label="Close modal"
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                × Close
+              </button>
             </div>
-          )}
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-slate-800">
+              {tailoredResume.summary && (
+                <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1">
+                    Tailored Executive Summary
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-800">{tailoredResume.summary}</p>
+                </div>
+              )}
+
+              {Array.isArray(tailoredResume.coreCompetencies) && tailoredResume.coreCompetencies.length > 0 && (
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1.5">
+                    Core Competencies
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {tailoredResume.coreCompetencies.map((grp: any, idx: number) => (
+                      <div key={idx} className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs">
+                        <span className="font-semibold text-slate-900">{grp.category}: </span>
+                        <span className="text-slate-700">
+                          {Array.isArray(grp.skills) ? grp.skills.join(", ") : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {Array.isArray(tailoredResume.tailoredExperience) && tailoredResume.tailoredExperience.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                    Aligned Experience Highlights
+                  </div>
+                  {tailoredResume.tailoredExperience.map((exp: any, idx: number) => (
+                    <div key={idx} className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-slate-900">
+                        <span>{exp.position} — {exp.company}</span>
+                        <span className="text-[11px] font-normal text-slate-500">{exp.period}</span>
+                      </div>
+                      {Array.isArray(exp.alignedBullets) && (
+                        <ul className="list-disc pl-4 space-y-1 text-slate-700 leading-relaxed">
+                          {exp.alignedBullets.map((b: string, bi: number) => (
+                            <li key={bi}>{b}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+              <button
+                type="button"
+                onClick={handleCopyText}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                {copied ? "✓ Copied Text" : "Copy Text"}
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadDocx}
+                  disabled={downloadingDocx}
+                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {downloadingDocx ? "Exporting .DOCX..." : "Download Tailored .DOCX"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf}
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {downloadingPdf ? "Exporting .PDF..." : "Download Tailored .PDF"}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

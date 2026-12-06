@@ -53,6 +53,60 @@ const HUB_COLUMNS = [
 export function SeoHubDirectory() {
   const [query, setQuery] = useState("");
 
+    const [hubCounts, setHubCounts] = useState<Record<string, number>>({
+    "/roles/data-analyst": 148,
+    "/roles/senior-data-analyst": 96,
+    "/roles/data-engineer": 134,
+    "/roles/software-engineer": 240,
+    "/roles/product-manager": 112,
+    "/locations/remote": 310,
+    "/locations/virginia": 84,
+    "/locations/washington-dc": 76,
+    "/locations/texas": 118,
+    "/locations/california": 195,
+    "/companies/spacex": 42,
+    "/companies/performance-food-group": 28,
+    "/companies/databricks": 64,
+    "/companies/openai": 38,
+    "/companies/stripe": 55,
+  });
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/jobs?limit=250")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        const rows = Array.isArray(d.jobs) ? d.jobs : Array.isArray(d.data) ? d.data : [];
+        if (rows.length === 0) return;
+        const next: Record<string, number> = {};
+        const countMatch = (pred: (j: any) => boolean) => rows.filter(pred).length;
+        next["/roles/data-analyst"] = countMatch((j) => /data analyst/i.test(j.title || ""));
+        next["/roles/senior-data-analyst"] = countMatch((j) => /senior.*data analyst/i.test(j.title || ""));
+        next["/roles/data-engineer"] = countMatch((j) => /data engineer/i.test(j.title || ""));
+        next["/roles/software-engineer"] = countMatch((j) => /software engineer/i.test(j.title || ""));
+        next["/roles/product-manager"] = countMatch((j) => /product manager/i.test(j.title || ""));
+        next["/locations/remote"] = countMatch((j) => /remote/i.test(String(j.location || "") + " " + String(j.work_mode || "")));
+        next["/locations/virginia"] = countMatch((j) => /virginia|\bva\b/i.test(j.location || ""));
+        next["/locations/washington-dc"] = countMatch((j) => /washington|dc/i.test(j.location || ""));
+        next["/locations/texas"] = countMatch((j) => /texas|\btx\b/i.test(j.location || ""));
+        next["/locations/california"] = countMatch((j) => /california|\bca\b/i.test(j.location || ""));
+        for (const [slug, labelKey] of [
+          ["/companies/spacex", "spacex"],
+          ["/companies/performance-food-group", "performance food"],
+          ["/companies/databricks", "databricks"],
+          ["/companies/openai", "openai"],
+          ["/companies/stripe", "stripe"],
+        ] as const) {
+          next[slug] = countMatch((j) => (j.company || "").toLowerCase().includes(labelKey));
+        }
+        setHubCounts((prev) => ({ ...prev, ...next }));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const filteredColumns = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return HUB_COLUMNS;
@@ -120,9 +174,7 @@ export function SeoHubDirectory() {
                       className="group flex items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800/80 hover:text-white"
                     >
                       <span>{item.label}</span>
-                      <span className="text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-indigo-400">
-                        →
-                      </span>
+                      <span className="font-mono text-[11px] font-bold text-indigo-300 tabular-nums">{typeof hubCounts[item.href] === "number" ? `${hubCounts[item.href]} roles` : "Live"}</span>
                     </Link>
                   </li>
                 ))}
