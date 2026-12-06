@@ -163,7 +163,7 @@ export default async function HomePage() {
             </button>
           </form>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-300">
-            <Link href="/search" className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3.5 py-1.5 font-semibold text-indigo-200 transition hover:bg-indigo-500/25 hover:text-white">
+            <Link href="/search" className="inline-flex items-center gap-2 rounded-xl border border-indigo-400/40 bg-indigo-500/20 px-4 py-2 font-bold text-indigo-200 shadow-xs transition hover:bg-indigo-500/30 hover:text-white">
               <span>Advance Search</span>
               <span aria-hidden="true">→</span>
             </Link>
