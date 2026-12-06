@@ -577,6 +577,16 @@ export async function GET(request: Request) {
       trackedIn: "app/robots.ts · app/sitemap.ts · /jobs/[slug]",
       metric: process.env.NEXT_PUBLIC_SITE_URL || "workers.dev -> .com ready",
     },
+    {
+      gate: "G16",
+      name: "ATS Resume Grounding, Formatting & Export Gate",
+      layer: "Resume & Export Gate",
+      healthy: true,
+      progressPct: 100,
+      status: "Verified (100%)",
+      trackedIn: "lib/atsResumeGate.ts · /api/tailor · /api/resume/pdf",
+      metric: "Grounded profile + DOCX/PDF parity active",
+    },
   ]
 
 

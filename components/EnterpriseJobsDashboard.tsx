@@ -1618,7 +1618,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       seen.add(altKey);
       out.push({ job: j, fit: evaluateCandidateScore(j, profileSkillsLower) });
     }
-    return out.sort((a, b) => b.fit.score - a.fit.score);
+    return out.sort((a, b) => {
+      if (b.fit.score !== a.fit.score) return b.fit.score - a.fit.score;
+      const aId = String((a.job as any).id || (a.job as any).requisitionId || (a.job as any).slug || "");
+      const bId = String((b.job as any).id || (b.job as any).requisitionId || (b.job as any).slug || "");
+      return aId.localeCompare(bId);
+    });
   }, [liveJobs, profileSkillsLower, dashCountryFilter]);
 
   const [containsKeywordsList, setContainsKeywordsList] = useState<string[]>(DEFAULT_CONTAINS_KEYWORDS);
@@ -1992,7 +1997,10 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       const aTime = Date.parse(String((a.job as any).first_seen_at || a.job.created_at || a.job.posted_at || 0)) || 0;
       const bTime = Date.parse(String((b.job as any).first_seen_at || b.job.created_at || b.job.posted_at || 0)) || 0;
       if (bTime !== aTime) return bTime - aTime;
-      return b.fit.score - a.fit.score;
+      if (b.fit.score !== a.fit.score) return b.fit.score - a.fit.score;
+      const aId = String((a.job as any).id || (a.job as any).requisitionId || (a.job as any).slug || "");
+      const bId = String((b.job as any).id || (b.job as any).requisitionId || (b.job as any).slug || "");
+      return aId.localeCompare(bId);
     });
   }, [enriched, search, titleQuery, activeTitlesList, bypassTitleScope, zone, trackFilter, workMode, jobTypeFilter, dashCountryFilter, dashStateFilter, dashCityFilter, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter]);
 

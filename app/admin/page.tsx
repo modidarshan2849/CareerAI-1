@@ -212,9 +212,9 @@ export default function AdminCommandCenterPage() {
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">15-Gate Quality, Expiry, Discovery, Infra &amp; AI Progress</h2>
+                    <h2 className="text-sm font-bold text-white">16-Gate Quality, Expiry, Discovery, Infra &amp; AI Progress</h2>
                     <p className="text-xs text-slate-400">
-                      Live automation progress for all 15 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI + G13 CI/CD + G14 secrets + G15 .com SEO)
+                      Live automation progress for all 16 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI + G13 CI/CD + G14 secrets + G15 .com SEO + G16 ATS Resume)
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ export default function AdminCommandCenterPage() {
                       className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 ${(data.unhealthyGateCount || 0) > 0 ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
                     >
                       {healingAllGates
-                        ? "Healing All 15 Gates..."
+                        ? "Healing All 16 Gates..."
                         : (data.unhealthyGateCount || 0) > 0
                           ? `Fix ${data.unhealthyGateCount} Unhealthy Gate(s) Now`
                           : "Fix Any Unhealthy Gate"}
