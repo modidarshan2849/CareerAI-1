@@ -94,8 +94,8 @@ export default async function HomePage() {
             <Link href="/companies" className="transition hover:text-white">
               Companies
             </Link>
-            <Link href="/search" className="transition hover:text-white">
-              Search Ledger
+            <Link href="/search" className="font-semibold text-indigo-300 transition hover:text-white">
+              Advance Search
             </Link>
             <Link href="/pricing" className="transition hover:text-white">
               Pricing
@@ -162,6 +162,12 @@ export default async function HomePage() {
               <span aria-hidden="true">→</span>
             </button>
           </form>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-300">
+            <Link href="/search" className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3.5 py-1.5 font-semibold text-indigo-200 transition hover:bg-indigo-500/25 hover:text-white">
+              <span>Advance Search</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
 
           {/* Primary Actions */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">

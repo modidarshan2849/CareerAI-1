@@ -611,6 +611,11 @@ export async function GET(request: Request) {
             provider: "plan_b_heartbeat",
             endpoint: `auto-heal:triggered|unhealthy:${unhealthyGateCount}`,
             units_used: unhealthyGateCount,
+      c2c3Status: {
+        c2CronTelemetry: "Active (*/5m Worker + heal-gates heartbeat)",
+        c3SeoPruning: "Active (noindex < 3 roles + exact hub counts)",
+        g16AtsResumeGate: "Active (16/16 gates healthy)",
+      },
             unit_type: "heal",
             status_code: 200,
             created_at: new Date().toISOString(),

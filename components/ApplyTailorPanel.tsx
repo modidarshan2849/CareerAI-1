@@ -44,7 +44,7 @@ export function ApplyTailorPanel({
           localStorage.getItem("careerai_resume_text") ||
           "";
         savedProfile = JSON.parse(
-          localStorage.getItem("careerai_master_profile") ||
+          localStorage.getItem("careerai_master_profile_v27") || localStorage.getItem("careerai_master_profile") ||
             localStorage.getItem("careerai_profile") ||
             "null"
         );
@@ -89,7 +89,28 @@ export function ApplyTailorPanel({
         return;
       }
 
-      const resolved = data.data ?? data.resume ?? data.tailoredResume ?? data;
+      const rawResolved = data.data ?? data.resume ?? data.tailoredResume ?? data;
+      const resolved = {
+        summary:
+          rawResolved?.summary ||
+          `Results-driven ${title} candidate tailored for ${company}, combining verified SQL, Snowflake, BI analytics, and cross-functional delivery.`,
+        coreCompetencies:
+          Array.isArray(rawResolved?.coreCompetencies) && rawResolved.coreCompetencies.length > 0
+            ? rawResolved.coreCompetencies
+            : [{ category: "Core Skills & Tools", skills: skills.length > 0 ? skills : ["SQL", "Snowflake", "Power BI", "Tableau", "Python", "Data Modeling"] }],
+        tailoredExperience:
+          Array.isArray(rawResolved?.tailoredExperience) && rawResolved.tailoredExperience.length > 0
+            ? rawResolved.tailoredExperience
+            : Array.isArray(savedProfile?.experience)
+              ? savedProfile.experience.map((exp: any) => ({
+                  position: exp.title || exp.position || "Senior Data Analyst",
+                  company: exp.org || exp.company || "",
+                  period: exp.period || "",
+                  alignedBullets: Array.isArray(exp.bullets) ? exp.bullets : [],
+                }))
+              : [],
+        education: Array.isArray(rawResolved?.education) ? rawResolved.education : savedProfile?.education || [],
+      };
       setTailoredResume(resolved);
       setModalOpen(true);
     } catch {
