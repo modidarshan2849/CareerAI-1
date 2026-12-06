@@ -73,38 +73,11 @@ export function SeoHubDirectory() {
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/jobs/search?limit=1000").then((r) => (r.ok ? r : fetch("/api/jobs?limit=1000&minScore=0")))
+    fetch("/api/jobs/search?counts=1")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!active || !d) return;
-        const rows = Array.isArray(d.jobs) ? d.jobs : Array.isArray(d.data) ? d.data : Array.isArray(d.results) ? d.results : [];
-        if (rows.length === 0) return;
-        const next: Record<string, number> = {};
-        const countMatch = (pred: (j: any) => boolean) => rows.filter(pred).length;
-        next["/roles/data-analyst"] = countMatch((j) => /data analyst/i.test(j.title || ""));
-        next["/roles/senior-data-analyst"] = countMatch((j) => /senior.*data analyst/i.test(j.title || ""));
-        next["/roles/data-engineer"] = countMatch((j) => /data engineer/i.test(j.title || ""));
-        next["/roles/software-engineer"] = countMatch((j) => /software engineer/i.test(j.title || ""));
-        next["/roles/product-manager"] = countMatch((j) => /product manager/i.test(j.title || ""));
-        next["/locations/remote"] = countMatch((j) => /remote/i.test(String(j.location || "") + " " + String(j.work_mode || "")));
-        next["/locations/virginia"] = countMatch((j) => /virginia|\bva\b/i.test(j.location || ""));
-        next["/locations/washington-dc"] = countMatch((j) => /washington|dc/i.test(j.location || ""));
-        next["/locations/texas"] = countMatch((j) => /texas|\btx\b/i.test(j.location || ""));
-        next["/locations/california"] = countMatch((j) => /california|\bca\b/i.test(j.location || ""));
-        for (const [slug, labelKey] of [
-          ["/companies/spacex", "spacex"],
-          ["/companies/performance-food-group", "performance food"],
-          ["/companies/databricks", "databricks"],
-          ["/companies/openai", "openai"],
-          ["/companies/stripe", "stripe"],
-        ] as const) {
-          next[slug] = countMatch((j) => (j.company || "").toLowerCase().includes(labelKey));
-        }
-                next["/visa/h1b-sponsorship"] = countMatch((j) => /h1b|sponsor|visa/i.test(String(j.sponsorship_status || "") + " " + String(j.title || "") + " " + String(j.description || "")));
-        next["/visa/green-card-citizen"] = countMatch((j) => /green card|citizen|us citizen|clearance/i.test(String(j.sponsorship_status || "") + " " + String(j.title || "") + " " + String(j.description || "")));
-        next["/salaries/data-analyst"] = countMatch((j) => /data analyst/i.test(j.title || "") && /\$|£|k\b/i.test(String(j.salary_range || "")));
-        next["/skills/sql"] = countMatch((j) => /\bsql\b|snowflake|bigquery|postgres/i.test(String(j.title || "") + " " + String(j.description || "")));
-        setHubCounts((prev) => ({ ...prev, ...next }));
+        if (!active || !d || !d.counts || typeof d.counts !== "object") return;
+        setHubCounts((prev) => ({ ...prev, ...d.counts }));
       })
       .catch(() => {});
     return () => {
