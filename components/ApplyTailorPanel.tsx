@@ -90,10 +90,12 @@ export function ApplyTailorPanel({
       }
 
       const rawResolved = data.data ?? data.resume ?? data.tailoredResume ?? data;
+      const profileLead = String(savedProfile?.headline || savedProfile?.title || "Experienced Data & Analytics Professional").trim();
+      const skillList = Array.isArray(skills) && skills.length > 0 ? skills.slice(0, 5).join(", ") : "SQL, Snowflake, BI analytics, and data modeling";
+      const synthesizedSummary = `${profileLead} tailored for ${title} at ${company}, combining verified ${skillList} with cross-functional delivery and measurable business impact.`;
+      const finalSummary = rawResolved?.summary && String(rawResolved.summary).trim().length >= 25 ? String(rawResolved.summary).trim() : synthesizedSummary;
       const resolved = {
-        summary:
-          rawResolved?.summary ||
-          `Results-driven ${title} candidate tailored for ${company}, combining verified SQL, Snowflake, BI analytics, and cross-functional delivery.`,
+        summary: finalSummary,
         coreCompetencies:
           Array.isArray(rawResolved?.coreCompetencies) && rawResolved.coreCompetencies.length > 0
             ? rawResolved.coreCompetencies

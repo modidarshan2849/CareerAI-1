@@ -426,6 +426,12 @@ function getRoleTrack(title: string): "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST
 }
 
 function detectWorkStatus(job: JobRecord): WorkStatusKey {
+  const ukBlob = `${job.title || ""} ${job.location || ""} ${job.description || ""}`;
+  if (
+    /\b(right to work in the uk|uk right to work|british citizen(ship)?|uk citizen(ship)?|uk security clearance|sc clearance|dv clearance|no visa sponsorship|cannot sponsor visa)\b/i.test(ukBlob)
+  ) {
+    return "GC_OR_CITIZEN_REQ";
+  }
   const code = (job.sponsorship_code || "").toUpperCase();
   const status = (job.sponsorship_status || "").trim();
   const combinedText = `${job.title || ""} ${status} ${job.description || ""} ${job.source || ""}`;
@@ -1235,6 +1241,32 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [profileSkillsText, setProfileSkillsText] = useState<string>("");
   const [attachedResume, setAttachedResume] = useState<AttachedResumeMeta | null>(null);
   const [validationMessage, setValidationMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  
+function buildRoleAlignedSummary(
+  currentSummary: string,
+  headline: string,
+  skillsText: string,
+  rolesList: ResumeExperienceRole[],
+  targetRoleTitle?: string,
+  targetCompany?: string
+): string {
+  const trimmed = String(currentSummary || "").trim();
+  if (trimmed.length >= 25) return trimmed;
+  const cleanHeadline = String(headline || rolesList?.[0]?.title || "Data & Analytics Professional").trim();
+  const topSkills = String(skillsText || "")
+    .split(/[,;|]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+  const skillsPhrase = topSkills.length > 0 ? topSkills.join(", ") : "SQL, Snowflake, BI analytics, and data modeling";
+  const topOrg = String(rolesList?.[0]?.org || "").trim();
+  const orgPhrase = topOrg ? ` with experience across ${topOrg}` : "";
+  const roleTarget = targetRoleTitle
+    ? ` Aligned for ${targetRoleTitle}${targetCompany ? ` at ${targetCompany}` : ""}, focusing on measurable outcomes, data reliability, and cross-functional execution.`
+    : " Focused on measurable outcomes, data reliability, and cross-functional execution.";
+  return `${cleanHeadline}${orgPhrase}, bringing proven strengths in ${skillsPhrase}.${roleTarget}`.trim();
+}
 
   const [executiveSummary, setExecutiveSummary] = useState<string>("");
 
@@ -2159,6 +2191,19 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     return filtered[0] || null;
   }, [filtered, selectedId, enriched]);
 
+  const effectiveExecutiveSummary = useMemo(
+    () =>
+      buildRoleAlignedSummary(
+        executiveSummary,
+        candidateHeadline,
+        profileSkillsText,
+        roles,
+        activeItem?.job?.title || activeTitlesList?.[0],
+        activeItem?.job?.company
+      ),
+    [executiveSummary, candidateHeadline, profileSkillsText, roles, activeItem, activeTitlesList]
+  );
+
   useEffect(() => {
     const currentJob = activeItem?.job;
     if (!currentJob?.id || !currentJob?.url) return;
@@ -2250,7 +2295,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         <div class="contact">${candidateContact}</div>
 
         <h2>Professional Summary</h2>
-        <p style="font-size:9.8pt;">${executiveSummary}</p>
+        <p style="font-size:9.8pt;">${effectiveExecutiveSummary}</p>
 
         <h2>Key Skills</h2>
         <p style="font-size:9.8pt;">${atsAudit.skillsList.join("  •  ")}</p>
@@ -2319,7 +2364,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         </div>
 
         <h2>Executive Summary</h2>
-        <p>${executiveSummary}</p>
+        <p>${effectiveExecutiveSummary}</p>
 
         <h2>Key Skills</h2>
         <div class="skills">
@@ -2585,7 +2630,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   <label className="block font-bold text-slate-700 mb-1">Professional Summary</label>
                   <textarea
                     rows={5}
-                    value={executiveSummary ?? ""}
+                    value={effectiveExecutiveSummary}
                     onChange={(e) => setExecutiveSummary(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed"
                   />
@@ -2635,7 +2680,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
                     Professional Summary
                   </h3>
-                  <p className="text-xs text-slate-700 leading-relaxed">{executiveSummary}</p>
+                  <p className="text-xs text-slate-700 leading-relaxed">{effectiveExecutiveSummary}</p>
                 </div>
 
                 <div>
@@ -2970,8 +3015,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   onChange={(e) => setMinSalaryFloor(Number(e.target.value))}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
                 >
-                  <option value={0}>Any Listed / Unlisted Salary</option>
-                  <option value={110000}>$110,000+ / yr</option>
+                  {(() => { const sym = dashCountryFilter === "GB" ? "£" : "$"; return (<><option value={0}>Any Listed / Unlisted Salary</option><option value={80000}>{sym}80,000+ / yr</option><option value={100000}>{sym}100,000+ / yr</option><option value={110000}>{sym}110,000+ / yr</option><option value={130000}>{sym}130,000+ / yr</option><option value={150000}>{sym}150,000+ / yr</option></>); })()}
                   <option value={130000}>$130,000+ / yr</option>
                   <option value={150000}>$150,000+ / yr</option>
                 </select>
