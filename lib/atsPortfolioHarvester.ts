@@ -228,7 +228,7 @@ export async function harvestBoardJobs(
       );
       if (!res.ok) return { ok: false, jobs: [] };
       const data = await res.json().catch(() => null);
-      const list = Array.isArray(data?.content) ? data.content : [];
+      const list = (Array.isArray(data?.content) ? data.content : []).slice(0, 15);
       const jobs: HarvestedBoardJob[] = [];
       for (const j of list) {
         if (!j?.id || !j?.name) continue;
@@ -530,10 +530,15 @@ export async function runPortfolioSync(options?: {
       .in("ats_provider", ["greenhouse", "ashby", "lever", "smartrecruiters"])
       .or(`next_retry_at.is.null,next_retry_at.lte.${new Date().toISOString()}`)
       .order("last_synced_at", { ascending: true, nullsFirst: true })
-      .limit(companiesLimit);
+      .limit(Math.max(companiesLimit * 3, 60));
 
     if (resolvedRows && resolvedRows.length > 0) {
-      queue = resolvedRows as PortfolioCompany[];
+      const ukFirst = (resolvedRows as PortfolioCompany[]).sort((a, b) => {
+        const aUk = a.discovery_source === "uk_expansion" ? 0 : 1;
+        const bUk = b.discovery_source === "uk_expansion" ? 0 : 1;
+        return aUk - bUk;
+      });
+      queue = ukFirst;
     } else if (resolvedErr) {
       upsertError = `portfolio_query: ${resolvedErr.message}`;
     }

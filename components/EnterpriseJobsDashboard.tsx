@@ -348,6 +348,8 @@ function normalizeDollarSalaryLabel(raw?: string | null): string {
 }
 
 function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number | null } {
+  const isUkSalary = resolveJobCountryAndState(job).country === "GB";
+  const fixSym = (txt: string) => (isUkSalary ? txt.replace(/\$/g, "£") : txt.replace(/£/g, "$"));
   const combinedSource = [job.salary_range, job.description].filter(Boolean).join("\n");
   const rawPrimary = (job.salary_range || "").trim();
 
@@ -397,7 +399,7 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
 
   if (rawPrimary && !/^not\s+(available|specified|disclosed)$/i.test(rawPrimary)) {
     const parsedPrimary = parseFromText(rawPrimary);
-    if (parsedPrimary) return parsedPrimary;
+    if (parsedPrimary) return { ...parsedPrimary, label: fixSym(parsedPrimary.label) };
     const rawCandidate = (job.salary_range || "").trim();
   const parsedRange = parseSalaryRange(rawCandidate);
   const isUkJob = resolveJobCountryAndState(job).country === "GB";
