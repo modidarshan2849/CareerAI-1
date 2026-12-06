@@ -1921,7 +1921,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
       if (tq && !(job.title || "").toLowerCase().includes(tq)) return false;
 
-      if (activeTitlesList.length > 0 && !bypassTitleScope && !q) {
+      if (activeTitlesList.length > 0 && !bypassTitleScope && dashCountryFilter !== "GB" && !q) {
         if (!isJobMatchingRoleScope(job.title, activeTitlesList, q)) return false;
       }
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
