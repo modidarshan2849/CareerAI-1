@@ -167,6 +167,29 @@ export function ApplyTailorPanel({
     };
   }
 
+  function buildFormattedResumeHtml() {
+    const payload = buildExportPayload();
+    const r = payload.resume || {};
+    const expBlocks = Array.isArray(r.tailoredExperience)
+      ? r.tailoredExperience
+          .map(
+            (e: any) => `
+          <div style="margin-top:10px;font-weight:bold;font-size:10.5pt;color:#0f172a;">${e.position || "Role"}</div>
+          <div style="font-size:9.5pt;color:#475569;margin-bottom:4px;">${e.company || ""}${e.period ? " • <strong>" + e.period + "</strong>" : ""}</div>
+          <ul style="margin:3px 0 8px 18px;">${(Array.isArray(e.alignedBullets) ? e.alignedBullets : []).map((b: string) => `<li style="margin-bottom:3.5px;font-size:9.8pt;">${b}</li>`).join("")}</ul>
+        `
+          )
+          .join("")
+      : "";
+    const skillLines = Array.isArray(r.coreCompetencies)
+      ? r.coreCompetencies.map((g: any) => `${g.category ? g.category + ": " : ""}${Array.isArray(g.skills) ? g.skills.join(", ") : ""}`).join("  •  ")
+      : "";
+    const eduItems = Array.isArray(r.education)
+      ? r.education.map((ed: any) => `<li>${typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")}</li>`).join("")
+      : "";
+    return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;line-height:1.42;margin:28px;}h1{font-size:20pt;margin:0 0 2px 0;}h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:0.6px;color:#1e293b;border-bottom:1.5px solid #4f46e5;padding-bottom:2px;margin-top:12px;}</style></head><body><h1>${payload.candidateName}</h1><div style="font-size:9.5pt;color:#475569;margin-bottom:10px;">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div><h2>Professional Summary</h2><p style="font-size:9.8pt;">${r.summary || ""}</p><h2>Core Skills</h2><p style="font-size:9.8pt;">${skillLines}</p><h2>Professional Experience</h2>${expBlocks}${eduItems ? "<h2>Education</h2><ul>" + eduItems + "</ul>" : ""}</body></html>`;
+  }
+
   async function handleDownloadDocx() {
     if (!tailoredResume) return;
     setDownloadingDocx(true);
@@ -181,7 +204,9 @@ export function ApplyTailorPanel({
         setErrorMsg("Could not export .DOCX resume.");
         return;
       }
-      const blob = await res.blob();
+      const blob = res.ok && res.headers.get("content-type")?.includes("word")
+        ? await res.blob()
+        : new Blob(["\ufeff", buildFormattedResumeHtml()], { type: "application/msword;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

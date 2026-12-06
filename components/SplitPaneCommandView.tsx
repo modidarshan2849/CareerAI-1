@@ -118,6 +118,13 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   const [sidebarTitleFilter, setSidebarTitleFilter] = useState("");
   const [sidebarLocationFilter, setSidebarLocationFilter] = useState("");
   const [sidebarMinSalary, setSidebarMinSalary] = useState(0);
+  const baselineViewCountsRef = React.useRef<Record<string, number>>({});
+  for (const it of items) {
+    const jid = it?.job?.id;
+    if (jid && baselineViewCountsRef.current[jid] === undefined) {
+      baselineViewCountsRef.current[jid] = Number(viewCountsById[jid] ?? it.job.view_count ?? 0);
+    }
+  }
 
   const sortedItems = useMemo(() => {
     const tq = sidebarTitleFilter.trim().toLowerCase();
@@ -128,15 +135,15 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     if (sidebarMinSalary > 0) base = base.filter(({ job, fit }) => { const raw = String(job.salary_range || fit.salaryLabel || ""); const nums = (raw.match(/\d{2,3}(?:,\d{3})+|\d{2,3}k/gi) || []).map(x => Number(x.replace(/[^0-9]/g, "")) * (x.toLowerCase().endsWith("k") ? 1000 : 1)); const maxSal = nums.length ? Math.max(...nums) : 0; return maxSal >= sidebarMinSalary * 1000; });
     const itemsToSort = base;
     if (feedSort === "POPULAR") {
-      return [...itemsToSort].sort((a, b) => ((viewCountsById[b.job.id] ?? Number(b.job.view_count || 0)) - (viewCountsById[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score);
+      return [...itemsToSort].sort((a, b) => ((baselineViewCountsRef.current[b.job.id] ?? Number(b.job.view_count || 0)) - (baselineViewCountsRef.current[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score);
     }
     if (feedSort === "NEW") {
       return [...itemsToSort].sort((a, b) => (new Date(b.job.first_seen_at || 0).getTime() - new Date(a.job.first_seen_at || 0).getTime()) || b.fit.score - a.fit.score);
     }
     return itemsToSort;
-  }, [items, feedSort, viewCountsById, sidebarTitleFilter, sidebarLocationFilter, sidebarMinSalary]);
+  }, [items, feedSort, sidebarTitleFilter, sidebarLocationFilter, sidebarMinSalary]);
 
-  const popularSpotlight = useMemo(() => [...items].sort((a, b) => ((viewCountsById[b.job.id] ?? Number(b.job.view_count || 0)) - (viewCountsById[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score).slice(0, 2), [items, viewCountsById]);
+  const popularSpotlight = useMemo(() => [...items].sort((a, b) => ((baselineViewCountsRef.current[b.job.id] ?? Number(b.job.view_count || 0)) - (baselineViewCountsRef.current[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score).slice(0, 2), [items, viewCountsById]);
   const newestSpotlight = useMemo(() => [...items].sort((a, b) => new Date(b.job.first_seen_at || 0).getTime() - new Date(a.job.first_seen_at || 0).getTime()).slice(0, 2), [items]);
 
   const visibleItems = sortedItems.slice(0, visibleLimit);
