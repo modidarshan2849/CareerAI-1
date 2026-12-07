@@ -71,6 +71,11 @@ export async function GET(req: NextRequest) {
       .order("id", { ascending: true })
       .range(from, to);
     if (!includeExpired) q = q.eq("is_active", true);
+    if (countryFilter === "GB" || countryFilter === "UK") {
+      q = q.in("country_code", ["GB", "UK"]);
+    } else if (countryFilter === "US") {
+      q = q.or("country_code.eq.US,country_code.eq.USA,country_code.is.null");
+    }
   }
 
   const { data, error } = await q;
