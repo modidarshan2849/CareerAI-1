@@ -786,7 +786,7 @@ export async function GET(request: Request) {
     automationGating: {
       cronSchedule: "*/5 * * * *",
       autoHealArmed: true,
-      policy: "Strict multi-gate verification (G1-G19) with automated 5m heartbeat & C3 hub pruning (<3 roles noindex)",
+      policy: "Autonomous 24-gate verification (G1-G24) with scheduled self-repair & C3 hub pruning (<3 roles noindex)",
     },
     triggeredBackgroundHeal,
     aiTelemetry,
@@ -895,6 +895,6 @@ export async function GET(request: Request) {
       },
     ],
     directory: userRows,
-  });
+  }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
 }
 
