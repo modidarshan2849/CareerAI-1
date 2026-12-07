@@ -237,14 +237,14 @@ export default function AdminCommandCenterPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-emerald-500/30 bg-slate-900/80 p-3.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Phase C2 · Cron &amp; Heartbeat</div>
-                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c2CronTelemetry || "Active (*/5m Worker + heal-gates heartbeat)"}</div>
+                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c2CronTelemetry || "Active (8-lane */5m Worker + heal-gates)"}</div>
               </div>
               <div className="rounded-xl border border-cyan-500/30 bg-slate-900/80 p-3.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Phase C3 · SEO Hub Pruning</div>
                 <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c3SeoPruning || "Active (noindex < 3 roles + exact hub counts)"}</div>
               </div>
               <div className="rounded-xl border border-indigo-500/30 bg-slate-900/80 p-3.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Gate 16 · ATS Resume Gate</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Gates G1–G19 · Autonomous Health</div>
                 <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.g16AtsResumeGate || "Active (19/19 gates healthy)"}</div>
               </div>
             </div>
@@ -252,9 +252,9 @@ export default function AdminCommandCenterPage() {
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">16-Gate Quality, Expiry, Discovery, Infra &amp; AI Progress</h2>
+                    <h2 className="text-sm font-bold text-white">19-Gate Quality, Expiry, Discovery, Infra, SEO &amp; AI Progress</h2>
                     <p className="text-xs text-slate-400">
-                      Live automation progress for all 16 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI + G13 CI/CD + G14 secrets + G15 .com SEO + G16 ATS Resume)
+                      Live automation progress across all 19 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI + G13 CI/CD + G14 secrets + G15 .com SEO + G16 ATS Resume + G17–G19 locale, schema & autonomous indexing)
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
