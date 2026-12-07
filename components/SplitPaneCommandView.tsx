@@ -182,7 +182,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     <div className="mx-auto max-w-[1540px] px-4 sm:px-6 pb-12 space-y-4">
       
 
-      <div className="sticky top-[57px] z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
+      <div className="sticky top-[57px] lg:top-[168px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
           <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
             {sidebarOpen ? "Hide Filters" : "Show All Filters"}
@@ -214,7 +214,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {sidebarOpen && (
-          <aside className="lg:col-span-3 lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-132px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+          <aside className="lg:col-span-3 lg:sticky lg:top-[224px] lg:max-h-[calc(100vh-240px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
               <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-indigo-600 hover:underline">Reset All</button>
@@ -376,9 +376,9 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           )}
         </div>
 
-        <div className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-132px)] lg:overflow-y-auto"}>
+        <div className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " lg:sticky lg:top-[224px] lg:max-h-[calc(100vh-240px)] lg:overflow-y-auto"}>
           {currentDetail ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5 max-h-[calc(100vh-104px)] overflow-y-auto">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
               <div className="flex flex-col gap-4 border-b border-slate-200 pb-5">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
