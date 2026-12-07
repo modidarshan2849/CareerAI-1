@@ -6,6 +6,7 @@ import { readStoredMasterProfile, readStoredPreferences, resolveEffectiveTargetT
 import SplitPaneCommandView from "./SplitPaneCommandView";
 import GoogleAdBanner from "@/components/GoogleAdBanner";
 import { parseSalaryRange } from "@/lib/hydrateJobDetails";
+import { classifyJobIndustry, normalizeIndustryId } from "@/lib/industryTaxonomy";
 import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 
 import { AdSlot } from "@/components/AdSlot";
@@ -966,7 +967,14 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           return [];
         }
       };
-      const wave1 = await Promise.all([0, 1, 2, 3, 4].map(fetchPage));
+      const prefCountry = typeof window !== "undefined" ? (localStorage.getItem("careerai_country") || "") : "";
+      const prefIndustry = typeof window !== "undefined" ? (localStorage.getItem("careerai_industry") || "ALL") : "ALL";
+      const qs = new URLSearchParams({ page: "0", limit: "300" });
+      if (prefCountry) qs.set("country", prefCountry);
+      if (prefIndustry && prefIndustry !== "ALL") qs.set("industry", prefIndustry);
+      const wave1 = await Promise.all([
+        fetch(`/api/jobs/verified?${qs.toString()}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      ]);
       for (const batch of wave1) {
         for (const item of batch) {
           if (item?.id && !/ukraine/i.test(String(item.location || ""))) {
@@ -977,7 +985,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       if (!cancelled && mergedMap.size > (initialJobs?.length || 0)) {
         setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
       }
-      if (wave1[4]?.length > 0 && !cancelled) {
+      if ((wave1 as any[])[4]?.length > 0 && !cancelled) {
         const wave2 = await Promise.all([5, 6, 7, 8, 9].map(fetchPage));
         for (const batch of wave2) {
           for (const item of batch) {
@@ -1045,7 +1053,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   useEffect(() => {
     const refreshLiveCatalog = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      fetch("/api/jobs/verified?page=0&limit=1000", { cache: "no-store" })
+      const prefCountry = localStorage.getItem("careerai_country") || "";
+      const prefIndustry = localStorage.getItem("careerai_industry") || "ALL";
+      const pollQs = new URLSearchParams({ page: "0", limit: "250" });
+      if (prefCountry) pollQs.set("country", prefCountry);
+      if (prefIndustry && prefIndustry !== "ALL") pollQs.set("industry", prefIndustry);
+      fetch(`/api/jobs/verified?${pollQs.toString()}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (Array.isArray(data) && data.length > 0) {
