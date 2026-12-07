@@ -312,6 +312,7 @@ export default async function JobLeafPage({
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
+      <link rel="canonical" href={canonicalUrl} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
