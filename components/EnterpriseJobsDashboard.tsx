@@ -1283,7 +1283,6 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           const hasLocalFullPrefs = Boolean(typeof window !== "undefined" && localStorage.getItem(FULL_PREFS_STORAGE_KEY));
           if (Array.isArray(prefs.target_titles) && prefs.target_titles.length > 0) {
             setTargetTitlesText(prefs.target_titles.join(", "));
-            setScopeToTargetTitles(true);
           }
         }
       } catch {
@@ -1756,7 +1755,7 @@ function buildRoleAlignedSummary(
   }, [liveJobs, profileSkillsLower, dashCountryFilter]);
 
   const [containsKeywordsList, setContainsKeywordsList] = useState<string[]>(DEFAULT_CONTAINS_KEYWORDS);
-  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(true);
+  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(false);
   const [visibleLimit, setVisibleLimit] = useState<number>(50);
   const [viewCountsById, setViewCountsById] = useState<Record<string, number>>({});
   const viewedSessionIdsRef = React.useRef<Set<string>>(new Set());
@@ -1803,7 +1802,8 @@ function buildRoleAlignedSummary(
     };
   }, [showExpiredJobs]);
 
-  const bypassTitleScope = !scopeToTargetTitles;
+  const hasNonItIndustrySelected = selectedIndustries.some((id) => id !== "IT") || (activeIndustry !== "ALL" && activeIndustry !== "IT");
+  const bypassTitleScope = bypassTitleGate || !scopeToTargetTitles || hasNonItIndustrySelected;
 
   React.useEffect(() => {
     setVisibleLimit(50);
@@ -1827,7 +1827,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   const roleScopedJobs = useMemo(() => {
     if (bypassTitleScope || dashCountryFilter === "GB") return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
     return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && isJobMatchingRoleScope(job.title, activeTitlesList, search));
-  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter]);
+  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter, search]);
 
   const fortune500Count = useMemo(() => {
     return roleScopedJobs.filter(({ job, fit }) => {
@@ -3426,7 +3426,11 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <button
                   type="button"
-                  onClick={() => setBypassTitleGate((prev) => !prev)}
+                  onClick={() => {
+                    const nextAll = !bypassTitleGate;
+                    setBypassTitleGate(nextAll);
+                    setScopeToTargetTitles(!nextAll);
+                  }}
                   className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${bypassTitleGate ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-slate-700 bg-slate-800 text-slate-300"}`}
                   title="Toggle between all industry roles and strict resume title matching"
                 >
