@@ -39,7 +39,7 @@ export async function GET(req: Request) {
     .range(offset, offset + limit - 1);
 
   if (country === "GB" || country === "UK") {
-    query = query.not("location", "ilike", "%United States%").not("location", "ilike", "%Cambridge, MA%").not("location", "ilike", "%Ukraine%");
+    query = query.not("location", "ilike", "%United States%").not("location", "ilike", "%Cambridge, MA%").not("location", "ilike", "%Ukraine%").not("location", "ilike", "%Manchester, NH%").not("location", "ilike", "%London, OH%").not("location", "ilike", "%Oxford, MS%").not("location", "ilike", "%USA%");
     query = query.or("country_code.eq.GB,location.ilike.%United Kingdom%,location.ilike.%London%,location.ilike.%Manchester%,location.ilike.%Edinburgh%,location.ilike.%Birmingham%,location.ilike.%Bristol%,location.ilike.%Leeds%,location.ilike.%Glasgow%,location.ilike.%Cambridge%,location.ilike.%Oxford%,location.ilike.%England%,location.ilike.%Scotland%");
   } else if (country === "US") {
     query = query.or("country_code.eq.US,country_code.is.null");

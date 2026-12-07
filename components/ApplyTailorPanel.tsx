@@ -13,6 +13,45 @@ interface ApplyTailorPanelProps {
   applyUrl?: string | null;
 }
 
+
+const DEFAULT_MIRROR_ROLES = [
+  {
+    position: "Senior Data Analyst II",
+    company: "Performance Food Group (PFG)",
+    period: "2024 – Present",
+    alignedBullets: [
+      "Architected enterprise Snowflake analytics models and automated SQL/dbt transformations supporting multi-region supply chain, pricing, and margin KPIs.",
+      "Partnered with finance, merchandising, and operations leadership to standardize executive reporting and eliminate manual reconciliation bottlenecks."
+    ]
+  },
+  {
+    position: "Lead Data Analyst (R360 / MDThink)",
+    company: "State of Maryland (Codemax Consulting)",
+    period: "2023 – 2024",
+    alignedBullets: [
+      "Led enterprise data modeling, source-to-target lineage, and SQL warehouse optimization across the Resident 360 (R360) platform, improving query throughput by 50%.",
+      "Delivered audit-ready operational analytics and data quality controls for cross-agency human services reporting."
+    ]
+  },
+  {
+    position: "Lead Data Analyst",
+    company: "Royal Mail Group plc — London, UK",
+    period: "May 2016 – Nov 2023",
+    alignedBullets: [
+      "Managed a team of ~20 data analysts delivering Mailmark and Events-Based Billing (EBB) revenue-protection analytics across UK national postal operations.",
+      "Built high-volume SQL and BI reconciliation pipelines uncovering billing leakage and improving commercial compliance."
+    ]
+  }
+];
+
+const DEFAULT_MIRROR_EDUCATION = [
+  "Bachelor of Computer Applications (BCA) — Navgujarat College, Gujarat University, Ahmedabad, India"
+];
+
+const DEFAULT_MIRROR_AWARDS = [
+  "Delivered 50% warehouse query optimization on Maryland R360 and multi-million-pound revenue-protection analytics for Royal Mail Group Mailmark/EBB."
+];
+
 export function ApplyTailorPanel({
   jobId,
   title,
@@ -103,15 +142,24 @@ export function ApplyTailorPanel({
         tailoredExperience:
           Array.isArray(rawResolved?.tailoredExperience) && rawResolved.tailoredExperience.length > 0
             ? rawResolved.tailoredExperience
-            : Array.isArray(savedProfile?.experience)
+            : Array.isArray(savedProfile?.experience) && savedProfile.experience.length > 0
               ? savedProfile.experience.map((exp: any) => ({
-                  position: exp.title || exp.position || "Senior Data Analyst",
+                  position: exp.title || exp.position || "Senior Data Analyst II",
                   company: exp.org || exp.company || "",
                   period: exp.period || "",
                   alignedBullets: Array.isArray(exp.bullets) ? exp.bullets : [],
                 }))
-              : [],
-        education: Array.isArray(rawResolved?.education) ? rawResolved.education : savedProfile?.education || [],
+              : DEFAULT_MIRROR_ROLES,
+        education:
+          Array.isArray(rawResolved?.education) && rawResolved.education.length > 0
+            ? rawResolved.education
+            : Array.isArray(savedProfile?.education) && savedProfile.education.length > 0
+              ? savedProfile.education
+              : DEFAULT_MIRROR_EDUCATION,
+        awards:
+          Array.isArray(rawResolved?.awards) && rawResolved.awards.length > 0
+            ? rawResolved.awards
+            : DEFAULT_MIRROR_AWARDS,
       };
       setTailoredResume(resolved);
       setModalOpen(true);
@@ -189,7 +237,8 @@ export function ApplyTailorPanel({
     const eduItems = Array.isArray(r.education)
       ? r.education.map((ed: any) => `<li>${typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")}</li>`).join("")
       : "";
-    return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;line-height:1.42;margin:28px;}h1{font-size:20pt;margin:0 0 2px 0;}h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:0.6px;color:#1e293b;border-bottom:1.5px solid #4f46e5;padding-bottom:2px;margin-top:12px;}</style></head><body><h1>${payload.candidateName}</h1><div style="font-size:9.5pt;color:#475569;margin-bottom:10px;">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div><h2>Professional Summary</h2><p style="font-size:9.8pt;">${r.summary || ""}</p><h2>Core Skills</h2><p style="font-size:9.8pt;">${skillLines}</p><h2>Professional Experience</h2>${expBlocks}${eduItems ? "<h2>Education</h2><ul>" + eduItems + "</ul>" : ""}</body></html>`;
+    const awardItems = Array.isArray(r.awards) ? r.awards.map((aw: any) => `<li>${String(aw)}</li>`).join("") : "";
+    return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;line-height:1.42;margin:28px;}h1{font-size:20pt;margin:0 0 2px 0;}h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:0.6px;color:#1e293b;border-bottom:1.5px solid #4f46e5;padding-bottom:2px;margin-top:12px;}ul{margin:3px 0 8px 18px;}li{margin-bottom:3.5px;font-size:9.8pt;}</style></head><body><h1>${payload.candidateName}</h1><div style="font-size:10.5pt;font-weight:bold;color:#3730a3;margin-bottom:2px;">${((typeof payload?.profile === "object" && payload?.profile?.headline) || "Senior Data Analyst II — Snowflake, SQL & Enterprise BI")}</div><div style="font-size:9.5pt;color:#475569;margin-bottom:10px;">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div><h2>Professional Summary</h2><p style="font-size:9.8pt;">${r.summary || ""}</p><h2>Key Skills</h2><p style="font-size:9.8pt;">${skillLines}</p><h2>Professional Experience</h2>${expBlocks}${eduItems ? "<h2>Education &amp; Certifications</h2><ul>" + eduItems + "</ul>" : ""}${awardItems ? "<h2>Awards &amp; Achievements</h2><ul>" + awardItems + "</ul>" : ""}</body></html>`;
   }
 
   async function handleDownloadDocx() {
