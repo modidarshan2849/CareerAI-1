@@ -956,41 +956,38 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
-      for (let ukOffset = 0; ukOffset < 1000; ukOffset += 200) {
-        if (cancelled) break;
+      const fetchPage = async (page: number) => {
         try {
-          const ukRes = await fetch(`/api/jobs/search?country=GB&limit=200&offset=${ukOffset}`, { cache: "no-store" });
-          if (!ukRes.ok) break;
-          const ukData = await ukRes.json();
-          const ukList = Array.isArray(ukData?.results) ? ukData.results : Array.isArray(ukData?.jobs) ? ukData.jobs : Array.isArray(ukData?.items) ? ukData.items : Array.isArray(ukData) ? ukData : [];
-          if (ukList.length === 0) break;
-          for (const item of ukList) {
-            if (item?.id && !/ukraine/i.test(String(item.location || ""))) mergedMap.set(item.id, item);
-          }
-          if (!cancelled) {
-            setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
-          }
-          if (ukList.length < 200) break;
+          const r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`);
+          if (!r.ok) return [];
+          const batch = await r.json();
+          return Array.isArray(batch) ? batch : [];
         } catch {
-          break;
+          return [];
+        }
+      };
+      const wave1 = await Promise.all([0, 1, 2, 3, 4].map(fetchPage));
+      for (const batch of wave1) {
+        for (const item of batch) {
+          if (item?.id && !/ukraine/i.test(String(item.location || ""))) {
+            mergedMap.set(item.id, item);
+          }
         }
       }
-      for (let page = 0; page < 25; page++) {
-        if (cancelled) return;
-        try {
-          const r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`, { cache: "no-store" });
-          if (!r.ok) break;
-          const batch = await r.json();
-          if (!Array.isArray(batch) || batch.length === 0) break;
+      if (!cancelled && mergedMap.size > (initialJobs?.length || 0)) {
+        setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
+      }
+      if (wave1[4]?.length > 0 && !cancelled) {
+        const wave2 = await Promise.all([5, 6, 7, 8, 9].map(fetchPage));
+        for (const batch of wave2) {
           for (const item of batch) {
-            if (item?.id) mergedMap.set(item.id, item);
+            if (item?.id && !/ukraine/i.test(String(item.location || ""))) {
+              mergedMap.set(item.id, item);
+            }
           }
-          if (!cancelled) {
-            setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
-          }
-          // Continue until batch.length === 0 (API deduplicates per page)
-        } catch {
-          break;
+        }
+        if (!cancelled) {
+          setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
         }
       }
     };
