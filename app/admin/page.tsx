@@ -106,7 +106,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.1 • 30-Gate Auto</span>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.2 • 30-Gate Auto</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness

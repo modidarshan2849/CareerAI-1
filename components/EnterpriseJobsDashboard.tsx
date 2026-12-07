@@ -1954,11 +1954,15 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   };
 
     const formatDisplaySalary = (rawSalary?: string | null): string => {
-    const cleaned = String(rawSalary || "").trim().replace(/(\$[\d,]+)\s*-\s*\$3(?:\.00)?\b/g, "$1+");
-    if (!cleaned || /^(not available|not specified|n\/a|none|—|-)$/i.test(cleaned)) {
-      return "Salary not listed";
+    let cleaned = String(rawSalary || "").trim();
+    if (!cleaned || /^(not available|not specified|n\/a|none|—|-|salary not disclosed)$/i.test(cleaned)) {
+      return "Salary Not Disclosed";
     }
+    cleaned = cleaned.replace(/(\$[\d,]+(?:\.\d+)?)\s*[-–—]+\s*\$?3(?:\.00)?\b/g, "$1+");
     const parsed = parseSalaryRange(cleaned);
+    if (parsed.min && parsed.max && parsed.min >= 20000 && parsed.max < 1000) {
+      return `${parsed.min.toLocaleString("en-US")}+`;
+    }
     return parsed.formatted || cleaned;
   };
 
@@ -2496,7 +2500,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
       <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0F172A] text-white">
-        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-6 py-3">
+        <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3 px-6 py-3">
           <div className="flex items-center gap-3">
             <a href="/" className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-bold text-white shadow-sm hover:bg-indigo-500">
               CA
@@ -2815,7 +2819,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       )}
 
       
-      <main className="max-w-[1480px] mx-auto px-6 py-4 space-y-4">
+      <main className="max-w-[1680px] mx-auto px-6 py-4 space-y-4">
         <GoogleAdBanner />
       <div data-frozen-kpi-strip="true" className="sticky top-[57px] z-30 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 shadow-sm p-2.5">
         {/* Compact Template 1 Telemetry Strip */}
