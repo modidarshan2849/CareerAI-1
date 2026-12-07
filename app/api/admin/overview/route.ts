@@ -418,7 +418,7 @@ export async function GET(request: Request) {
     expirySweepActive: true,
   };
 
-  let loopTelemetry = { gateFixed: 0, gateDeactivated: 0, staleChecked: 0, staleExpired: 0, indexNowRemoved: 0, lastLoopAt: null as string | null };
+  let loopTelemetry = { gateFixed: 0, gateDeactivated: 0, staleChecked: 0, staleExpired: 0, indexNowRemoved: 0, indexNowPinged24h: 0, discoveryRuns24h: 0, lastLoopAt: null as string | null };
   try {
     const { data: loopRows } = await admin
       .from("api_usage_logs")
@@ -438,6 +438,11 @@ export async function GET(request: Request) {
           loopTelemetry.staleChecked += Number(parsed.staleChecked || 0);
           loopTelemetry.staleExpired += Number(parsed.staleExpired || 0);
           loopTelemetry.indexNowRemoved += Number(parsed.indexNowRemoved || 0);
+          loopTelemetry.indexNowPinged24h += Number(parsed.indexNowPinged || parsed.pingedCount || 0);
+          const ep = String(lr?.endpoint || "");
+          if (ep.includes("discover") || ep.includes("live-sync") || ep.includes("sync-portfolio") || ep.includes("sync-jobs")) {
+            loopTelemetry.discoveryRuns24h += 1;
+          }
         } catch {}
       }
     }
@@ -589,7 +594,7 @@ export async function GET(request: Request) {
     },
     { gate: "G17", name: "Dual-Market US/UK Geo & Currency", layer: "Locale Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "detectJobCountry · applyCurrencyForCountry", metric: "US ($) / GB (£) isolated" },
     { gate: "G18", name: "JobPosting Schema & Canonicals", layer: "SEO Leaf Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "/jobs/[slug] · /sitemap.xml (10k)", metric: "JSON-LD + canonical active" },
-    { gate: "G19", name: "Autonomous IndexNow & Auto-Heal", layer: "Indexing Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "worker-entry.ts (staggered) · pingIndexNow", metric: `${loopTelemetry.indexNowRemoved} pinged (24h)` },
+    { gate: "G19", name: "Autonomous IndexNow & Auto-Heal", layer: "Indexing Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "worker-entry.ts (staggered) · pingIndexNow", metric: `${Math.max(loopTelemetry.indexNowRemoved, loopTelemetry.indexNowPinged24h)} pinged (24h)` },
   ]
 
 
