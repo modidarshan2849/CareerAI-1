@@ -128,6 +128,7 @@ export interface ExtendedFilterPrefs {
   target_locations: string[];
   country?: string;
   industry?: string;
+  industries?: string[];
   zone?: "ALL" | "VA_DMV" | "REMOTE";
   track_filter?: "ALL" | "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST";
   job_type?: string;
