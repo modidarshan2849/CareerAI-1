@@ -14,11 +14,86 @@ export interface AutoHealResult {
   indexNowNotified: number;
   remindersSent: number;
   edgeHttpHealthy: boolean;
+  storagePruned: boolean;
+  durationMs: number;
   timestamp: string;
   error?: string;
 }
 
+export async function recordGateTransitions(
+  admin: any,
+  gates: Array<{ gate: string; name: string; healthy?: boolean; status?: string }>
+) {
+  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  try {
+    const sevenDaysAgoIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: existingLogs } = await admin
+      .from("api_usage_logs")
+      .select("endpoint, created_at")
+      .eq("provider", "gate_state_transition")
+      .gte("created_at", sevenDaysAgoIso)
+      .order("created_at", { ascending: false })
+      .limit(300);
+
+    const latestByGate = new Map<string, { gate: string; state: "RED" | "GREEN"; redAt?: string; greenAt?: string; durationSec?: number; reason?: string }>();
+    for (const row of existingLogs || []) {
+      try {
+        const parsed = JSON.parse(String(row.endpoint || "{}"));
+        if (parsed?.gate && !latestByGate.has(parsed.gate)) {
+          latestByGate.set(parsed.gate, parsed);
+        }
+      } catch {}
+    }
+
+    const inserts: any[] = [];
+    for (const g of gates) {
+      const isHealthy = g.healthy !== false;
+      const currentState: "RED" | "GREEN" = isHealthy ? "GREEN" : "RED";
+      const prev = latestByGate.get(g.gate);
+
+      if (currentState === "RED" && prev?.state !== "RED") {
+        inserts.push({
+          provider: "gate_state_transition",
+          endpoint: JSON.stringify({
+            gate: g.gate,
+            state: "RED",
+            redAt: nowIso,
+            reason: String(g.status || "Degraded").slice(0, 48),
+          }).slice(0, 180),
+          units_used: 1,
+          unit_type: "gate_red",
+          status_code: 500,
+          created_at: nowIso,
+        });
+      } else if (currentState === "GREEN" && prev?.state === "RED") {
+        const redMs = prev.redAt ? new Date(prev.redAt).getTime() : nowMs - 60_000;
+        const durationSec = Math.max(1, Math.round((nowMs - redMs) / 1000));
+        inserts.push({
+          provider: "gate_state_transition",
+          endpoint: JSON.stringify({
+            gate: g.gate,
+            state: "GREEN",
+            redAt: prev.redAt || nowIso,
+            greenAt: nowIso,
+            durationSec,
+          }).slice(0, 180),
+          units_used: durationSec,
+          unit_type: "gate_green",
+          status_code: 200,
+          created_at: nowIso,
+        });
+      }
+    }
+
+    if (inserts.length > 0) {
+      await admin.from("api_usage_logs").insert(inserts);
+    }
+  } catch {}
+}
+
 export async function executeFullAppHeal(options?: { triggerSource?: string }): Promise<AutoHealResult> {
+  const startedMs = Date.now();
   const triggerSource = options?.triggerSource || "manual";
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -36,6 +111,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       indexNowNotified: 0,
       remindersSent: 0,
       edgeHttpHealthy: false,
+      storagePruned: false,
+      durationMs: Date.now() - startedMs,
       timestamp: nowIso,
       error: "Missing Supabase credentials",
     };
@@ -52,9 +129,11 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
     });
   } catch {}
 
+  let storagePruned = false;
   try {
     const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     await admin.from("api_usage_logs").delete().lt("created_at", cutoffIso);
+    storagePruned = true;
   } catch {}
 
   let hygieneRepaired = 0;
@@ -64,7 +143,6 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
   let remindersSent = 0;
   let edgeHttpHealthy = true;
   const expiredUrls: string[] = [];
-  const activeUrls: string[] = [];
 
   try {
     const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
@@ -72,8 +150,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
     // Gate 20 Edge HTTP verification (robots.txt & llms.txt)
     try {
       const [robRes, llmsRes] = await Promise.all([
-        fetch(`${siteBase}/robots.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(5000) }).catch(() => null),
-        fetch(`${siteBase}/llms.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(5000) }).catch(() => null),
+        fetch(`${siteBase}/robots.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(4000) }).catch(() => null),
+        fetch(`${siteBase}/llms.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(4000) }).catch(() => null),
       ]);
       edgeHttpHealthy = Boolean(robRes?.ok && llmsRes?.ok);
     } catch {
@@ -86,7 +164,7 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       .select("id, slug, title, company, location, url, description, work_mode, job_type, salary_range, sponsorship_status, country_code, is_active")
       .eq("is_active", true)
       .order("last_verified_at", { ascending: true, nullsFirst: true })
-      .limit(45);
+      .limit(25);
 
     for (const row of activeSample || []) {
       checkedCount += 1;
@@ -128,36 +206,36 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
             last_verified_at: nowIso,
           })
           .eq("id", row.id);
-        if (row.slug && activeUrls.length < 100) activeUrls.push(`${siteBase}/jobs/${row.slug}`);
         hygieneRepaired += 1;
       }
     }
 
-    // Pass B: Recover false-expired jobs whose live ATS posting is still OPEN
+    // Pass B: Parallel batch check on inactive jobs to recover false-expired OPEN roles quickly
     const { data: inactiveSample } = await admin
       .from("verified_jobs")
       .select("id, url")
       .eq("is_active", false)
       .order("last_verified_at", { ascending: false, nullsFirst: true })
-      .limit(35);
+      .limit(12);
 
-    for (const item of inactiveSample || []) {
-      if (!item?.url || !/^https?:\/\//i.test(item.url)) continue;
-      checkedCount += 1;
-      const liveCheck = await verifyLiveJobStatus(item.url);
-      if (liveCheck.status === "OPEN") {
-        await admin
-          .from("verified_jobs")
-          .update({ is_active: true, last_verified_at: nowIso })
-          .eq("id", item.id);
-        reactivatedCount += 1;
-      }
-    }
+    const validInactive = (inactiveSample || []).filter((item: any) => item?.url && /^https?:\/\//i.test(item.url));
+    await Promise.allSettled(
+      validInactive.map(async (item: any) => {
+        checkedCount += 1;
+        const liveCheck = await verifyLiveJobStatus(item.url);
+        if (liveCheck.status === "OPEN") {
+          await admin
+            .from("verified_jobs")
+            .update({ is_active: true, last_verified_at: nowIso })
+            .eq("id", item.id);
+          reactivatedCount += 1;
+        }
+      })
+    );
 
-    // Pass C: Automated verification reminders for unverified users (throttled once every 48h)
+    // Pass C: 100% Automated verification reminders (Resend API if configured, else Supabase Auth native resend)
     try {
-      const resendKey = process.env.RESEND_API_KEY;
-      if (resendKey && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
         const { data: authUsersData } = await admin.auth.admin.listUsers({ page: 1, perPage: 100 });
         const unverified = (authUsersData?.users || []).filter((u: any) => u?.email && !u?.email_confirmed_at);
         const cutoffIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
@@ -168,24 +246,38 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
           .gte("created_at", cutoffIso)
           .limit(200);
         const alreadyEmailed = new Set((recentSent || []).map((r: any) => String(r?.endpoint || "").toLowerCase()));
+        const resendKey = process.env.RESEND_API_KEY;
 
         for (const u of unverified.slice(0, 10)) {
           const email = String(u.email).trim().toLowerCase();
           if (!email || alreadyEmailed.has(email)) continue;
-          const mailRes = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${resendKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              from: process.env.RESEND_FROM_EMAIL || "CareerAI <onboarding@resend.dev>",
-              to: [email],
-              subject: "Action Required: Verify your email to unlock CareerAI alerts & tailored resumes",
-              html: `<p>Hi,</p><p>Your CareerAI account is still <strong>Unverified</strong>. Please sign in and verify your email address at <a href="${siteBase}/login">${siteBase}/login</a> so we can send verified role matches and resume exports.</p>`,
-            }),
-          }).catch(() => null);
-          if (mailRes && mailRes.ok) {
+
+          let sentOk = false;
+          if (resendKey) {
+            const mailRes = await fetch("https://api.resend.com/emails", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${resendKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                from: process.env.RESEND_FROM_EMAIL || "CareerAI <onboarding@resend.dev>",
+                to: [email],
+                subject: "Action Required: Verify your email to unlock CareerAI alerts & tailored resumes",
+                html: `<p>Hi,</p><p>Please verify your email address at <a href="${siteBase}/login">${siteBase}/login</a> to unlock verified job alerts and resume exports.</p>`,
+              }),
+            }).catch(() => null);
+            sentOk = Boolean(mailRes && mailRes.ok);
+          } else {
+            const { error: resendErr } = await admin.auth.resend({
+              type: "signup",
+              email,
+              options: { emailRedirectTo: `${siteBase}/auth/callback` },
+            });
+            sentOk = !resendErr;
+          }
+
+          if (sentOk) {
             remindersSent += 1;
             await admin.from("api_usage_logs").insert({
               provider: "verify_reminder_email",
@@ -252,6 +344,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       indexNowNotified: expiredUrls.length,
       remindersSent,
       edgeHttpHealthy,
+      storagePruned,
+      durationMs: Date.now() - startedMs,
       timestamp: nowIso,
     };
   } catch (err: any) {
@@ -266,6 +360,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       indexNowNotified: expiredUrls.length,
       remindersSent,
       edgeHttpHealthy,
+      storagePruned,
+      durationMs: Date.now() - startedMs,
       timestamp: nowIso,
       error: err?.message || "Auto-heal failed",
     };
