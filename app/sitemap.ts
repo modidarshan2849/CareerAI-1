@@ -49,15 +49,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const admin = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
-    const { data: rows } = await admin
-      .from("verified_jobs")
-      .select("slug, last_verified_at")
-      .eq("is_active", true)
-      .not("slug", "is", null)
-      .order("last_verified_at", { ascending: false })
-      .limit(2000);
-
-    const activeList = rows || [];
+    const pageRanges = Array.from({ length: 10 }, (_, i) => [i * 1000, i * 1000 + 999] as const);
+    const pageResults = await Promise.all(
+      pageRanges.map(([from, to]) =>
+        admin
+          .from("verified_jobs")
+          .select("slug, last_verified_at")
+          .eq("is_active", true)
+          .not("slug", "is", null)
+          .order("last_verified_at", { ascending: false })
+          .range(from, to)
+      )
+    );
+    const activeList = pageResults.flatMap((r) => r.data || []);
     const hubEntries: MetadataRoute.Sitemap = activeList.length >= 3
       ? HUB_PATHS.map((p) => ({
           url: `${baseUrl}${p}`,
