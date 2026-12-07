@@ -174,38 +174,9 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
   return (
     <div className="mx-auto max-w-[1540px] px-4 sm:px-6 pb-12 space-y-4">
-      {items.length > 0 && (
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {popularSpotlight.map((spot) => {
-            const views = viewCountsById[spot.job.id] ?? Number(spot.job.view_count || 0);
-            return (
-              <button key={"pop-" + spot.job.id} type="button" onClick={() => onSelectJob(spot)} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
-                <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString() + " views" : "Trending"}</span>
-                  <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
-                </div>
-                <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
-              </button>
-            );
-          })}
-          {newestSpotlight.map((spot) => {
-            const added = formatAddedTime(spot.job.first_seen_at);
-            return (
-              <button key={"new-" + spot.job.id} type="button" onClick={() => onSelectJob(spot)} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
-                <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-indigo-700 ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
-                  <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
-                </div>
-                <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
-              </button>
-            );
-          })}
-        </section>
-      )}
+      
 
-      <div className="sticky top-[224px] lg:top-[156px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
           <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
             {sidebarOpen ? "Hide Filters" : "Show All Filters"}
@@ -518,6 +489,39 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           )}
         </div>
       </div>
+      {items.length > 0 && (
+        <div className="mt-6 pt-5 border-t border-slate-200">
+          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Most Popular &middot; Trending</div>
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {popularSpotlight.map((spot) => {
+            const views = viewCountsById[spot.job.id] ?? Number(spot.job.view_count || 0);
+            return (
+              <button key={"pop-" + spot.job.id} type="button" onClick={() => onSelectJob(spot)} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString() + " views" : "Trending"}</span>
+                  <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
+                </div>
+                <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
+              </button>
+            );
+          })}
+          {newestSpotlight.map((spot) => {
+            const added = formatAddedTime(spot.job.first_seen_at);
+            return (
+              <button key={"new-" + spot.job.id} type="button" onClick={() => onSelectJob(spot)} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-indigo-700 ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
+                  <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
+                </div>
+                <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
+              </button>
+            );
+          })}
+        </section>
+        </div>
+      )}
     </div>
   );
 }

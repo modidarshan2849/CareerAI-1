@@ -2754,7 +2754,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
       <main className="max-w-[1480px] mx-auto px-6 py-4 space-y-4">
         <GoogleAdBanner />
-      <div data-frozen-kpi-strip="true" className="sticky top-[57px] z-30 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 shadow-sm p-2.5">
+      <div data-frozen-kpi-strip="true" className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-2.5">
         {/* Compact Template 1 Telemetry Strip */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <button
