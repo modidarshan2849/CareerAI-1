@@ -13,7 +13,8 @@ function formatJobSalaryRaw(raw: any, job: any): string {
   const cc = String(job?.country_code || "").trim().toUpperCase();
   const isUk = cc === "GB" || cc === "UK" || (!/\bukraine\b/i.test(loc) && /\b(united kingdom|\buk\b|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|england|scotland|wales)\b/i.test(loc));
   const sym = isUk ? "£" : "$";
-  let out = s.replace(isUk ? /\$/g : /£/g, sym);
+  let out = s.replace(isUk ? /\$/g : /£/g, sym)
+    .replace(/([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*[£$]?3(?:\.00)?\b/gi, "$1+");
   if (/^\d/.test(out)) out = sym + out;
   return /^[$£]0\s*-\s*[$£]0$/.test(out) ? "Salary Not Disclosed" : out;
 }
@@ -352,7 +353,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                           {job.is_active === false && <span className="rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Expired</span>}
                         </div>
                         <h3 className="mt-0.5 text-sm font-bold leading-snug text-slate-900 line-clamp-2">{job.title}</h3>
-                        <p className="mt-1 text-xs text-slate-600 truncate">{job.location || "United States"} &middot; {resolveWorkMode(job)}</p>
+                        <p className="mt-1 text-xs text-slate-600 truncate">{(() => { const loc = String(job.location || "United States"); const wm = String(resolveWorkMode(job) || ""); return !wm || loc.toLowerCase().includes(wm.toLowerCase()) ? loc : `${loc} · ${wm}`; })()}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                           <span className={/not disclosed|not listed/i.test(salaryText) ? "text-[11px] font-medium text-slate-400" : "font-mono font-semibold text-emerald-700"}>{salaryText}</span>
                           {addedStamp && <span className="text-[11px] text-slate-500">Added {addedStamp}</span>}
