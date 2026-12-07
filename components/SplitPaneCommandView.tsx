@@ -307,7 +307,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Work Authorization</label>
               <select value={workStatus} onChange={(e) => setWorkStatus && setWorkStatus(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800">
-                <option value="SPONSORSHIP_OK">Sponsorship Friendly</option><option value="GC_OR_CITIZEN_REQ">{String(countryFilter || "").toUpperCase() === "GB" ? "UK Right to Work / Citizenship" : String(countryFilter || "").toUpperCase() === "US" ? "GC / Citizen Required" : "Work Auth Restricted"}</option>
+                {String(countryFilter || "").toUpperCase() !== "GB" && <option value="SPONSORSHIP_OK">Sponsorship Friendly</option>}<option value="GC_OR_CITIZEN_REQ">{String(countryFilter || "").toUpperCase() === "GB" ? "UK Right to Work / Citizenship" : String(countryFilter || "").toUpperCase() === "US" ? "GC / Citizen Required" : "Work Auth Restricted"}</option>
                 <option value="OPT_CPT_OK">OPT / CPT OK</option>
                 <option value="NO_REQ_STATED">No Restriction Stated</option>
               </select>

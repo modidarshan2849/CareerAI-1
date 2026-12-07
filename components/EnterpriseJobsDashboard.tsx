@@ -2812,7 +2812,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">US Remote</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{dashCountryFilter === "GB" ? "UK Remote" : dashCountryFilter === "US" ? "US Remote" : "Remote"}</span>
               <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                 Remote Eligible
               </span>
@@ -2989,7 +2989,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 >
                   <option value="ALL">All Zones</option>
                   <option value="VA_DMV">Local / Target Area</option>
-                  <option value="REMOTE">US Remote</option>
+                  <option value="REMOTE">{dashCountryFilter === "GB" ? "UK Remote" : dashCountryFilter === "US" ? "US Remote" : "Remote"}</option>
                 </select>
               </div>
 
@@ -3028,8 +3028,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   onChange={(e) => setWorkStatus(e.target.value as "ALL" | WorkStatusKey)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
                 >
-                  <option value="ALL">All Work Statuses</option>
-                  <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly</option>
+                  <option value="ALL">{dashCountryFilter === "GB" ? "All UK Work Statuses" : "All Work Statuses"}</option>
+                  {dashCountryFilter !== "GB" && <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly</option>}
                   <option value="GC_OR_CITIZEN_REQ">{dashCountryFilter === "GB" ? "UK Right to Work / Citizenship" : dashCountryFilter === "US" ? "GC / Citizen Required" : "Work Auth Restricted"}</option>
                   <option value="NOT_SPECIFIED">Not Specified</option>
                 </select>
