@@ -17,8 +17,11 @@ function getClientIp(request: NextRequest): string {
 }
 
 export function middleware(request: NextRequest) {
-  if (request.nextUrl?.pathname?.endsWith(".html") && request.nextUrl?.pathname?.includes("google")) return NextResponse.next();
-  if (request.nextUrl?.pathname?.startsWith("/api/cron/") || request.headers.get("x-cloudflare-cron") === "1") return NextResponse.next();
+  const cfCountry = (request.headers.get("cf-ipcountry") || request.headers.get("x-vercel-ip-country") || "").toUpperCase();
+  const nextHeaders = new Headers(request.headers);
+  if (cfCountry) nextHeaders.set("x-user-country", cfCountry);
+  if (request.nextUrl?.pathname?.endsWith(".html") && request.nextUrl?.pathname?.includes("google")) return NextResponse.next({ request: { headers: nextHeaders } });
+  if (request.nextUrl?.pathname?.startsWith("/api/cron/") || request.headers.get("x-cloudflare-cron") === "1") return NextResponse.next({ request: { headers: nextHeaders } });
   const { pathname, hostname } = request.nextUrl;
 
   if (
@@ -34,7 +37,7 @@ export function middleware(request: NextRequest) {
     request.headers.get("next-router-prefetch") === "1" ||
     request.headers.get("purpose") === "prefetch"
   ) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: nextHeaders } });
   }
 
   // Automatic 301 redirect from workers.dev to custom .com once NEXT_PUBLIC_SITE_URL is updated
@@ -54,7 +57,7 @@ export function middleware(request: NextRequest) {
   const ua = request.headers.get("user-agent") || "";
 
   if (ALLOWED_BOTS.test(ua)) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: nextHeaders } });
   }
 
   const hasBearerAuth = (request.headers.get("authorization") || "").startsWith("Bearer ");
@@ -71,7 +74,7 @@ export function middleware(request: NextRequest) {
 
   // Skip IP burst throttling on local development hosts
   if (hostname === "localhost" || hostname === "127.0.0.1") {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: nextHeaders } });
   }
 
   if (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/guides") || pathname.startsWith("/api")) {
@@ -90,7 +93,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return NextResponse.next({ request: { headers: nextHeaders } });
 }
 
 export const config = {
