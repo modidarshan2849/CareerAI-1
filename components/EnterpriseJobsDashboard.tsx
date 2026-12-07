@@ -352,7 +352,7 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
   const isUkSalary = resolveJobCountryAndState(job).country === "GB";
   const fixSym = (txt: string) => (isUkSalary ? txt.replace(/\$/g, "£") : txt.replace(/£/g, "$"));
   const combinedSource = [job.salary_range, job.description].filter(Boolean).join("\n");
-  const rawPrimary = (job.salary_range || "").trim();
+  const rawPrimary = (job.salary_range || "").trim().replace(/(\$[\d,]+(?:\.\d+)?)\s*[-–—]+\s*\$?3(?:\.00)?\b/g, "$1+");
 
   const parseFromText = (txt: string): { label: string; minAnnual: number | null } | null => {
     if (!txt) return null;
@@ -401,7 +401,7 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
   if (rawPrimary && !/^not\s+(available|specified|disclosed)$/i.test(rawPrimary)) {
     const parsedPrimary = parseFromText(rawPrimary);
     if (parsedPrimary) return { ...parsedPrimary, label: fixSym(parsedPrimary.label) };
-    const rawCandidate = (job.salary_range || "").trim();
+    const rawCandidate = (job.salary_range || "").trim().replace(/(\$[\d,]+(?:\.\d+)?)\s*[-–—]+\s*\$?3(?:\.00)?\b/g, "$1+");
   const parsedRange = parseSalaryRange(rawCandidate);
   const isUkJob = resolveJobCountryAndState(job).country === "GB";
   const sym = isUkJob ? "£" : "$";
