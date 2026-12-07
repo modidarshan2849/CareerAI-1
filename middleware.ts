@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const ALLOWED_BOTS =
-  /googlebot|google-inspectiontool|google-extended|bingbot|applebot|duckduckbot|slurp|bravebot|perplexitybot|oai-searchbot|chatgpt-user|claudebot|linkedinbot|twitterbot/i;
+  /googlebot|google-inspectiontool|google-extended|google-cloudvertexbot|gemini-deep-research|bingbot|applebot|duckduckbot|duckassistbot|slurp|bravebot|perplexitybot|perplexity-user|oai-searchbot|chatgpt-user|gptbot|claudebot|claude-web|claude-searchbot|claude-user|anthropic-ai|amazonbot|meta-externalagent|linkedinbot|twitterbot/i;
 
 const BLOCKED_SCRAPERS =
   /curl\/|python-requests|python-urllib|scrapy|httpclient|go-http-client|java\/|wget\/|headlesschrome|puppeteer|playwright|phantomjs|mechanize|aiohttp|node-fetch|undici/i;
@@ -35,6 +35,20 @@ export function middleware(request: NextRequest) {
     request.headers.get("purpose") === "prefetch"
   ) {
     return NextResponse.next();
+  }
+
+  // Automatic 301 redirect from workers.dev to custom .com once NEXT_PUBLIC_SITE_URL is updated
+  const configuredSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  const reqHost = (request.headers.get("host") || "").toLowerCase();
+  if (
+    configuredSiteUrl.startsWith("https://") &&
+    !configuredSiteUrl.includes("workers.dev") &&
+    reqHost.endsWith(".workers.dev") &&
+    !pathname.startsWith("/api/cron") &&
+    !pathname.startsWith("/api/admin")
+  ) {
+    const targetUrl = new URL(pathname + request.nextUrl.search, configuredSiteUrl);
+    return NextResponse.redirect(targetUrl, 301);
   }
 
   const ua = request.headers.get("user-agent") || "";
