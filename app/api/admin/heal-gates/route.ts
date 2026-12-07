@@ -36,6 +36,7 @@ async function executeFullAppHeal() {
   let checkedCount = 0;
   let remindersSent = 0;
   const expiredUrls: string[] = [];
+  const activeUrls: string[] = [];
 
   try {
     const { data: activeSample } = await admin
@@ -87,6 +88,7 @@ async function executeFullAppHeal() {
             last_verified_at: nowIso,
           })
           .eq("id", row.id);
+        if (row.slug && activeUrls.length < 100) activeUrls.push(`${siteBase}/jobs/${row.slug}`);
         hygieneRepaired += 1;
       }
     }
