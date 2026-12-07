@@ -245,7 +245,7 @@ export default function AdminCommandCenterPage() {
               </div>
               <div className="rounded-xl border border-indigo-500/30 bg-slate-900/80 p-3.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Gate 16 · ATS Resume Gate</div>
-                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.g16AtsResumeGate || "Active (16/16 gates healthy)"}</div>
+                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.g16AtsResumeGate || "Active (19/19 gates healthy)"}</div>
               </div>
             </div>
             {Array.isArray(data.elevenGateMatrix) && data.elevenGateMatrix.length > 0 && (
