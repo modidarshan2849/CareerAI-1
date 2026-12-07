@@ -298,7 +298,7 @@ export function ApplyTailorPanel({
       ? `<h2>Education &amp; Certifications</h2><ul>${r.education.map((ed: any) => `<li>${typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" • ")}</li>`).join("")}</ul>`
       : "";
 
-    return `<!doctype html><html><head><meta charset="utf-8"><title>${payload.candidateName} - Resume</title><style>@page{size:letter;margin:0.48in;}body{font-family:Inter,-apple-system,Arial,sans-serif;color:#0f172a;line-height:1.44;margin:0;}.header{border-bottom:2.5px solid #4f46e5;padding-bottom:8px;margin-bottom:10px;}.name{font-size:20px;font-weight:800;letter-spacing:-0.02em;}.headline{font-size:11px;font-weight:700;color:#4338ca;margin-top:2px;}.contact{font-size:9.8px;color:#475569;margin-top:2px;}h2{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#0f172a;border-bottom:1px solid #cbd5e1;padding-bottom:2px;margin:11px 0 5px;break-after:avoid;}p{font-size:9.8px;margin:3px 0 7px;color:#1e293b;}.role-block{break-inside:avoid;margin-bottom:7px;}.role-hdr{font-size:10.2px;font-weight:700;color:#0f172a;}.role-meta{font-size:9.3px;color:#475569;margin-bottom:2px;}ul{margin:2px 0 6px 16px;padding:0;}li{font-size:9.6px;margin-bottom:3px;color:#1e293b;}</style></head><body onload="window.print()"><div class="header"><div class="name">${payload.candidateName}</div><div class="headline">${r.headline || "Tailored for " + (title || "Role") + (company ? " — " + company : "")}</div><div class="contact">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div></div><h2>Executive Summary</h2><p>${r.summary || ""}</p><h2>Core Competencies</h2><div>${skillsHtml}</div><h2>Professional Experience</h2>${expHtml}${eduHtml}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${payload.candidateName} - Resume</title><style>@page{size:letter;margin:0.48in;}body{font-family:Inter,-apple-system,Arial,sans-serif;color:#0f172a;line-height:1.44;margin:0;}.header{border-bottom:2.5px solid #4f46e5;padding-bottom:8px;margin-bottom:10px;}.name{font-size:20px;font-weight:800;letter-spacing:-0.02em;}.headline{font-size:11px;font-weight:700;color:#4338ca;margin-top:2px;}.contact{font-size:9.8px;color:#475569;margin-top:2px;}h2{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#0f172a;border-bottom:1px solid #cbd5e1;padding-bottom:2px;margin:11px 0 5px;break-after:avoid;}p{font-size:9.8px;margin:3px 0 7px;color:#1e293b;}.role-block{break-inside:avoid;margin-bottom:7px;}.role-hdr{font-size:10.2px;font-weight:700;color:#0f172a;}.role-meta{font-size:9.3px;color:#475569;margin-bottom:2px;}ul{margin:2px 0 6px 16px;padding:0;}li{font-size:9.6px;margin-bottom:3px;color:#1e293b;}</style></head><body onload="window.print()"><div class="header"><div class="name">${payload.candidateName}</div><div class="headline">${r.headline || "Tailored for " + (title || "Role") + (company ? " — " + company : "")}</div><div class="contact">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div></div><h2>Executive Summary</h2><p>${r.summary || ""}</p><h2>Core Competencies</h2><div>${skillsHtml}</div><h2>Professional Experience</h2>${expHtml}${eduHtml}${Array.isArray(r.awards) && r.awards.length ? '<h2>Awards &amp; Achievements</h2><ul>' + r.awards.map((a: unknown) => '<li>' + String(a) + '</li>').join('') + '</ul>' : ''}</body></html>`;
   }
 
   async function handleDownloadPdf() {
@@ -421,56 +421,101 @@ export function ApplyTailorPanel({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-slate-800">
-              {tailoredResume.summary && (
-                <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1">
-                    Tailored Executive Summary
-                  </div>
-                  <p className="text-xs leading-relaxed text-slate-800">{tailoredResume.summary}</p>
-                </div>
-              )}
-
-              {Array.isArray(tailoredResume.coreCompetencies) && tailoredResume.coreCompetencies.length > 0 && (
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1.5">
-                    Core Competencies
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {tailoredResume.coreCompetencies.map((grp: any, idx: number) => (
-                      <div key={idx} className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs">
-                        <span className="font-semibold text-slate-900">{grp.category}: </span>
-                        <span className="text-slate-700">
-                          {Array.isArray(grp.skills) ? grp.skills.join(", ") : ""}
-                        </span>
+            <div className="flex-1 overflow-y-auto p-6 bg-slate-50">
+              {(() => {
+                const exportInfo = buildExportPayload();
+                const allSkills = Array.isArray(tailoredResume.coreCompetencies)
+                  ? tailoredResume.coreCompetencies.flatMap((g: any) => (Array.isArray(g.skills) ? g.skills : []))
+                  : skills;
+                const expRoles = Array.isArray(tailoredResume.tailoredExperience) && tailoredResume.tailoredExperience.length > 0
+                  ? tailoredResume.tailoredExperience
+                  : DEFAULT_MIRROR_ROLES;
+                const eduList = Array.isArray(tailoredResume.education) && tailoredResume.education.length > 0
+                  ? tailoredResume.education
+                  : DEFAULT_MIRROR_EDUCATION;
+                const awardList = Array.isArray(tailoredResume.awards) && tailoredResume.awards.length > 0
+                  ? tailoredResume.awards
+                  : DEFAULT_MIRROR_AWARDS;
+                return (
+                  <div className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 text-slate-800">
+                    <div className="border-b-2 border-indigo-600 pb-3">
+                      <div className="text-xl font-extrabold tracking-tight text-slate-900">{exportInfo.candidateName}</div>
+                      <div className="text-xs font-bold text-indigo-700 mt-0.5">
+                        {(typeof exportInfo.profile === "object" && (exportInfo.profile?.candidateHeadline || exportInfo.profile?.headline)) || "Senior Data Analyst II — Snowflake, SQL & Enterprise BI"}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {Array.isArray(tailoredResume.tailoredExperience) && tailoredResume.tailoredExperience.length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                    Aligned Experience Highlights
-                  </div>
-                  {tailoredResume.tailoredExperience.map((exp: any, idx: number) => (
-                    <div key={idx} className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1 font-semibold text-slate-900">
-                        <span>{exp.position} — {exp.company}</span>
-                        <span className="text-[11px] font-normal text-slate-500">{exp.period}</span>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {[exportInfo.candidateLocation, exportInfo.candidateEmail, exportInfo.candidatePhone].filter(Boolean).join(" • ")}
                       </div>
-                      {Array.isArray(exp.alignedBullets) && (
-                        <ul className="list-disc pl-4 space-y-1 text-slate-700 leading-relaxed">
-                          {exp.alignedBullets.map((b: string, bi: number) => (
-                            <li key={bi}>{b}</li>
-                          ))}
-                        </ul>
-                      )}
                     </div>
-                  ))}
-                </div>
-              )}
+
+                    <div>
+                      <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1 mb-1.5">
+                        Professional Summary
+                      </h3>
+                      <p className="text-xs text-slate-700 leading-relaxed">{tailoredResume.summary}</p>
+                    </div>
+
+                    <div>
+                      <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1 mb-1.5">
+                        Key Skills
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {allSkills.map((sk: string, idx: number) => (
+                          <span key={idx} className="rounded bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
+                            {sk}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1 mb-2">
+                        Professional Experience
+                      </h3>
+                      <div className="space-y-3">
+                        {expRoles.map((exp: any, idx: number) => (
+                          <div key={idx} className="space-y-1">
+                            <div className="flex flex-wrap items-baseline justify-between gap-1">
+                              <span className="text-xs font-bold text-slate-900">{exp.position}</span>
+                              <span className="text-[11px] font-semibold text-slate-500">{exp.period}</span>
+                            </div>
+                            <div className="text-[11px] font-medium text-slate-600">{exp.company}</div>
+                            {Array.isArray(exp.alignedBullets) && exp.alignedBullets.length > 0 && (
+                              <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                                {exp.alignedBullets.map((b: string, bIdx: number) => (
+                                  <li key={bIdx}>{b}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1 mb-1.5">
+                        Education &amp; Certifications
+                      </h3>
+                      <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                        {eduList.map((ed: any, idx: number) => (
+                          <li key={idx}>{typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div>
+                      <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1 mb-1.5">
+                        Awards &amp; Achievements
+                      </h3>
+                      <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                        {awardList.map((aw: any, idx: number) => (
+                          <li key={idx}>{String(aw)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
