@@ -98,7 +98,8 @@ export async function GET(req: NextRequest) {
     }
     return true;
   });
-  return NextResponse.json(scoped, {
+  const safeRows = Array.isArray(scoped) ? scoped.filter((r) => r && typeof r === "object") : [];
+  return NextResponse.json(safeRows, {
     headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" }
   });
 }
