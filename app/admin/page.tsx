@@ -221,7 +221,7 @@ export default function AdminCommandCenterPage() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
                 <div className="mt-0.5 text-xs text-slate-300">
-                  {data?.automationGating?.policy || "Autonomous 26-gate verification (G1-G26) with <=5m Red-to-Green self-repair & automated SEO hub pruning"}
+                  {data?.automationGating?.policy || "Autonomous 28-gate verification (G1-G28) with <=5m Red-to-Green self-repair & automated SEO hub pruning"}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -264,7 +264,7 @@ export default function AdminCommandCenterPage() {
                       className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 ${(data.unhealthyGateCount || 0) > 0 ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
                     >
                       {healingAllGates
-                        ? "Healing All 26 Gates..."
+                        ? "Healing All 28 Gates..."
                         : (data.unhealthyGateCount || 0) > 0
                           ? `Fix ${data.unhealthyGateCount} Unhealthy Gate(s) Now`
                           : "Fix Any Unhealthy Gate"}
