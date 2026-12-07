@@ -962,7 +962,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           const r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`);
           if (!r.ok) return [];
           const batch = await r.json();
-          return Array.isArray(batch) ? batch : [];
+          return Array.isArray(batch) ? batch.filter((item) => item && typeof item === "object" && item.id) : [];
         } catch {
           return [];
         }
@@ -1061,10 +1061,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       fetch(`/api/jobs/verified?${pollQs.toString()}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (Array.isArray(data) && data.length > 0) {
+          const safeBatch = Array.isArray(data) ? data.filter((x) => x && typeof x === "object" && x.id) : [];
+          if (safeBatch.length > 0) {
             setLiveJobs((prev) => {
               const map = new Map(prev.map((x) => [x.id, x]));
-              for (const item of data) if (item?.id) map.set(item.id, item);
+              for (const item of safeBatch) if (item?.id) map.set(item.id, item);
               const nextList = normalizeAndDeduplicateCatalog(Array.from(map.values()));
               for (const item of nextList) {
                 const k = String((item as any)?.id || (item as any)?.requisitionId || (item as any)?.slug || "");
