@@ -1,5 +1,11 @@
 "use client";
 function formatJobSalary(raw: any, job: any): string {
+  return formatJobSalaryRaw(raw, job)
+    .replace(/(\$[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, "$1 $2 $$3")
+    .replace(/(£[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, "$1 $2 £$3");
+}
+
+function formatJobSalaryRaw(raw: any, job: any): string {
   const s = String(raw || "").trim();
   if (!s) return "Salary Not Disclosed";
   if (/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none|—|-)$/i.test(s)) return s;
@@ -208,7 +214,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {sidebarOpen && (
-          <aside className="lg:col-span-3 lg:sticky lg:top-[212px] lg:max-h-[calc(100vh-226px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+          <aside className="lg:col-span-3 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
               <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-indigo-600 hover:underline">Reset All</button>
@@ -370,7 +376,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           )}
         </div>
 
-        <div className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " lg:sticky lg:top-[84px]"}>
+        <div className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)] lg:overflow-y-auto"}>
           {currentDetail ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5 max-h-[calc(100vh-104px)] overflow-y-auto">
               <div className="flex flex-col gap-4 border-b border-slate-200 pb-5">
@@ -459,7 +465,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <FormattedJobDescription text={currentDetail.fit.formattedBlocks.join("\n\n")} />
                 ) : (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
-                    Verified open requisition for <strong className="text-slate-900">{currentDetail.job.title}</strong> at <strong className="text-slate-900">{currentDetail.job.company}</strong> ({currentDetail.job.location || "United States"} &middot; {resolveWorkMode(currentDetail.job)}). Use <strong className="text-indigo-700">Tailor ATS Resume</strong> to align your background or click <strong className="text-indigo-700">Apply Now &rarr;</strong> to open the full posting and apply.
+                    Verified open requisition for <strong className="text-slate-900">{currentDetail.job.title}</strong> at <strong className="text-slate-900">{currentDetail.job.company}</strong> ({(currentDetail.job.location || "United States").toLowerCase() === resolveWorkMode(currentDetail.job).toLowerCase() ? resolveWorkMode(currentDetail.job) : `${currentDetail.job.location || "United States"} · ${resolveWorkMode(currentDetail.job)}`}). Use <strong className="text-indigo-700">Tailor ATS Resume</strong> to align your background or click <strong className="text-indigo-700">Apply Now &rarr;</strong> to open the full posting and apply.
                   </div>
                 )}
               </div>
