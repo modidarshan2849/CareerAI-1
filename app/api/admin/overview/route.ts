@@ -75,6 +75,7 @@ export async function GET(request: Request) {
     savedRowsRes,
     workExpRowsRes,
     aiArtifactRowsRes,
+    verified24hJobsRes,
   ] = await Promise.all([
     admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
     admin
@@ -118,6 +119,7 @@ export async function GET(request: Request) {
     Promise.resolve(admin.from("user_saved_jobs").select("user_id")).catch(() => ({ data: [] as any[] })),
     Promise.resolve(admin.from("work_experience").select("user_id")).catch(() => ({ data: [] as any[] })),
     Promise.resolve(admin.from("ai_career_artifacts").select("user_id")).catch(() => ({ data: [] as any[] })),
+    admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true).gte("last_verified_at", new Date(twentyFourHoursAgo).toISOString()),
   ]);
 
   const allUsers = usersListRes.data?.users || [];
@@ -446,16 +448,27 @@ export async function GET(request: Request) {
     const { data: loopRows } = await admin
       .from("api_usage_logs")
       .select("endpoint, created_at")
-      .eq("provider", "self_improving_loop")
+      .in("provider", ["self_improving_loop", "sweep_active", "heal-gates-heartbeat"])
       .gte("created_at", new Date(twentyFourHoursAgo).toISOString())
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(100);
 
     if (Array.isArray(loopRows) && loopRows.length > 0) {
       loopTelemetry.lastLoopAt = loopRows[0].created_at || null;
       for (const lr of loopRows) {
+        const epStr = String(lr.endpoint || "");
+        if (!epStr.startsWith("{")) {
+          const mChecked = epStr.match(/checked:(\d+)/);
+          const mClosed = epStr.match(/(?:closed|blk):(\d+)/);
+          const mRep = epStr.match(/rep:(\d+)/);
+          if (mChecked) loopTelemetry.staleChecked += Number(mChecked[1] || 0);
+          else loopTelemetry.staleChecked += 1;
+          if (mClosed) loopTelemetry.staleExpired += Number(mClosed[1] || 0);
+          if (mRep) loopTelemetry.gateFixed += Number(mRep[1] || 0);
+          continue;
+        }
         try {
-          const parsed = JSON.parse(String(lr.endpoint || "{}"));
+          const parsed = JSON.parse(epStr);
           loopTelemetry.gateFixed += Number(parsed.gateFixed || 0);
           loopTelemetry.gateDeactivated += Number(parsed.gateDeactivated || 0);
           loopTelemetry.staleChecked += Number(parsed.staleChecked || 0);
@@ -570,7 +583,16 @@ export async function GET(request: Request) {
     { gate: "G5", name: "Substantive Description", layer: "Content Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "SYNTHETIC_DESC_RX · jobValidator.ts", metric: `${(activeJobsRes.count || 0).toLocaleString()} verified` },
     { gate: "G6", name: "Live ATS Status & Expiry", layer: "Liveness Gate", healthy: (activeJobsRes.count || 0) > 0, progressPct: 99, status: "Automated (99%)", trackedIn: "verifyLiveJobStatus · /apply/[id]", metric: `${loopTelemetry.staleExpired} closed (24h)` },
     { gate: "G7", name: "Deduplication", layer: "Dedup Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "verified_jobs & ingest deduplicator", metric: `${loopTelemetry.staleChecked} audited (24h)` },
-    { gate: "G8", name: "Continuous $0 Expiry & Recovery Sweep", layer: "Oldest-First + Recovery", healthy: loopTelemetry.staleChecked > 0 || (activeJobsRes.count || 0) > 0, progressPct: loopTelemetry.staleChecked > 0 ? 99 : 82, status: loopTelemetry.staleChecked > 0 ? "Active • $0 (99%)" : "Needs Sweep (82%)", trackedIn: "/api/jobs/sweep-active · sync-jobs", metric: `${loopTelemetry.staleChecked} checked · ${loopTelemetry.staleExpired} closed` },
+    {
+      gate: "G8",
+      name: "Continuous $0 Expiry & Recovery Sweep",
+      layer: "Oldest-First + Recovery",
+      healthy: (loopTelemetry.staleChecked + (verified24hJobsRes?.count || 0)) > 0 || (activeJobsRes.count || 0) === 0,
+      progressPct: (loopTelemetry.staleChecked + (verified24hJobsRes?.count || 0)) > 0 ? 99 : 82,
+      status: (loopTelemetry.staleChecked + (verified24hJobsRes?.count || 0)) > 0 ? "Active • $0 (99%)" : "Needs Sweep (82%)",
+      trackedIn: "/api/jobs/sweep-active · autoHealEngine",
+      metric: `${Math.max(loopTelemetry.staleChecked, verified24hJobsRes?.count || 0).toLocaleString()} verified (24h) · ${loopTelemetry.staleExpired} closed`,
+    },
     { gate: "G9", name: "Multi-Lane Failover & Quarantine", layer: "Circuit Breaker", healthy: recentHealOk || !planBStuck, progressPct: !planBStuck ? 99 : 78, status: !planBStuck ? "Auto-Heal (99%)" : "Delayed • Auto-Healing (78%)", trackedIn: "lib/laneCircuitBreaker.ts · /admin", metric: !planBStuck ? "4 backup lanes healthy" : "Heartbeat delayed" },
     { gate: "G10", name: "External Employer & Job Discovery", layer: "ATS + Open Feeds", progressPct: 98, status: "Active • $0 (98%)", trackedIn: "sync-jobs + discover-daily-employers", metric: `${portfolioBoardCount} boards · +${externalDiscovered24h} jobs (24h)` },
     { gate: "G11", name: "Closed-Loop IndexNow & AI GEO", layer: "Search & AI Sync", progressPct: 99, status: "Multi-Engine (99%)", trackedIn: "pingIndexNow + /llms.txt + sitemap", metric: `${loopTelemetry.indexNowRemoved} expired URLs purged` },
@@ -803,14 +825,14 @@ export async function GET(request: Request) {
     manualActionQueue,
     userFunnel,
     c2c3Status: {
-      c2CronTelemetry: "Active (8-lane */5m Worker + autonomous 24-gate heal)",
+      c2CronTelemetry: "Active (8-lane */5m Worker + autonomous 26-gate heal)",
       c3SeoPruning: "Active (noindex < 3 roles + exact hub counts)",
       g16AtsResumeGate: `Active (${healthyGateCount}/${enrichedGateMatrix.length} gates healthy)`,
     },
     automationGating: {
       cronSchedule: "*/5 * * * *",
       autoHealArmed: true,
-      policy: "Autonomous 24-gate verification (G1-G24) with scheduled self-repair & C3 hub pruning (<3 roles noindex)",
+      policy: "Autonomous 26-gate verification (G1-G26) with <=5m Red-to-Green self-repair & automated SEO hub pruning",
     },
     triggeredBackgroundHeal,
     aiTelemetry,

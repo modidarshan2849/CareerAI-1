@@ -221,7 +221,7 @@ export default function AdminCommandCenterPage() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
                 <div className="mt-0.5 text-xs text-slate-300">
-                  {data?.automationGating?.policy || "Autonomous 24-gate verification (G1-G24) with scheduled self-repair & C3 hub pruning (<3 roles noindex)"}
+                  {data?.automationGating?.policy || "Autonomous 26-gate verification (G1-G26) with <=5m Red-to-Green self-repair & automated SEO hub pruning"}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -240,20 +240,6 @@ export default function AdminCommandCenterPage() {
                 >
                   {healingAllGates ? "Verifying..." : "Run Gate Sweep"}
                 </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-emerald-500/30 bg-slate-900/80 p-3.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Phase C2 · Cron &amp; Heartbeat</div>
-                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c2CronTelemetry || "Active (8-lane */5m Worker + heal-gates)"}</div>
-              </div>
-              <div className="rounded-xl border border-cyan-500/30 bg-slate-900/80 p-3.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Phase C3 · SEO Hub Pruning</div>
-                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c3SeoPruning || "Active (noindex < 3 roles + exact hub counts)"}</div>
-              </div>
-              <div className="rounded-xl border border-indigo-500/30 bg-slate-900/80 p-3.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Gates G1–G26 · &lt;=5m Auto-Heal SLA</div>
-                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.g16AtsResumeGate || "Active (26/26 gates healthy)"}</div>
               </div>
             </div>
             {Array.isArray(data.elevenGateMatrix) && data.elevenGateMatrix.length > 0 && (

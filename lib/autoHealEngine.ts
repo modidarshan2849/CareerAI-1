@@ -317,7 +317,7 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
           staleChecked: checkedCount,
           staleExpired: hygieneBlocked,
           indexNowRemoved: expiredUrls.length,
-        }).slice(0, 120),
+        }),
         units_used: checkedCount || 1,
         unit_type: "heal",
         status_code: 200,
