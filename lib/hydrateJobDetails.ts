@@ -49,7 +49,7 @@ export interface ParsedSalaryRange {
 
 function normalizeSalaryToken(raw: string, assumeThousands = false): number | null {
   const cleaned = String(raw || "")
-    .replace(/[$,s]/g, "")
+    .replace(/[$,]/g, "").replace(/(usd|cad|gbp|eur|aud|inr)/gi, "")
     .trim();
   if (!cleaned) return null;
 
@@ -84,6 +84,7 @@ export function parseSalaryRange(input?: string | null): ParsedSalaryRange {
     let minVal = normalizeSalaryToken(rangeMatch[1], assumeK);
     let maxVal = normalizeSalaryToken(rangeMatch[2], assumeK);
 
+    if (minVal && maxVal && minVal >= 20000 && maxVal < 1000) { maxVal = null; }
     if (minVal && maxVal && minVal > maxVal) {
       const tmp = minVal;
       minVal = maxVal;

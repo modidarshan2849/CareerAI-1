@@ -103,7 +103,7 @@ export function SeoHubDirectory() {
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-slate-800/80 pb-6">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
-              <span>Programmatic ATS Index</span>
+              <span>Programmatic ATS Index · <a href="/industries" className="underline hover:text-white">All Industries</a> · <a href="/industries/it" className="underline hover:text-white">IT &amp; AI</a> · <a href="/industries/healthcare" className="underline hover:text-white">Healthcare</a> · <a href="/industries/finance" className="underline hover:text-white">Finance</a> · <a href="/industries/engineering" className="underline hover:text-white">Engineering</a> · <a href="/industries/retail" className="underline hover:text-white">Retail</a> · <a href="/industries/logistics" className="underline hover:text-white">Supply Chain</a> · <a href="/industries/sales_marketing" className="underline hover:text-white">Sales &amp; Marketing</a> · <a href="/industries/education_legal" className="underline hover:text-white">Education &amp; Legal</a></span>
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
               Explore Verified Career Hubs
