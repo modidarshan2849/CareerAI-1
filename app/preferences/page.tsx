@@ -11,6 +11,7 @@ import {
   type ExtendedFilterPrefs,
 } from "@/lib/titleExpansion";
 import { writeStoredPreferences } from "@/lib/unifiedCatalog";
+import { INDUSTRY_OPTIONS, normalizeIndustryId, type IndustryId } from "@/lib/industryTaxonomy";
 
 const POPULAR_ROLES = [
   "Project Manager",
@@ -51,6 +52,7 @@ export default function PreferencesPage() {
   const [minSalary, setMinSalary] = useState(100000);
   const [location, setLocation] = useState("United States");
   const [country, setCountry] = useState<"US" | "GB">("US");
+  const [industry, setIndustry] = useState<IndustryId>("ALL");
   const [jobType, setJobType] = useState("ALL");
   const [workStatus, setWorkStatus] = useState<string>("ALL");
   const [minScore, setMinScore] = useState(0);
@@ -91,6 +93,8 @@ export default function PreferencesPage() {
           if (Array.isArray(lp.target_locations) && lp.target_locations[0]) setLocation(lp.target_locations[0]);
           const savedCountry = localStorage.getItem("careerai_country") || lp.country;
           if (savedCountry === "GB" || savedCountry === "UK") setCountry("GB"); else setCountry("US");
+          const savedIndustry = localStorage.getItem("careerai_industry") || lp.industry;
+          if (savedIndustry) setIndustry(normalizeIndustryId(savedIndustry));
           if (lp.job_type) setJobType(lp.job_type);
           if (lp.work_status) setWorkStatus(normalizeWorkStatusValue(lp.work_status));
           if (typeof lp.min_score === "number") setMinScore(lp.min_score);
@@ -186,6 +190,7 @@ export default function PreferencesPage() {
       min_salary: minSalary,
       target_locations: [location],
           country,
+          industry,
       job_type: jobType,
       work_status: normalizedStatus,
       min_score: minScore,
@@ -216,6 +221,7 @@ export default function PreferencesPage() {
           min_salary: minSalary,
           target_locations: [location],
           country,
+          industry,
           work_status: normalizedStatus,
           hide_green_card: hideGreenCard,
         }),
@@ -315,7 +321,40 @@ export default function PreferencesPage() {
           </div>
         </section>
 
-<form onSubmit={handleSave} className="space-y-6">
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-white">Target Industry Sector (Scoped to {country === "GB" ? "UK" : "US"})</h2>
+              <p className="text-xs text-slate-400">
+                Restrict your home feed and matches to a specific industry in {country === "GB" ? "United Kingdom" : "United States"}, or keep All Industries.
+              </p>
+            </div>
+            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-xs font-semibold text-emerald-200">
+              {INDUSTRY_OPTIONS.find((o) => o.id === industry)?.shortLabel || "All Industries"} · {country}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+            {INDUSTRY_OPTIONS.map((opt) => {
+              const active = industry === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setIndustry(opt.id);
+                    try { localStorage.setItem("careerai_industry", opt.id); } catch {}
+                  }}
+                  className={`rounded-xl border p-3 text-left transition ${active ? "border-emerald-400 bg-emerald-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
+                >
+                  <div className="text-xs font-bold">{opt.shortLabel}</div>
+                  <div className="mt-1 text-[11px] text-slate-400 line-clamp-1">{opt.sampleRoles.join(" · ")}</div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <form onSubmit={handleSave} className="space-y-6">
           <div className="p-6 bg-white border-2 border-indigo-200 rounded-2xl shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>

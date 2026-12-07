@@ -127,6 +127,7 @@ export interface ExtendedFilterPrefs {
   min_salary: number;
   target_locations: string[];
   country?: string;
+  industry?: string;
   zone?: "ALL" | "VA_DMV" | "REMOTE";
   track_filter?: "ALL" | "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST";
   job_type?: string;

@@ -236,9 +236,23 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
     // Pass C: 100% Automated verification reminders (Resend API if configured, else Supabase Auth native resend)
     try {
       if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-        const { data: authUsersData } = await admin.auth.admin.listUsers({ page: 1, perPage: 100 });
-        const unverified = (authUsersData?.users || []).filter((u: any) => u?.email && !u?.email_confirmed_at);
-        const cutoffIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+        const { data: authUsersData } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+        const nowMs = Date.now();
+        const fortyEightHoursMs = 48 * 60 * 60 * 1000;
+        const maxWindowMs = 14 * 24 * 60 * 60 * 1000;
+        const unverified = (authUsersData?.users || []).filter((u: any) => {
+          if (!u?.email) return false;
+          // Strictly skip any user whose email is already verified
+          if (u.email_confirmed_at || u.confirmed_at) return false;
+          // Skip if 48h reminder was already recorded on user_metadata
+          if (u.user_metadata?.reminder_48h_sent_at) return false;
+          const createdMs = u.created_at ? new Date(u.created_at).getTime() : 0;
+          if (!createdMs || Number.isNaN(createdMs)) return false;
+          const ageMs = nowMs - createdMs;
+          // Only send after 48h have elapsed (and within 14 days of signup)
+          return ageMs >= fortyEightHoursMs && ageMs <= maxWindowMs;
+        });
+        const cutoffIso = new Date(nowMs - 14 * 24 * 60 * 60 * 1000).toISOString();
         const { data: recentSent } = await admin
           .from("api_usage_logs")
           .select("endpoint")
@@ -279,6 +293,11 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
 
           if (sentOk) {
             remindersSent += 1;
+            if (u.id) {
+              await admin.auth.admin.updateUserById(u.id, {
+                user_metadata: { ...(u.user_metadata || {}), reminder_48h_sent_at: nowIso },
+              }).catch(() => {});
+            }
             await admin.from("api_usage_logs").insert({
               provider: "verify_reminder_email",
               endpoint: email.slice(0, 120),

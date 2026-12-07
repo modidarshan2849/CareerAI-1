@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { deduplicateJobRows, type DeduplicableJob } from "@/lib/jobDeduplication";
+import { classifyJobIndustry, normalizeIndustryId } from "@/lib/industryTaxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,9 @@ export async function GET(req: NextRequest) {
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
   const expiredOnly = req.nextUrl.searchParams.get("expiredOnly") === "1";
   const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
-  const limitParam = Math.min(1000, Math.max(100, Number(req.nextUrl.searchParams.get("limit") || "1000") || 1000));
+  const limitParam = Math.min(1000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
+  const countryFilter = (req.nextUrl.searchParams.get("country") || "").trim().toUpperCase();
+  const industryFilter = normalizeIndustryId(req.nextUrl.searchParams.get("industry"));
 
   const supabase = createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -75,8 +78,27 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const deduped = deduplicateJobRows((data || []) as unknown as DeduplicableJob[]);
-  return NextResponse.json(deduped, {
+  const deduped = deduplicateJobRows((data || []) as unknown as DeduplicableJob[]).map((row: any) => ({
+    ...row,
+    industry: row.industry || classifyJobIndustry(row),
+  }));
+  const scoped = deduped.filter((row: any) => {
+    if (countryFilter === "GB" || countryFilter === "UK") {
+      const cc = String(row.country_code || row.country || "").toUpperCase();
+      const loc = String(row.location || "").toLowerCase();
+      if (cc !== "GB" && cc !== "UK" && !/\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc)) {
+        return false;
+      }
+    } else if (countryFilter === "US") {
+      const cc = String(row.country_code || row.country || "").toUpperCase();
+      if (cc === "GB" || cc === "UK") return false;
+    }
+    if (industryFilter !== "ALL" && row.industry !== industryFilter) {
+      return false;
+    }
+    return true;
+  });
+  return NextResponse.json(scoped, {
     headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" }
   });
 }
