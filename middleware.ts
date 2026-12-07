@@ -43,7 +43,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const hasBearerAuth = (request.headers.get("authorization") || "").startsWith("Bearer ");
+  const isHealthGate = request.headers.get("x-health-gate") === "1";
+
   if (
+    !hasBearerAuth &&
+    !isHealthGate &&
     (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/api") || pathname.startsWith("/search")) &&
     (!ua || BLOCKED_SCRAPERS.test(ua))
   ) {

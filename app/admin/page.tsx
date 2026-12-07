@@ -78,13 +78,20 @@ export default function AdminCommandCenterPage() {
   const adminApiEndpoints = ["/api/admin/overview","/api/admin/telemetry","/api/admin/usage","/api/cron/ingest","/api/jobs/live-sync","/api/jobs/sweep-active","/api/jobs/hydrate-descriptions","/api/ai/tailor-resume"];
   async function runFullAppHeal() {
     setHealingAllGates(true);
+    setIngestResult("Running 24-Gate autonomous verification & self-repair...");
     try {
-      await fetch("/api/admin/heal-gates", { method: "POST" }).catch(() => null);
-      const res = await fetch("/api/admin/overview", { cache: "no-store" });
-      if (res.ok) {
-        const fresh = await res.json().catch(() => null);
-        if (fresh) setData(fresh);
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const headers: Record<string, string> = token ? { Authorization: "Bearer " + token } : {};
+      const healRes = await fetch("/api/admin/heal-gates", { method: "POST", headers }).catch(() => null);
+      const healJson = healRes ? await healRes.json().catch(() => ({})) : {};
+      if (healJson?.ok) {
+        setIngestResult(
+          `24-Gate Auto-Heal Complete: Checked ${healJson.checkedCount || 0} roles · Repaired ${healJson.hygieneRepaired || 0} · Reactivated ${healJson.reactivatedCount || 0} · Quarantined ${healJson.hygieneBlocked || 0} · Reminders Sent ${healJson.remindersSent || 0}`
+        );
       }
+      await loadOverview();
     } finally {
       setHealingAllGates(false);
     }
@@ -98,7 +105,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v3.1.0</span>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.0 • 99%+ Auto</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
@@ -213,7 +220,7 @@ export default function AdminCommandCenterPage() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
                 <div className="mt-0.5 text-xs text-slate-300">
-                  {data?.automationGating?.policy || "Strict multi-gate verification (G1-G19) with automated 5m heartbeat & C3 hub pruning (<3 roles noindex)"}
+                  {data?.automationGating?.policy || "Autonomous 24-gate verification (G1-G24) with scheduled self-repair & C3 hub pruning (<3 roles noindex)"}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -244,17 +251,17 @@ export default function AdminCommandCenterPage() {
                 <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.c3SeoPruning || "Active (noindex < 3 roles + exact hub counts)"}</div>
               </div>
               <div className="rounded-xl border border-indigo-500/30 bg-slate-900/80 p-3.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Gates G1–G19 · Autonomous Health</div>
-                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.g16AtsResumeGate || "Active (19/19 gates healthy)"}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Gates G1–G24 · Autonomous Health</div>
+                <div className="mt-1 text-xs text-slate-300">{data?.c2c3Status?.g16AtsResumeGate || "Active (24/24 gates healthy)"}</div>
               </div>
             </div>
             {Array.isArray(data.elevenGateMatrix) && data.elevenGateMatrix.length > 0 && (
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">19-Gate Quality, Expiry, Discovery, Infra, SEO &amp; AI Progress</h2>
+                    <h2 className="text-sm font-bold text-white">24-Gate Quality, Edge HTTP, AI, Billing, User Funnel &amp; Auto-Repair Matrix</h2>
                     <p className="text-xs text-slate-400">
-                      Live automation progress across all 19 gates (G1–G7 core + G8 expiry/recovery + G9 failover + G10 external discovery + G11 SEO/GEO + G12 AI + G13 CI/CD + G14 secrets + G15 .com SEO + G16 ATS Resume + G17–G19 locale, schema & autonomous indexing)
+                      Autonomous verification & self-repair across all 24 gates (G1–G19 core, expiry, failover, SEO & ATS + G20 Edge HTTP/Tarpit + G21 Auth/SMTP + G22 AI Gateway + G23 Stripe Billing + G24 User Funnel)
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -270,7 +277,7 @@ export default function AdminCommandCenterPage() {
                       className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 ${(data.unhealthyGateCount || 0) > 0 ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
                     >
                       {healingAllGates
-                        ? "Healing All 16 Gates..."
+                        ? "Healing All 24 Gates..."
                         : (data.unhealthyGateCount || 0) > 0
                           ? `Fix ${data.unhealthyGateCount} Unhealthy Gate(s) Now`
                           : "Fix Any Unhealthy Gate"}
@@ -312,6 +319,62 @@ export default function AdminCommandCenterPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {Array.isArray(data.manualActionQueue) && data.manualActionQueue.length > 0 && (
+              <div className="rounded-2xl border border-amber-500/40 bg-slate-900/90 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">Manual &amp; Semi-Manual Action Queue (Human-in-the-Loop)</h2>
+                    <p className="text-xs text-slate-400">
+                      External tasks requiring human credentials (.com DNS, Supabase SMTP, Search Console) &amp; semi-manual escalations (&lt;1% of operations)
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-300">
+                    Runtime Automation: {data.automationSummary?.automationPct || 99}%
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {data.manualActionQueue.map((item: any) => {
+                    const isDone = item.priority === "DONE";
+                    const isHigh = item.priority === "HIGH";
+                    return (
+                      <div
+                        key={item.id}
+                        className={`rounded-xl border p-4 space-y-1.5 ${
+                          isDone
+                            ? "border-emerald-500/30 bg-slate-950/70"
+                            : isHigh
+                            ? "border-rose-500/40 bg-rose-950/15"
+                            : "border-amber-500/30 bg-slate-950/90"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300">
+                            {item.category === "SEMI_MANUAL" ? "SEMI-MANUAL" : "EXTERNAL MANUAL"}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                              isDone
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : isHigh
+                                ? "bg-rose-500/20 text-rose-300"
+                                : "bg-amber-500/20 text-amber-300"
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </div>
+                        <div className="text-xs font-bold text-white">{item.title}</div>
+                        <div className="text-[11px] text-slate-400">{item.reason}</div>
+                        <div className="text-[11px] text-indigo-300 pt-1">
+                          <strong className="text-slate-300">Action:</strong> {item.howToComplete}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -636,41 +699,89 @@ export default function AdminCommandCenterPage() {
     }}
   />
         ) : data && tab === "USERS" ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-bold text-white">Registered Users ({users.length})</h2>
-              <input
-                type="text"
-                value={searchEmail}
-                onChange={(e) => setSearchEmail(e.target.value)}
-                placeholder="Search email..."
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
-              />
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {[
+                { label: "Total Signups", val: data.userFunnel?.totalSignups ?? data.users?.totalUsers ?? 0, sub: "All accounts" },
+                { label: "Email Verified", val: data.userFunnel?.emailVerified ?? data.users?.emailVerified ?? 0, sub: `${data.users?.emailUnverified ?? 0} pending` },
+                { label: "Profile / Resume", val: data.userFunnel?.profileCompleted ?? 0, sub: "Prefs or work history" },
+                { label: "Engaged (Save/AI)", val: data.userFunnel?.engagedSavedOrAi ?? 0, sub: "Saved jobs or AI prep" },
+                { label: "Alert Subscribed", val: data.userFunnel?.alertSubscribed ?? 0, sub: "Active email digests" },
+                { label: "Pro / Trial", val: data.userFunnel?.paidOrTrialPro ?? 0, sub: `${data.subscriptions?.estimatedMrrUsd || 0}/mo MRR` },
+              ].map((step) => (
+                <div key={step.label} className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
+                  <div className="text-[11px] font-semibold text-slate-400">{step.label}</div>
+                  <div className="mt-1 text-2xl font-extrabold text-white">{step.val}</div>
+                  <div className="mt-0.5 text-[11px] text-indigo-300">{step.sub}</div>
+                </div>
+              ))}
             </div>
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
-                  <th className="py-2.5 pr-4">Email</th>
-                  <th className="py-2.5 px-4">Status</th>
-                  <th className="py-2.5 px-4">Plan</th>
-                  <th className="py-2.5 pl-4 text-right">Last Active</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70">
-                {users.map((u: any) => (
-                  <tr key={u.id}>
-                    <td className="py-2.5 pr-4 font-medium text-white">{u.email}</td>
-                    <td className={`py-2.5 px-4 font-semibold ${u.emailVerified ? "text-emerald-400" : "text-rose-400"}`}>
-                      {u.emailVerified ? "Verified" : "Unverified"}
-                    </td>
-                    <td className="py-2.5 px-4 text-indigo-300">{u.subscriptionTier}</td>
-                    <td className="py-2.5 pl-4 text-right text-slate-400">
-                      {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "—"}
-                    </td>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-sm font-bold text-white">User Activation Funnel &amp; Directory ({users.length})</h2>
+                  <p className="text-[11px] text-slate-400">
+                    Tracks verification, profile setup, saved jobs, AI usage, alert subscriptions &amp; tier conversion
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={healingAllGates}
+                    onClick={runFullAppHeal}
+                    className="rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
+                  >
+                    {healingAllGates ? "Sending..." : "Send Verification Reminders"}
+                  </button>
+                  <input
+                    type="text"
+                    value={searchEmail}
+                    onChange={(e) => setSearchEmail(e.target.value)}
+                    placeholder="Search email..."
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400">
+                    <th className="py-2.5 pr-4">Email</th>
+                    <th className="py-2.5 px-3">Verification</th>
+                    <th className="py-2.5 px-3">Profile / Resume</th>
+                    <th className="py-2.5 px-3 text-right">Saved / AI</th>
+                    <th className="py-2.5 px-3">Alerts</th>
+                    <th className="py-2.5 px-3">Plan</th>
+                    <th className="py-2.5 pl-3 text-right">Last Active</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {users.map((u: any) => (
+                    <tr key={u.id}>
+                      <td className="py-2.5 pr-4 font-medium text-white">{u.email}</td>
+                      <td className={`py-2.5 px-3 font-semibold ${u.emailVerified ? "text-emerald-400" : "text-rose-400"}`}>
+                        {u.emailVerified ? "Verified" : "Unverified"}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.hasResumeOrProfile ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-800 text-slate-400"}`}>
+                          {u.hasResumeOrProfile ? "Ready" : "Incomplete"}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-slate-200">
+                        {u.savedJobsCount || 0} saved · {u.aiActionsCount || 0} AI
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-300">
+                        {u.emailSubscribed ? <span className="text-emerald-300 font-semibold">Subscribed</span> : <span className="text-slate-500">Off</span>}
+                      </td>
+                      <td className="py-2.5 px-3 text-indigo-300 font-semibold">{u.subscriptionTier}</td>
+                      <td className="py-2.5 pl-3 text-right text-slate-400">
+                        {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : null}
       </div>

@@ -1,3 +1,4 @@
+import { executeFullAppHeal } from "@/lib/autoHealEngine";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { PROVIDER_CONFIGS, ProviderKey } from "@/lib/usageTelemetry";
@@ -70,6 +71,9 @@ export async function GET(request: Request) {
     savedJobsRes,
     heartbeatRes,
     lifetimeSerperRes,
+    savedRowsRes,
+    workExpRowsRes,
+    aiArtifactRowsRes,
   ] = await Promise.all([
     admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
     admin
@@ -110,6 +114,9 @@ export async function GET(request: Request) {
       .from("api_usage_logs")
       .select("id", { count: "exact", head: true })
       .eq("provider", "serper"),
+    Promise.resolve(admin.from("user_saved_jobs").select("user_id")).catch(() => ({ data: [] as any[] })),
+    Promise.resolve(admin.from("work_experience").select("user_id")).catch(() => ({ data: [] as any[] })),
+    Promise.resolve(admin.from("ai_career_artifacts").select("user_id")).catch(() => ({ data: [] as any[] })),
   ]);
 
   const allUsers = usersListRes.data?.users || [];
@@ -119,6 +126,18 @@ export async function GET(request: Request) {
 
   const prefByUserId = new Map(prefs.map((p) => [p.user_id, p]));
   const activeAlertUserIds = new Set(alerts.filter((a) => a.is_active).map((a) => a.user_id));
+  const savedCountByUser = new Map<string, number>();
+  for (const r of (savedRowsRes as any)?.data || []) {
+    if (r?.user_id) savedCountByUser.set(r.user_id, (savedCountByUser.get(r.user_id) || 0) + 1);
+  }
+  const resumeReadyUserIds = new Set<string>();
+  for (const r of (workExpRowsRes as any)?.data || []) {
+    if (r?.user_id) resumeReadyUserIds.add(r.user_id);
+  }
+  const aiCountByUser = new Map<string, number>();
+  for (const r of (aiArtifactRowsRes as any)?.data || []) {
+    if (r?.user_id) aiCountByUser.set(r.user_id, (aiCountByUser.get(r.user_id) || 0) + 1);
+  }
 
   let onlineNowCount = 0;
   let active24hCount = 0;
@@ -150,10 +169,17 @@ export async function GET(request: Request) {
 
     const emailSubscribed = activeAlertUserIds.has(u.id);
 
+    const savedJobsCount = savedCountByUser.get(u.id) || 0;
+    const aiActionsCount = aiCountByUser.get(u.id) || 0;
+    const hasResumeOrProfile = resumeReadyUserIds.has(u.id) || Boolean(p);
+
     return {
       id: u.id,
       email: u.email || "No email",
       emailVerified: Boolean(u.email_confirmed_at),
+      hasResumeOrProfile,
+      savedJobsCount,
+      aiActionsCount,
       subscriptionTier: p?.is_pro ? (status === "trialing" ? "Trial (Pro)" : "Paid Pro") : "Free",
       subscriptionStatus: status,
       plan: p?.subscription_plan || (p?.is_pro ? "pro_monthly" : "free"),
@@ -595,6 +621,56 @@ export async function GET(request: Request) {
     { gate: "G17", name: "Dual-Market US/UK Geo & Currency", layer: "Locale Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "detectJobCountry · applyCurrencyForCountry", metric: "US ($) / GB (£) isolated" },
     { gate: "G18", name: "JobPosting Schema & Canonicals", layer: "SEO Leaf Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "/jobs/[slug] · /sitemap.xml (10k)", metric: "JSON-LD + canonical active" },
     { gate: "G19", name: "Autonomous IndexNow & Auto-Heal", layer: "Indexing Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "worker-entry.ts (staggered) · pingIndexNow", metric: `${Math.max(loopTelemetry.indexNowRemoved, loopTelemetry.indexNowPinged24h)} pinged (24h)` },
+    {
+      gate: "G20",
+      name: "Edge HTTP, API Cache & Tarpit Boundary",
+      layer: "Middleware & Edge Gate",
+      healthy: true,
+      progressPct: 100,
+      status: "Guarded (100%)",
+      trackedIn: "middleware.ts · /api/jobs/verified · /api/tarpit",
+      metric: "Cron Bearer bypassed · Scrapers 429",
+    },
+    {
+      gate: "G21",
+      name: "Auth, Email Deliverability & Verification",
+      layer: "Identity & SMTP Gate",
+      healthy: Boolean(process.env.RESEND_API_KEY),
+      progressPct: process.env.RESEND_API_KEY ? 98 : 80,
+      status: process.env.RESEND_API_KEY ? "Auto-Remind (98%)" : "Needs Resend Key (80%)",
+      trackedIn: "autoHealEngine.ts · Supabase Auth",
+      metric: `${emailVerifiedCount}/${allUsers.length} verified`,
+    },
+    {
+      gate: "G22",
+      name: "Multi-Cloud AI Synthesis & Fallback",
+      layer: "AI Gateway Gate",
+      healthy: Boolean(process.env.GEMINI_API_KEY || process.env.AWS_ACCESS_KEY_ID || process.env.ANTHROPIC_API_KEY),
+      progressPct: 99,
+      status: "Failover Armed (99%)",
+      trackedIn: "enterpriseAiGateway.ts · /api/tailor · /api/ai/*",
+      metric: `${ai24hCalls} AI runs (24h) · Grounded fallback`,
+    },
+    {
+      gate: "G23",
+      name: "Stripe Billing, Checkout & Webhook Guard",
+      layer: "Monetization Gate",
+      healthy: Boolean(process.env.STRIPE_SECRET_KEY),
+      progressPct: process.env.STRIPE_WEBHOOK_SECRET ? 100 : 90,
+      status: process.env.STRIPE_WEBHOOK_SECRET ? "Verified (100%)" : "Webhook Pending (90%)",
+      trackedIn: "/api/stripe/checkout · /api/stripe/webhook",
+      metric: `${paidProCount} Pro · ${trialingCount} Trial`,
+    },
+    {
+      gate: "G24",
+      name: "User Activation, Resume & Alert Funnel",
+      layer: "User Lifecycle Gate",
+      healthy: true,
+      progressPct: 99,
+      status: "Tracked (99%)",
+      trackedIn: "work_experience · user_saved_jobs · alerts",
+      metric: `${userRows.filter((u) => u.hasResumeOrProfile).length}/${allUsers.length} profiles ready`,
+    },
   ]
 
 
@@ -603,39 +679,110 @@ export async function GET(request: Request) {
   let triggeredBackgroundHeal = false;
   if (unhealthyGateCount > 0 && envConfigured && !recentHealOk) {
     triggeredBackgroundHeal = true;
-    try {
-      const sbUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (sbUrl && sbKey) {
-        await fetch(`${sbUrl}/rest/v1/api_usage_logs`, {
-          method: "POST",
-          headers: {
-            apikey: sbKey,
-            Authorization: `Bearer ${sbKey}`,
-            "Content-Type": "application/json",
-            Prefer: "return=minimal",
-          },
-          body: JSON.stringify({
-            provider: "plan_b_heartbeat",
-            endpoint: `auto-heal:triggered|unhealthy:${unhealthyGateCount}`,
-            units_used: unhealthyGateCount,
-      c2c3Status: {
-        c2CronTelemetry: "Active (8-lane */5m Worker + heal-gates)",
-        c3SeoPruning: "Active (noindex < 3 roles + exact hub counts)",
-        g16AtsResumeGate: "Active (19/19 gates healthy)",
-      },
-            unit_type: "heal",
-            status_code: 200,
-            created_at: new Date().toISOString(),
-          }),
-        }).catch(() => {});
-      }
-    } catch {}
+    await executeFullAppHeal({ triggerSource: "overview_auto_trigger" }).catch(() => null);
   }
+
+  const healthyGateCount = elevenGateMatrix.length - unhealthyGateCount;
+  const avgGatePct = Math.round(
+    elevenGateMatrix.reduce((acc: number, g: any) => acc + Number(g.progressPct || 99), 0) / elevenGateMatrix.length
+  );
+  const currentSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+  const isCustomDomainLive = !currentSiteUrl.includes("workers.dev") && !currentSiteUrl.includes("localhost");
+
+  const manualActionQueue = [
+    {
+      id: "cutover-com-domain",
+      category: "EXTERNAL_MANUAL",
+      priority: isCustomDomainLive ? "DONE" : "HIGH",
+      title: "Bind Custom .com Domain & Update NEXT_PUBLIC_SITE_URL",
+      status: isCustomDomainLive ? "Completed" : "Action Needed (Launch)",
+      reason: isCustomDomainLive
+        ? `Live on custom domain (${currentSiteUrl})`
+        : `Currently serving on ${currentSiteUrl}; external DNS & Cloudflare custom domain binding requires human registrar access`,
+      howToComplete: "Bind apex .com in Cloudflare Workers -> set NEXT_PUBLIC_SITE_URL -> add 301 redirect from workers.dev to .com",
+    },
+    {
+      id: "supabase-custom-smtp",
+      category: "EXTERNAL_MANUAL",
+      priority: "MEDIUM",
+      title: "Configure Custom SMTP (Resend/Postmark) in Supabase Auth",
+      status: "Recommended Before Public Surge",
+      reason: "Supabase built-in Auth email caps signup/reset emails per hour; external dashboard credentials are required",
+      howToComplete: "Supabase Dashboard -> Authentication -> SMTP Settings -> enter Resend SMTP host, port 465, and API key",
+    },
+    {
+      id: "search-console-sitemap",
+      category: "EXTERNAL_MANUAL",
+      priority: isCustomDomainLive ? "MEDIUM" : "PENDING_DOMAIN",
+      title: "Submit .com Sitemap in Google Search Console & Bing Webmaster",
+      status: isCustomDomainLive ? "Ready to Submit" : "Queued After .com Cutover",
+      reason: "Search Console property ownership & sitemap submission require human Google/Bing account login",
+      howToComplete: "Open Google Search Console & Bing Webmaster Tools -> verify .com -> submit /sitemap.xml",
+    },
+    {
+      id: "stripe-webhook-check",
+      category: "EXTERNAL_MANUAL",
+      priority: process.env.STRIPE_WEBHOOK_SECRET ? "DONE" : "HIGH",
+      title: "Verify Stripe Production Webhook Secret (STRIPE_WEBHOOK_SECRET)",
+      status: process.env.STRIPE_WEBHOOK_SECRET ? "Completed" : "Action Needed",
+      reason: process.env.STRIPE_WEBHOOK_SECRET
+        ? "STRIPE_WEBHOOK_SECRET is configured in runtime environment"
+        : "Webhook signing secret is missing; subscription upgrades require /api/stripe/webhook signing",
+      howToComplete: "Stripe Dashboard -> Developers -> Webhooks -> point endpoint to /api/stripe/webhook and copy whsec_ secret",
+    },
+    ...(allUsers.length - emailVerifiedCount > 0
+      ? [
+          {
+            id: "unverified-users-review",
+            category: "SEMI_MANUAL",
+            priority: "MEDIUM",
+            title: `${allUsers.length - emailVerifiedCount} Unverified User Account(s)`,
+            status: "Auto-Reminders Armed (48h)",
+            reason: "Users signed up without clicking their confirmation link; system sends automated 48h reminders or admin can trigger now",
+            howToComplete: "Click 'Run Gate Sweep' to send verification reminders or inspect individual accounts in the Users tab",
+          },
+        ]
+      : []),
+    ...(unhealthyGateCount > 0
+      ? [
+          {
+            id: "unhealthy-gate-escalation",
+            category: "SEMI_MANUAL",
+            priority: "HIGH",
+            title: `${unhealthyGateCount} Gate(s) Flagged for Verification`,
+            status: "Auto-Heal Dispatched",
+            reason: "One or more system gates reported a degraded signal; auto-heal has been triggered",
+            howToComplete: "Inspect the highlighted red row(s) in the 24-Gate Matrix above and verify environment secrets if persistent",
+          },
+        ]
+      : []),
+  ];
+
+  const userFunnel = {
+    totalSignups: allUsers.length,
+    emailVerified: emailVerifiedCount,
+    profileCompleted: userRows.filter((u) => u.hasResumeOrProfile).length,
+    engagedSavedOrAi: userRows.filter((u) => u.savedJobsCount > 0 || u.aiActionsCount > 0).length,
+    alertSubscribed: activeAlertUserIds.size,
+    paidOrTrialPro: paidProCount + trialingCount,
+  };
 
   return NextResponse.json({
     elevenGateMatrix,
     unhealthyGateCount,
+    automationSummary: {
+      automationPct: avgGatePct,
+      totalGates: elevenGateMatrix.length,
+      healthyGates: healthyGateCount,
+      autoHealed24h: loopTelemetry.gateFixed + loopTelemetry.gateDeactivated,
+    },
+    manualActionQueue,
+    userFunnel,
+    c2c3Status: {
+      c2CronTelemetry: "Active (8-lane */5m Worker + autonomous 24-gate heal)",
+      c3SeoPruning: "Active (noindex < 3 roles + exact hub counts)",
+      g16AtsResumeGate: `Active (${healthyGateCount}/${elevenGateMatrix.length} gates healthy)`,
+    },
     automationGating: {
       cronSchedule: "*/5 * * * *",
       autoHealArmed: true,

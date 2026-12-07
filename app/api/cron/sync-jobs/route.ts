@@ -1,3 +1,4 @@
+import { executeFullAppHeal } from "@/lib/autoHealEngine";
 import { pingIndexNow } from "@/lib/indexNow";
 import { checkCronEgressBudget } from "@/lib/egressGuard";
 import { NextResponse } from "next/server";
@@ -428,8 +429,24 @@ export async function GET(request: Request) {
     }
   } catch {}
 
+  // Autonomous 24-Gate Self-Repair (runs automatically on cron every ~25m or immediately if stale)
+  let autonomousHealSummary: any = null;
+  try {
+    const twentyFiveMinsAgo = new Date(Date.now() - 25 * 60 * 1000).toISOString();
+    const { data: recentHeal } = await admin
+      .from("api_usage_logs")
+      .select("id")
+      .eq("provider", "heal-gates-heartbeat")
+      .gte("created_at", twentyFiveMinsAgo)
+      .limit(1);
+    if (!recentHeal || recentHeal.length === 0) {
+      autonomousHealSummary = await executeFullAppHeal({ triggerSource: "cron_sync_jobs" });
+    }
+  } catch {}
+
   return NextResponse.json({
     ok: true,
+    autonomousHealSummary,
     timestamp: new Date().toISOString(),
     recentJobsScanned: rawRecentJobs?.length || 0,
     hygieneFixedCount,
