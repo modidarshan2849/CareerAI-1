@@ -216,11 +216,11 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
   }
 
   function sanitizeMalformedSalaryRange(sal: string | null | undefined, desc?: string | null): string | null {
-  let raw = String(sal || "").replace(/\s*\n+\s*/g, " ").trim();
+  let raw = String(sal || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
   if (!raw) return null;
-  const badUpperRe = /([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*[£$]?([0-9]{1,3})(?:\.00)?\b/i;
+  const badUpperRe = new RegExp("([£$][\\d,]+(?:\\.\\d+)?(?:\\s*[kK])?)\\s*(?:[-–—]|to)\\s*[£$]?((?<![0-9.,])(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})(?![0-9.,kKmM]))(?:\\.00)?\\b", "i");
   if (badUpperRe.test(raw)) {
-    const descStr = String(desc || "").replace(/\s*\n+\s*/g, " ");
+    const descStr = String(desc || "").replace(/\s*[\r\n]+\s*/g, " ");
     const rangeMatch = descStr.match(/([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)/i);
     if (rangeMatch) {
       return `${rangeMatch[1].trim()} - ${rangeMatch[2].trim()}`;

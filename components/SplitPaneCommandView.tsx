@@ -6,17 +6,17 @@ function formatJobSalary(raw: any, job: any): string {
 }
 
 function formatJobSalaryRaw(raw: any, job: any): string {
-  const s = String(raw || "").trim();
+  const s = String(raw || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
   if (!s) return "Salary Not Disclosed";
   if (/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none|—|-)$/i.test(s)) return s;
   const loc = String(job?.location || "").toLowerCase();
   const cc = String(job?.country_code || "").trim().toUpperCase();
   const isUk = cc === "GB" || cc === "UK" || (!/\bukraine\b/i.test(loc) && /\b(united kingdom|\buk\b|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|england|scotland|wales)\b/i.test(loc));
   const sym = isUk ? "£" : "$";
-  let out = s.replace(isUk ? /\$/g : /£/g, sym)
-    .replace(/([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*[£$]?3(?:\.00)?\b/gi, "$1+");
+  const badUpperRe = new RegExp("([£$][\\d,]+(?:\\.\\d+)?(?:\\s*[kK])?)\\s*(?:[-–—]|to)\\s*[£$]?((?<![0-9.,])(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})(?![0-9.,kKmM]))(?:\\.00)?\\b", "gi");
+  let out = s.replace(isUk ? /\$/g : /£/g, sym).replace(badUpperRe, "$1+");
   if (/^\d/.test(out)) out = sym + out;
-  return /^[$£]0\s*-\s*[$£]0$/.test(out) ? "Salary Not Disclosed" : out;
+  return /^[£$]0\s*-\s*[£$]0$/.test(out) ? "Salary Not Disclosed" : out;
 }
 
 import React, { useMemo, useState } from "react";
