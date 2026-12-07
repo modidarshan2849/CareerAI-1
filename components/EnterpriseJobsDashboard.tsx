@@ -941,6 +941,24 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     if (typeof window === "undefined") return "ALL";
     return normalizeIndustryId(localStorage.getItem("careerai_industry") || "ALL");
   });
+  const [selectedIndustries, setSelectedIndustries] = useState<Exclude<IndustryId, "ALL">[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem("careerai_industries");
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        return Array.from(
+          new Set(
+            parsed
+              .map((x: any) => normalizeIndustryId(String(x)))
+              .filter((id: IndustryId): id is Exclude<IndustryId, "ALL"> => id !== "ALL")
+          )
+        );
+      }
+    } catch {}
+    return [];
+  });
+  const [sidebarIndustryOpen, setSidebarIndustryOpen] = useState(false);
   const [liveJobs, setLiveJobs] = useState<JobRecord[]>(initialJobs || []);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
   const [syncStatusBanner, setSyncStatusBanner] = useState<string | null>(null);
@@ -2767,27 +2785,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         </div>
       )}
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Industry:</span>
-          {INDUSTRY_OPTIONS.map((opt) => {
-            const selected = activeIndustry === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setActiveIndustry(opt.id);
-                  try { localStorage.setItem("careerai_industry", opt.id); } catch {}
-                }}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${selected ? "bg-indigo-600 text-white border-indigo-500" : "bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700"}`}
-              >
-                {opt.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      
       <main className="max-w-[1480px] mx-auto px-6 py-4 space-y-4">
         <GoogleAdBanner />
       <div data-frozen-kpi-strip="true" className="lg:sticky lg:top-[57px] lg:z-30 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 shadow-sm p-2.5">
