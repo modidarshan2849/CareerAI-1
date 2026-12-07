@@ -213,7 +213,7 @@ export default function AdminCommandCenterPage() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
                 <div className="mt-0.5 text-xs text-slate-300">
-                  {data?.automationGating?.policy || "Strict multi-gate verification (G1-G16) with automated 5m heartbeat & C3 hub pruning (<3 roles noindex)"}
+                  {data?.automationGating?.policy || "Strict multi-gate verification (G1-G19) with automated 5m heartbeat & C3 hub pruning (<3 roles noindex)"}
                 </div>
               </div>
               <div className="flex items-center gap-2">

@@ -25,6 +25,10 @@ async function executeFullAppHeal() {
     });
   } catch {}
   const nowIso = new Date().toISOString();
+  try {
+    const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    await admin.from("api_usage_logs").delete().lt("created_at", cutoffIso);
+  } catch {}
 
   let hygieneRepaired = 0;
   let hygieneBlocked = 0;
