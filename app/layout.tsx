@@ -69,7 +69,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${plusJakarta.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="font-sans bg-[#F8FAFC] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
+      <body className="font-sans bg-[#F1F5F9] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
         {children}
         <div className="mx-auto max-w-[1480px] px-6 pb-10">
           <SeoHubDirectory />

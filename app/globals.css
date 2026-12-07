@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --surface-canvas: #F8FAFC;
+  --surface-canvas: #F1F5F9;
   --surface-card: #FFFFFF;
   --surface-dark: #070B14;
   --border-subtle: #E2E8F0;
