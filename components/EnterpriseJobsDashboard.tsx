@@ -3030,7 +3030,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 >
                   <option value="ALL">All Work Statuses</option>
                   <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly</option>
-                  <option value="GC_OR_CITIZEN_REQ">{dashCountryFilter === "GB" ? "UK Right to Work / Citizenship" : "GC / Citizen Required"}</option>
+                  <option value="GC_OR_CITIZEN_REQ">{dashCountryFilter === "GB" ? "UK Right to Work / Citizenship" : dashCountryFilter === "US" ? "GC / Citizen Required" : "Work Auth Restricted"}</option>
                   <option value="NOT_SPECIFIED">Not Specified</option>
                 </select>
               </div>
@@ -3078,7 +3078,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                       : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
                   }
                 >
-                  {dashCountryFilter === "GB" ? (hideGreenCard ? "✓ Hiding UK Citizenship-Only Roles" : "Hide UK Citizenship-Only Roles") : (hideGreenCard ? "✓ Hiding Green Card / Citizen Only Roles" : "Hide Green Card / Citizen Only Roles")}
+                  {dashCountryFilter === "GB" ? (hideGreenCard ? "✓ Hiding UK Right-to-Work / Citizenship Roles" : "Hide UK Right-to-Work / Citizenship Roles") : dashCountryFilter === "US" ? (hideGreenCard ? "✓ Hiding Green Card / Citizen Only Roles" : "Hide Green Card / Citizen Only Roles") : (hideGreenCard ? "✓ Hiding Work-Auth Restricted Roles" : "Hide Work-Auth Restricted Roles")}
                 </button>
                 <button
                   type="button"
