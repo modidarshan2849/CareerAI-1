@@ -16,9 +16,10 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           BASE_URL="${SITE_URL%/}"
-          AUTH_HEADER=""
           if [ -n "$CRON_SECRET" ]; then
-            AUTH_HEADER="-H \"Authorization: Bearer $CRON_SECRET\""
+            curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "${BASE_URL}/api/jobs/sweep-active?limit=20" || true
+            curl -fsS -H "Authorization: Bearer $CRON_SECRET" "${BASE_URL}/api/cron/sync-jobs" || true
+          else
+            curl -fsS -X POST "${BASE_URL}/api/jobs/sweep-active?limit=20" || true
+            curl -fsS "${BASE_URL}/api/cron/sync-jobs" || true
           fi
-          curl -fsS -X POST $AUTH_HEADER "${BASE_URL}/api/jobs/sweep-active?limit=20" || true
-          curl -fsS $AUTH_HEADER "${BASE_URL}/api/cron/sync-jobs" || true

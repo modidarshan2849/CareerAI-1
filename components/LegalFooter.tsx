@@ -47,7 +47,7 @@ export function LegalFooter() {
               <li><Link href="/about" className="text-slate-300 hover:text-white transition">About CareerAI</Link></li>
               <li><Link href="/privacy" className="text-slate-300 hover:text-white transition">Privacy Policy</Link></li>
               <li><Link href="/terms" className="text-slate-300 hover:text-white transition">Terms &amp; Disclosures</Link></li>
-              <li><Link href="/llms.txt" className="font-mono text-indigo-300 hover:text-indigo-200 transition">AI Crawler Index (llms.txt)</Link></li>
+              <li><Link href="/llms.txt" className="text-slate-300 hover:text-white transition">AI Crawler Index (llms.txt)</Link></li>
             </ul>
           </div>
         </div>

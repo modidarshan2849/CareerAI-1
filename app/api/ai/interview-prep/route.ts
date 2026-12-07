@@ -1,10 +1,8 @@
-import { logApiUsage } from "@/lib/usageTelemetry";
-export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { GoogleGenAI } from "@google/genai";
+import { executeEnterpriseAiJob } from "@/lib/enterpriseAiGateway";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "build-key-fallback" });
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
@@ -45,20 +43,21 @@ Return JSON adhering to:
 }
 `;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: prompt,
-      config: { responseMimeType: "application/json" },
+    const raw = await executeEnterpriseAiJob({
+      systemPrompt: "You are an enterprise technical screening interviewer. Return only valid JSON.",
+      userPrompt: prompt,
+      responseMimeType: "application/json",
     });
 
-    const parsed = JSON.parse(response.text || "{}");
+    const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+    const parsed = JSON.parse(cleaned || "{}");
 
     await supabase.from("ai_career_artifacts").insert({
       user_id: user.id,
       job_id: jobId || null,
       artifact_type: "interview_prep",
       generated_content: parsed,
-      model_version: "gemini-3.8-flash",
+      model_version: "enterprise-gateway",
     });
 
     return NextResponse.json({ success: true, prep: parsed });
