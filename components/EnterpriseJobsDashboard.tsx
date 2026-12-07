@@ -1954,7 +1954,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   };
 
     const formatDisplaySalary = (rawSalary?: string | null): string => {
-    const cleaned = String(rawSalary || "").trim();
+    const cleaned = String(rawSalary || "").trim().replace(/(\$[\d,]+)\s*-\s*\$3(?:\.00)?\b/g, "$1+");
     if (!cleaned || /^(not available|not specified|n\/a|none|—|-)$/i.test(cleaned)) {
       return "Salary not listed";
     }
