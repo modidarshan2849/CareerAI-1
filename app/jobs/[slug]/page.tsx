@@ -9,7 +9,7 @@ import { AdSlot } from "@/components/AdSlot";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
-const BRAND_TAGLINE = "CareerAI — Verified ATS Intelligence & Tailored Resumes";
+const BRAND_TAGLINE = "CareerAI — Skip the Job Board Noise. Apply Directly to Verified Open Roles.";
 
 function getServerSupabase() {
   return createClient(supabaseUrl, supabaseAnonKey);
@@ -189,7 +189,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   ].filter(Boolean);
 
   const description = metaParts.join(" · ").slice(0, 160);
-  const fullTitle = `${BRAND_TAGLINE} | ${cleanTitle} at ${company}`;
+  const fullTitle = `${cleanTitle} at ${company} | CareerAI`;
   const canonicalUrl = `${siteUrl}/jobs/${slug}`;
 
   return {

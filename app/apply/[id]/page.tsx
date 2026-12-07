@@ -210,7 +210,7 @@ export async function generateMetadata({
     .slice(0, 2)
     .join(" ");
 
-  const fullTitle = `CareerAI — Verified ATS Intelligence & Tailored Resumes | ${roleTitle} at ${companyName}`;
+  const fullTitle = `Apply: ${roleTitle} at ${companyName} | CareerAI`;
   const description = [
     `${roleTitle} at ${companyName}`,
     locLabel,
