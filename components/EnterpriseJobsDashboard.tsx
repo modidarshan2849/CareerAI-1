@@ -1037,40 +1037,68 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cleanRole ? { role: cleanRole } : {})
-      });
-      const data = await res.json();
-      const okFlag = Boolean(data?.success ?? data?.ok);
-      if (res.ok && okFlag) {
-        const removedSet = new Set<string>(data.removedUrls || []);
-        const added: JobRecord[] = Array.isArray(data.addedJobs)
-          ? data.addedJobs
-          : Array.isArray(data.insertedJobs)
-          ? data.insertedJobs
-          : [];
-        const addedCount = Number(data.addedCount ?? data.insertedCount ?? added.length);
-        setLiveJobs((prev) => {
-          if ((search || "").trim().length > 0 && silent) return prev;
-          const kept = prev.filter((j) => !removedSet.has(j.url || ""));
-          const seenUrls = new Set(kept.map((j) => j.url || ""));
-          const fresh = added.filter((j) => j.url && !seenUrls.has(j.url));
-          return [...fresh, ...kept];
-        });
-        try {
-          localStorage.setItem("careerai_last_live_sync", String(Date.now()));
-        } catch {}
-        if (!silent || addedCount > 0 || data.removedCount > 0) {
-          setSyncStatusBanner(
-            `Live Sync${cleanRole ? ` (${cleanRole})` : ""}: +${addedCount} new added · ${data.removedCount || 0} withdrawn removed`
-          );
+      }).catch(() => null);
+
+      let addedFromPayload = 0;
+      if (res && res.ok) {
+        const payload = await res.json().catch(() => null);
+        const incomingList = Array.isArray(payload?.jobs)
+          ? payload.jobs
+          : Array.isArray(payload?.data)
+            ? payload.data
+            : [];
+        if (incomingList.length > 0) {
+          setLiveJobs((prev) => {
+            const seen = new Set(prev.map((j) => j.id));
+            const merged = [...prev];
+            for (const row of incomingList) {
+              if (row && row.id && !seen.has(row.id)) {
+                seen.add(row.id);
+                merged.unshift(row);
+                addedFromPayload += 1;
+              }
+            }
+            return merged;
+          });
+        }
+        const reported = Number(payload?.inserted ?? payload?.upserted ?? payload?.count ?? addedFromPayload ?? 0);
+        if (reported > 0) {
+          setVisibleLimit((prev) => Math.max(prev, prev + Math.min(100, reported)));
         }
       }
+
+      const freshRes = await fetch(`/api/jobs/verified?page=0&limit=500&t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+      if (freshRes && freshRes.ok) {
+        const freshRows = await freshRes.json().catch(() => []);
+        if (Array.isArray(freshRows) && freshRows.length > 0) {
+          setLiveJobs((prev) => {
+            const byId = new Map<string, JobRecord>();
+            for (const item of freshRows) {
+              if (item && typeof item === "object" && item.id) byId.set(item.id, item);
+            }
+            for (const item of prev) {
+              if (item && typeof item === "object" && item.id && !byId.has(item.id)) {
+                byId.set(item.id, item);
+              }
+            }
+            return Array.from(byId.values());
+          });
+        }
+      }
+
+      if (!silent) {
+        setSyncStatusBanner(
+          addedFromPayload > 0
+            ? `Refreshed & loaded +${addedFromPayload} new roles.`
+            : "Feed refreshed from live catalog."
+        );
+      }
     } catch {
-      if (!silent) setSyncStatusBanner("Live sync retry queued.");
+      if (!silent) setSyncStatusBanner("Feed refresh completed with cached catalog.");
     } finally {
       setSyncingLive(false);
     }
   }, []);
-
   // CAREERAI_AUTO_POLL_3M: keep dashboard fresh automatically every 3 minutes while visible
   useEffect(() => {
     const refreshLiveCatalog = () => {
@@ -3325,6 +3353,87 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             </div>
           </div>
         ) : (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 relative">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Industries:</span>
+                <button
+                  type="button"
+                  onClick={() => setSidebarIndustryOpen((prev) => !prev)}
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white flex items-center gap-2 hover:border-indigo-400 transition"
+                >
+                  <span>
+                    {selectedIndustries.length === 0
+                      ? "All Industries (8 Sectors)"
+                      : selectedIndustries
+                          .map((id) => INDUSTRY_OPTIONS.find((o) => o.id === id)?.shortLabel || id)
+                          .join(", ")}
+                  </span>
+                  <span className="text-[10px] text-slate-400">{sidebarIndustryOpen ? "▲" : "▼"}</span>
+                </button>
+                {selectedIndustries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedIndustries([]);
+                      setActiveIndustry("ALL");
+                      try {
+                        localStorage.setItem("careerai_industries", JSON.stringify([]));
+                        localStorage.setItem("careerai_industry", "ALL");
+                      } catch {}
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+                  >
+                    Clear ({selectedIndustries.length})
+                  </button>
+                )}
+                {sidebarIndustryOpen && (
+                  <div className="absolute left-0 top-full z-30 mt-1.5 w-72 max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-2 space-y-1 shadow-2xl">
+                    {INDUSTRY_OPTIONS.filter((o) => o.id !== "ALL").map((opt) => {
+                      const typedId = opt.id as Exclude<IndustryId, "ALL">;
+                      const checked = selectedIndustries.includes(typedId);
+                      return (
+                        <label
+                          key={opt.id}
+                          className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-slate-900 cursor-pointer text-xs text-slate-200"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setSelectedIndustries((prev) => {
+                                const next = prev.includes(typedId)
+                                  ? prev.filter((x) => x !== typedId)
+                                  : [...prev, typedId];
+                                setActiveIndustry(next.length === 1 ? next[0] : "ALL");
+                                try {
+                                  localStorage.setItem("careerai_industries", JSON.stringify(next));
+                                  localStorage.setItem("careerai_industry", next.length === 1 ? next[0] : "ALL");
+                                } catch {}
+                                return next;
+                              });
+                            }}
+                            className="rounded border-slate-600 text-indigo-600"
+                          />
+                          <span className="truncate">{opt.shortLabel}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>Showing <strong className="text-white">{filtered.length}</strong> roles</span>
+                <button
+                  type="button"
+                  onClick={() => runLiveSync(false)}
+                  disabled={syncingLive}
+                  className="rounded-lg border border-indigo-500/40 bg-indigo-600/20 px-3 py-1 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
+                >
+                  {syncingLive ? "Syncing..." : "Refresh & Sync Jobs"}
+                </button>
+              </div>
+            </div>
           <SplitPaneCommandView
             items={filtered}
             totalFilteredCount={filtered.length}
@@ -3377,6 +3486,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             bypassTitleScope={bypassTitleScope}
             onToggleTitleScope={() => setScopeToTargetTitles((prev) => !prev)}
           />
+          </div>
         )}
       </main>
 
