@@ -39,7 +39,8 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { jobTitle, jobDescription, requiredSkills } = await req.json();
+    parsedBody = await req.json();
+    const { jobTitle, jobDescription, requiredSkills } = parsedBody;
 
     const [{ data: workHistory }, { data: userSkills }] = await Promise.all([
       supabase.from("work_experience").select("*").eq("user_id", user.id).order("start_date", { ascending: false }),

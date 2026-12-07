@@ -95,7 +95,7 @@ export default async function HomePage() {
               Companies
             </Link>
             <Link href="/search" className="font-semibold text-indigo-300 transition hover:text-white">
-              Advance Search
+              Advanced Search
             </Link>
             <Link href="/pricing" className="transition hover:text-white">
               Pricing
@@ -107,7 +107,7 @@ export default async function HomePage() {
               href="/search"
               className="rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-3 py-2 text-xs font-bold text-indigo-200 transition hover:bg-indigo-500/25 hover:text-white md:hidden"
             >
-              Advance Search
+              Advanced Search
             </Link>
             <Link
               href="/login"
@@ -170,7 +170,7 @@ export default async function HomePage() {
           </form>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-300">
             <Link href="/search" className="inline-flex items-center gap-2 rounded-xl border border-indigo-400/40 bg-indigo-500/20 px-4 py-2 font-bold text-indigo-200 shadow-xs transition hover:bg-indigo-500/30 hover:text-white">
-              <span>Advance Search</span>
+              <span>Advanced Search</span>
               <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -188,7 +188,7 @@ export default async function HomePage() {
               href="/search"
               className="inline-flex items-center gap-2 rounded-xl border border-indigo-400/40 bg-indigo-500/20 px-6 py-3.5 text-sm font-bold text-indigo-100 backdrop-blur-md transition hover:bg-indigo-500/30 hover:text-white"
             >
-              <span>Advance Search →</span>
+              <span>Advanced Search →</span>
             </Link>
             <Link
               href="/dashboard"

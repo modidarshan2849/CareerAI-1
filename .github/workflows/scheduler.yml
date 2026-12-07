@@ -12,6 +12,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
       - name: Trigger Job Ingestion (Offloaded to Plan B)
         run: echo "Job ingestion offloaded to .github/workflows/ingest-plan-b.yml"

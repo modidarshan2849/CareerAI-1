@@ -57,7 +57,7 @@ export default function robots(): MetadataRoute.Robots {
           "Claude-User",
           "Google-Extended",
         ],
-        allow: ["/", "/jobs/", "/companies/", "/roles/", "/locations/", "/salaries/", "/llms.txt"],
+        allow: publicAllow,
         disallow: ["/admin", "/api/", "/dashboard", "/preferences", "/profile/", "/applications"],
       },
     ],
