@@ -278,7 +278,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   { id: "VA_DMV", label: String(countryFilter || "").toUpperCase() === "GB" ? "UK Metro" : "Local / Target" },
                   { id: "REMOTE", label: String(countryFilter || "").toUpperCase() === "GB" ? "UK Remote" : "Remote" },
                 ] as const).map((z) => (
-                  <button key={z.id} type="button" onClick={() => setZone && setZone(z.id)} className={zone === z.id ? "rounded-lg bg-indigo-600 py-1.5 font-bold text-white" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"}>{z.label}</button>
+                  <button key={z.id} type="button" onClick={() => setZone && setZone(z.id)} className={zone === z.id ? "rounded-lg bg-slate-900 py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"}>{z.label}</button>
                 ))}
               </div>
             </div>
@@ -296,7 +296,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="font-bold text-slate-800">Minimum Fit Score</div>
               <div className="grid grid-cols-4 gap-1.5">
                 {[{ val: 0, label: "All" }, { val: 75, label: "75%+" }, { val: 85, label: "85%+" }, { val: 90, label: "90%+" }].map((s) => (
-                  <button key={s.val} type="button" onClick={() => setMinScore && setMinScore(s.val)} className={minScore === s.val ? "rounded-lg bg-emerald-700 py-1.5 font-bold text-white" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"}>{s.label}</button>
+                  <button key={s.val} type="button" onClick={() => setMinScore && setMinScore(s.val)} className={minScore === s.val ? "rounded-lg bg-slate-900 py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"}>{s.label}</button>
                 ))}
               </div>
             </div>
@@ -326,19 +326,19 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="font-bold text-slate-800">Freshness Window</div>
               <div className="grid grid-cols-3 gap-1.5">
                 {[{ id: "24H", label: "< 24h" }, { id: "48H", label: "< 48h" }, { id: "EXPIRING", label: "Closing" }].map((f) => (
-                  <button key={f.id} type="button" onClick={() => setFreshnessFilter && setFreshnessFilter((prev: string) => (prev === f.id ? "ALL" : f.id))} className={freshnessFilter === f.id ? "rounded-lg bg-emerald-700 py-1.5 font-bold text-white" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"}>{f.label}</button>
+                  <button key={f.id} type="button" onClick={() => setFreshnessFilter && setFreshnessFilter((prev: string) => (prev === f.id ? "ALL" : f.id))} className={freshnessFilter === f.id ? "rounded-lg bg-slate-900 py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"}>{f.label}</button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-2 border-t border-slate-200 pt-3 text-xs">
               <div className="font-bold text-slate-800">Eligibility &amp; Quality</div>
-              <button type="button" onClick={() => setFortune500Only && setFortune500Only((p) => !p)} className={fortune500Only ? "w-full text-left rounded-lg bg-amber-600 px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{fortune500Only ? "✓ Fortune 500 Only" : "Fortune 500 Only"}</button>
-              <button type="button" onClick={() => setHideGreenCard && setHideGreenCard((p) => !p)} className={hideGreenCard ? "w-full text-left rounded-lg bg-indigo-600 px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{String(countryFilter || "").toUpperCase() === "GB" ? (hideGreenCard ? "✓ Hiding UK Right-to-Work Only" : "Hide UK Right-to-Work Only") : String(countryFilter || "").toUpperCase() === "US" ? (hideGreenCard ? "✓ No GC / Citizen Req" : "No GC / Citizen Req") : (hideGreenCard ? "✓ No Work-Auth Restricted" : "No Work-Auth Restricted")}</button>
-              <button type="button" onClick={() => setHideMandatoryMasters && setHideMandatoryMasters((p) => !p)} className={hideMandatoryMasters ? "w-full text-left rounded-lg bg-indigo-600 px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{hideMandatoryMasters ? "✓ No Master's Required" : "No Master's Required"}</button>
+              <button type="button" onClick={() => setFortune500Only && setFortune500Only((p) => !p)} className={fortune500Only ? "w-full text-left rounded-lg bg-slate-900 px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{fortune500Only ? "✓ Fortune 500 Only" : "Fortune 500 Only"}</button>
+              <button type="button" onClick={() => setHideGreenCard && setHideGreenCard((p) => !p)} className={hideGreenCard ? "w-full text-left rounded-lg bg-slate-900 px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{String(countryFilter || "").toUpperCase() === "GB" ? (hideGreenCard ? "✓ Hiding UK Right-to-Work Only" : "Hide UK Right-to-Work Only") : String(countryFilter || "").toUpperCase() === "US" ? (hideGreenCard ? "✓ No GC / Citizen Req" : "No GC / Citizen Req") : (hideGreenCard ? "✓ No Work-Auth Restricted" : "No Work-Auth Restricted")}</button>
+              <button type="button" onClick={() => setHideMandatoryMasters && setHideMandatoryMasters((p) => !p)} className={hideMandatoryMasters ? "w-full text-left rounded-lg bg-slate-900 px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{hideMandatoryMasters ? "✓ No Master's Required" : "No Master's Required"}</button>
               <button type="button" onClick={() => setHideApplied && setHideApplied((p) => !p)} className={hideApplied ? "w-full text-left rounded-lg bg-slate-900 px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{hideApplied ? "✓ Hiding Applied Jobs" : "Hide Already Applied"}</button>
-              <button type="button" onClick={() => setShowExpiredJobs && setShowExpiredJobs((p) => !p)} className={showExpiredJobs ? "w-full text-left rounded-lg bg-amber-900 px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{showExpiredJobs ? "✓ Showing Expired Jobs" : "Include Expired Jobs"}</button>
-              <button type="button" onClick={() => onToggleTitleScope && onToggleTitleScope()} className={bypassTitleScope ? "w-full text-left rounded-lg bg-indigo-700 px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{bypassTitleScope ? "✓ All Roles (Unfiltered)" : "Show All Roles (Incl. New)"}</button>
+              <button type="button" onClick={() => setShowExpiredJobs && setShowExpiredJobs((p) => !p)} className={showExpiredJobs ? "w-full text-left rounded-lg bg-slate-900 px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{showExpiredJobs ? "✓ Showing Expired Jobs" : "Include Expired Jobs"}</button>
+              <button type="button" onClick={() => onToggleTitleScope && onToggleTitleScope()} className={bypassTitleScope ? "w-full text-left rounded-lg bg-slate-900 px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100"}>{bypassTitleScope ? "✓ All Roles (Unfiltered)" : "Show All Roles (Incl. New)"}</button>
             </div>
           </aside>
         )}
