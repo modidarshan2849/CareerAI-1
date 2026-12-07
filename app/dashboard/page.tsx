@@ -74,17 +74,34 @@ export default async function DashboardPage() {
         db: { schema: "public" }
       });
 
-      const { data, error } = await supabase
-        .from("verified_jobs")
-        .select(FAST_COLUMNS)
-        .eq("is_active", true)
-        .order("first_seen_at", { ascending: false, nullsFirst: false })
-        .range(0, 149);
-      if (error) {
-        console.error("Dashboard verified_jobs fetch error:", error.message);
-      } else if (Array.isArray(data)) {
-        initialJobs = data as unknown as JobRecord[];
+      const [usRes, gbRes] = await Promise.all([
+        supabase
+          .from("verified_jobs")
+          .select(FAST_COLUMNS)
+          .eq("is_active", true)
+          .eq("country_code", "US")
+          .order("first_seen_at", { ascending: false, nullsFirst: false })
+          .range(0, 999),
+        supabase
+          .from("verified_jobs")
+          .select(FAST_COLUMNS)
+          .eq("is_active", true)
+          .eq("country_code", "GB")
+          .order("first_seen_at", { ascending: false, nullsFirst: false })
+          .range(0, 299),
+      ]);
+      if (usRes.error) console.error("Dashboard US fetch error:", usRes.error.message);
+      if (gbRes.error) console.error("Dashboard GB fetch error:", gbRes.error.message);
+      const seenIds = new Set<string>();
+      const combined: JobRecord[] = [];
+      for (const row of [...(usRes.data || []), ...(gbRes.data || [])]) {
+        const id = String((row as any)?.id || "");
+        if (id && !seenIds.has(id)) {
+          seenIds.add(id);
+          combined.push(row as unknown as JobRecord);
+        }
       }
+      initialJobs = combined;
     } catch (err) {
       console.error("Dashboard SSR query failed:", err);
     }
