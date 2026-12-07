@@ -3355,7 +3355,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           </div>
         ) : (
           <div className="space-y-3">
-            <div data-frozen-industries-bar="true" className="sticky top-[132px] z-20 rounded-xl border border-slate-700/90 bg-slate-900/95 backdrop-blur-md shadow-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div data-frozen-industries-bar="true" className="sticky top-[132px] z-30 rounded-xl border border-slate-700/90 bg-slate-900/95 backdrop-blur-md shadow-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5 relative">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Industries:</span>
                 <button
