@@ -40,26 +40,26 @@ export const metadata: Metadata = {
     },
   },
   title: {
-    default: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
-    template: "CareerAI — Verified ATS Intelligence & Tailored Resumes | %s",
+    default: "CareerAI — Skip the Job Board Noise. Apply Directly to Verified Open Roles.",
+    template: "%s | CareerAI",
   },
   keywords: ["verified ATS jobs", "AI resume tailor", "data analyst jobs", "software engineer jobs", "US and UK jobs", "visa sponsorship jobs"],
   description:
-    "Discover verified, active roles straight from employer ATS feeds, evaluate true fit, and generate role-tailored resumes.",
+    "Skip the job board noise. Apply directly to verified open roles across the US and UK with real-time ATS intelligence, profile-fit scoring, and tailored resumes.",
   openGraph: {
     siteName: "CareerAI",
     type: "website",
     locale: "en_US",
     url: baseSiteUrl,
-    title: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
+    title: "CareerAI — Skip the Job Board Noise. Apply Directly to Verified Open Roles.",
     description:
-      "Discover verified, active roles straight from employer ATS feeds, evaluate true fit, and generate role-tailored resumes.",
+      "Skip the job board noise. Apply directly to verified open roles across the US and UK with real-time ATS intelligence, profile-fit scoring, and tailored resumes.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "CareerAI — Verified ATS Intelligence & Tailored Resumes",
+    title: "CareerAI — Skip the Job Board Noise. Apply Directly to Verified Open Roles.",
     description:
-      "Discover verified, active roles straight from employer ATS feeds, evaluate true fit, and generate role-tailored resumes.",
+      "Skip the job board noise. Apply directly to verified open roles across the US and UK with real-time ATS intelligence, profile-fit scoring, and tailored resumes.",
   },
 };
 
