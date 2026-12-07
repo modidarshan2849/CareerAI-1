@@ -89,6 +89,21 @@ export function localizeSalaryCurrency(
   return out;
 }
 
+export function repairSalaryRange(sal: string | null | undefined, desc?: string | null): string | null {
+  let raw = String(sal || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
+  if (!raw) return null;
+  const badUpperRe = /([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*[£$]?((?<![0-9.,])(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})(?![0-9.,kKmM]))(?:\.00)?\b/i;
+  if (badUpperRe.test(raw)) {
+    const descStr = String(desc || "").replace(/\s*[\r\n]+\s*/g, " ");
+    const rangeMatch = descStr.match(/([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)/i);
+    if (rangeMatch) {
+      return `${rangeMatch[1].trim()} - ${rangeMatch[2].trim()}`;
+    }
+    return raw.replace(badUpperRe, "$1+");
+  }
+  return raw;
+}
+
 export function extractOrFallbackSalary(
   currentSalary?: string | null,
   description?: string | null,
@@ -97,7 +112,7 @@ export function extractOrFallbackSalary(
 ): string {
   const country = detectJobCountry(location, countryCode);
   const sym = country === "UK" ? "£" : "$";
-  const existing = (currentSalary || "").trim();
+  const existing = (repairSalaryRange(currentSalary, description) || "").trim();
   if (existing && !/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none)$/i.test(existing)) {
     return existing;
   }
