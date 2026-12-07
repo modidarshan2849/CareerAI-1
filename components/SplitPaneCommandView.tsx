@@ -252,13 +252,17 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <label className="block font-bold text-slate-800">Country</label>
               <select
                 value={countryFilter}
-                onChange={(e) => setCountryFilter && setCountryFilter(e.target.value)}
+                onChange={(e) => {
+                  const nextC = e.target.value;
+                  if (setCountryFilter) setCountryFilter(nextC);
+                  if (nextC === "GB" && setWorkStatus && workStatus === "SPONSORSHIP_FRIENDLY") setWorkStatus("ALL");
+                }}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800"
               >
                 {[
-                  { value: "US", label: "United States" },
-                  { value: "GB", label: "United Kingdom" },
-                  // Plug in additional countries here later as needed (e.g. CA, IN, DE)
+                  { value: "ALL", label: "All Countries" },
+                  { value: "US", label: "United States ($)" },
+                  { value: "GB", label: "United Kingdom (£)" },
                 ].map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -270,7 +274,11 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             <div className="space-y-1.5 text-xs">
               <div className="font-bold text-slate-800">Target Zone</div>
               <div className="grid grid-cols-3 gap-1.5">
-                {([{ id: "ALL", label: "All US" }, { id: "VA_DMV", label: "Local / Target" }, { id: "REMOTE", label: "Remote" }] as const).map((z) => (
+                {([
+                  { id: "ALL", label: String(countryFilter || "").toUpperCase() === "GB" ? "All UK" : "All US" },
+                  { id: "VA_DMV", label: String(countryFilter || "").toUpperCase() === "GB" ? "UK Metro" : "Local / Target" },
+                  { id: "REMOTE", label: String(countryFilter || "").toUpperCase() === "GB" ? "UK Remote" : "Remote" },
+                ] as const).map((z) => (
                   <button key={z.id} type="button" onClick={() => setZone && setZone(z.id)} className={zone === z.id ? "rounded-lg bg-indigo-600 py-1.5 font-bold text-white" : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"}>{z.label}</button>
                 ))}
               </div>
@@ -297,6 +305,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Employment Type</label>
               <select value={jobTypeFilter} onChange={(e) => setJobTypeFilter && setJobTypeFilter(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800">
+                <option value="ALL">All Employment Types</option>
                 <option value="Full-time">Full-time</option>
                 <option value="Contract">Contract</option>
                 <option value="Part-time">Part-time</option>
@@ -307,9 +316,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Work Authorization</label>
               <select value={workStatus} onChange={(e) => setWorkStatus && setWorkStatus(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800">
-                {String(countryFilter || "").toUpperCase() !== "GB" && <option value="SPONSORSHIP_OK">Sponsorship Friendly</option>}<option value="GC_OR_CITIZEN_REQ">{String(countryFilter || "").toUpperCase() === "GB" ? "UK Right to Work / Citizenship" : String(countryFilter || "").toUpperCase() === "US" ? "GC / Citizen Required" : "Work Auth Restricted"}</option>
-                {String(countryFilter || "").toUpperCase() !== "GB" && <option value="OPT_CPT_OK">OPT / CPT OK</option>}
-                <option value="NO_REQ_STATED">No Restriction Stated</option>
+                <option value="ALL">{String(countryFilter || "").toUpperCase() === "GB" ? "All UK Work Statuses" : "All Work Statuses"}</option>
+                {String(countryFilter || "").toUpperCase() !== "GB" && <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly</option>}
+                <option value="GC_OR_CITIZEN_REQ">{String(countryFilter || "").toUpperCase() === "GB" ? "UK Right to Work / Citizenship" : String(countryFilter || "").toUpperCase() === "US" ? "GC / Citizen Required" : "Work Auth Restricted"}</option>
+                <option value="NOT_SPECIFIED">Not Specified</option>
               </select>
             </div>
 

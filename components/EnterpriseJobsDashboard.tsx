@@ -1994,13 +1994,16 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (yearsExpFilter === "8+" && yrs < 8) return false;
     }
 
-      if (zone !== "ALL" && dashCountryFilter !== "GB") {
+      if (zone !== "ALL") {
         const locStr = `${job.zone || ""} ${job.location || ""}`.toLowerCase();
-        if (
-          zone === "VA_DMV" &&
-          !/virginia|\bva\b|dmv|richmond|mclean|arlington|reston|norfolk|virginia beach|dc|maryland/i.test(locStr)
-        ) {
-          return false;
+        if (zone === "VA_DMV") {
+          if (dashCountryFilter === "GB") {
+            if (!/london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford/i.test(locStr)) {
+              return false;
+            }
+          } else if (!/virginia|\bva\b|dmv|richmond|mclean|arlington|reston|norfolk|virginia beach|dc|maryland/i.test(locStr)) {
+            return false;
+          }
         }
         if (zone === "REMOTE" && !job.is_remote && !/remote/i.test(`${locStr} ${job.work_mode || ""}`)) {
           return false;
