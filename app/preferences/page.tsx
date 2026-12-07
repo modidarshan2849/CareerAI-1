@@ -54,7 +54,8 @@ export default function PreferencesPage() {
   const [minSalary, setMinSalary] = useState(100000);
   const [location, setLocation] = useState("United States");
   const [country, setCountry] = useState<"US" | "GB">("US");
-  const [industry, setIndustry] = useState<IndustryId>("ALL");
+  const [selectedIndustries, setSelectedIndustries] = useState<Exclude<IndustryId, "ALL">[]>([]);
+  const [industryDropdownOpen, setIndustryDropdownOpen] = useState(false);
   const [jobType, setJobType] = useState("ALL");
   const [workStatus, setWorkStatus] = useState<string>("ALL");
   const [minScore, setMinScore] = useState(0);
@@ -95,8 +96,20 @@ export default function PreferencesPage() {
           if (Array.isArray(lp.target_locations) && lp.target_locations[0]) setLocation(lp.target_locations[0]);
           const savedCountry = localStorage.getItem("careerai_country") || lp.country;
           if (savedCountry === "GB" || savedCountry === "UK") setCountry("GB"); else setCountry("US");
-          const savedIndustry = localStorage.getItem("careerai_industry") || lp.industry;
-          if (savedIndustry) setIndustry(normalizeIndustryId(savedIndustry));
+          try {
+            const rawMulti = localStorage.getItem("careerai_industries");
+            const parsedMulti = rawMulti ? JSON.parse(rawMulti) : lp.industries;
+            if (Array.isArray(parsedMulti) && parsedMulti.length > 0) {
+              const validList = parsedMulti
+                .map((x: any) => normalizeIndustryId(String(x)))
+                .filter((id: IndustryId): id is Exclude<IndustryId, "ALL"> => id !== "ALL");
+              setSelectedIndustries(Array.from(new Set(validList)));
+            } else {
+              const savedSingle = localStorage.getItem("careerai_industry") || lp.industry;
+              const norm = normalizeIndustryId(savedSingle);
+              if (norm !== "ALL") setSelectedIndustries([norm]);
+            }
+          } catch {}
           if (lp.job_type) setJobType(lp.job_type);
           if (lp.work_status) setWorkStatus(normalizeWorkStatusValue(lp.work_status));
           if (typeof lp.min_score === "number") setMinScore(lp.min_score);
@@ -192,7 +205,8 @@ export default function PreferencesPage() {
       min_salary: minSalary,
       target_locations: [location],
           country,
-          industry,
+          industry: selectedIndustries.length === 1 ? selectedIndustries[0] : "ALL",
+          industries: selectedIndustries,
       job_type: jobType,
       work_status: normalizedStatus,
       min_score: minScore,
@@ -223,7 +237,7 @@ export default function PreferencesPage() {
           min_salary: minSalary,
           target_locations: [location],
           country,
-          industry,
+          industry: selectedIndustries.length === 1 ? selectedIndustries[0] : "ALL",
           work_status: normalizedStatus,
           hide_green_card: hideGreenCard,
         }),
@@ -326,36 +340,131 @@ export default function PreferencesPage() {
         <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-white">Target Industry Sector (Scoped to {country === "GB" ? "UK" : "US"})</h2>
+              <h2 className="text-base font-bold text-white">Target Industries (Multi-Select · {country === "GB" ? "UK" : "US"})</h2>
               <p className="text-xs text-slate-400">
-                Restrict your home feed and matches to a specific industry in {country === "GB" ? "United Kingdom" : "United States"}, or keep All Industries.
+                Select one or more industries from the dropdown to scope your {country === "GB" ? "UK" : "US"} feed, or leave empty for All Industries.
               </p>
             </div>
             <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-mono text-xs font-semibold text-emerald-200">
-              {INDUSTRY_OPTIONS.find((o) => o.id === industry)?.shortLabel || "All Industries"} · {country}
+              {selectedIndustries.length === 0
+                ? `All Industries · ${country}`
+                : `${selectedIndustries.length} Selected · ${country}`}
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-            {INDUSTRY_OPTIONS.map((opt) => {
-              const active = industry === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    setIndustry(opt.id);
-                    try { localStorage.setItem("careerai_industry", opt.id); } catch {}
-                  }}
-                  className={`rounded-xl border p-3 text-left transition ${active ? "border-emerald-400 bg-emerald-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
-                >
-                  <div className="text-xs font-bold">{opt.shortLabel}</div>
-                  <div className="mt-1 text-[11px] text-slate-400 line-clamp-1">{opt.sampleRoles.join(" · ")}</div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
 
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIndustryDropdownOpen((prev) => !prev)}
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-left text-sm text-white flex items-center justify-between hover:border-indigo-400 transition"
+            >
+              <span>
+                {selectedIndustries.length === 0
+                  ? "Select industries (All Industries active)..."
+                  : selectedIndustries
+                      .map((id) => INDUSTRY_OPTIONS.find((o) => o.id === id)?.shortLabel || id)
+                      .join(", ")}
+              </span>
+              <span className="text-xs text-slate-400">{industryDropdownOpen ? "▲" : "▼"}</span>
+            </button>
+
+            {industryDropdownOpen && (
+              <div className="mt-2 rounded-xl border border-slate-700 bg-slate-950 p-2 space-y-1 shadow-xl">
+                <div className="flex items-center justify-between px-2 py-1 border-b border-slate-800 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allIds = INDUSTRY_OPTIONS.filter((o) => o.id !== "ALL").map(
+                        (o) => o.id as Exclude<IndustryId, "ALL">
+                      );
+                      setSelectedIndustries(allIds);
+                      try {
+                        localStorage.setItem("careerai_industries", JSON.stringify(allIds));
+                        localStorage.setItem("careerai_industry", "ALL");
+                      } catch {}
+                    }}
+                    className="text-indigo-300 hover:underline font-semibold"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedIndustries([]);
+                      try {
+                        localStorage.setItem("careerai_industries", JSON.stringify([]));
+                        localStorage.setItem("careerai_industry", "ALL");
+                      } catch {}
+                    }}
+                    className="text-slate-400 hover:text-white"
+                  >
+                    Clear (All Industries)
+                  </button>
+                </div>
+
+                {INDUSTRY_OPTIONS.filter((o) => o.id !== "ALL").map((opt) => {
+                  const typedId = opt.id as Exclude<IndustryId, "ALL">;
+                  const checked = selectedIndustries.includes(typedId);
+                  return (
+                    <label
+                      key={opt.id}
+                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-slate-900 cursor-pointer text-xs"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setSelectedIndustries((prev) => {
+                            const next = prev.includes(typedId)
+                              ? prev.filter((x) => x !== typedId)
+                              : [...prev, typedId];
+                            try {
+                              localStorage.setItem("careerai_industries", JSON.stringify(next));
+                              localStorage.setItem("careerai_industry", next.length === 1 ? next[0] : "ALL");
+                            } catch {}
+                            return next;
+                          });
+                        }}
+                        className="mt-0.5 rounded border-slate-600 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <div>
+                        <div className="font-semibold text-white">{opt.shortLabel}</div>
+                        <div className="text-[11px] text-slate-400">{opt.sampleRoles.join(" · ")}</div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {selectedIndustries.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {selectedIndustries.map((id) => {
+                const label = INDUSTRY_OPTIONS.find((o) => o.id === id)?.shortLabel || id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedIndustries((prev) => {
+                        const next = prev.filter((x) => x !== id);
+                        try {
+                          localStorage.setItem("careerai_industries", JSON.stringify(next));
+                          localStorage.setItem("careerai_industry", next.length === 1 ? next[0] : "ALL");
+                        } catch {}
+                        return next;
+                      });
+                    }}
+                    className="rounded-full bg-indigo-500/20 border border-indigo-400/40 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/30"
+                  >
+                    {label} ×
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
         <form onSubmit={handleSave} className="space-y-6">
           <div className="p-6 bg-white border-2 border-indigo-200 rounded-2xl shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
