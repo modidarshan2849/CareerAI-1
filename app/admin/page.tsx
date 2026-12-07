@@ -246,9 +246,9 @@ export default function AdminCommandCenterPage() {
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">26-Gate Autonomous Quality, Edge HTTP, AI, Billing, Funnel &amp; &lt;=5m SLA Matrix</h2>
+                    <h2 className="text-sm font-bold text-white">30-Gate Autonomous Quality, Edge HTTP, AI, Billing, Funnel &amp; &lt;=5m SLA Matrix</h2>
                     <p className="text-xs text-slate-400">
-                      Autonomous verification &amp; &lt;=5-minute Red-to-Green self-repair across all 26 gates (G1–G26) with incident recovery timestamps
+                      Autonomous verification &amp; &lt;=5-minute Red-to-Green self-repair across all 30 gates (G1–G30) with incident recovery timestamps
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -397,7 +397,7 @@ export default function AdminCommandCenterPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300">
-                            item.category === "API_QUOTA_ALERT" ? "API QUOTA 85%+ ALERT" : "EXTERNAL LAUNCH STEP"
+                            {item.category === "API_QUOTA_ALERT" ? (item.status?.includes("RED") ? "RED · KEY EXHAUSTED" : "AMBER · QUOTA 85%+") : "EXTERNAL LAUNCH STEP"}
                           </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${

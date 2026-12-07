@@ -846,6 +846,71 @@ export async function GET(request: Request) {
     },
   ];
 
+  const keyPlaybooks: Record<string, { secret: string; green: string; amber: string; red: string }> = {
+    serper: {
+      secret: "SERPER_API_KEY",
+      green: "No action (inside 2,500 lifetime credits)",
+      amber: "Create new Serper account key -> npx wrangler secret put SERPER_API_KEY",
+      red: "Stopped (0 left); falls back to SerpApi + $0 ATS. Rotate SERPER_API_KEY to restore",
+    },
+    jsearch: {
+      secret: "JSEARCH_API_KEY",
+      green: "No action (resets 1st of month)",
+      amber: "Rotate RapidAPI key (npx wrangler secret put JSEARCH_API_KEY) or wait for 1st reset",
+      red: "Stopped until 1st of month; $0 ATS + USAJOBS cover feed. Rotate key for immediate lift",
+    },
+    serpapi: {
+      secret: "SERPAPI_KEY",
+      green: "No action (standby fallback credits)",
+      amber: "Create new SerpApi key -> npx wrangler secret put SERPAPI_KEY",
+      red: "Stopped (0 credits); Serper + $0 ATS handle discovery. Rotate SERPAPI_KEY",
+    },
+    gemini: {
+      secret: "GEMINI_API_KEY",
+      green: "No action (primary AI tailoring & embeddings)",
+      amber: "Rotate AI Studio key (npx wrangler secret put GEMINI_API_KEY) or enable billing",
+      red: "Stopped; auto-fails over to AWS Bedrock / Anthropic. Rotate GEMINI_API_KEY",
+    },
+    bedrock: {
+      secret: "AWS_ACCESS_KEY_ID",
+      green: "No action (Bedrock Claude/Titan fallback active)",
+      amber: "Verify AWS Bedrock IAM quota / billing threshold in AWS Console",
+      red: "Stopped; Gemini & Anthropic handle AI calls. Check AWS IAM / Bedrock limits",
+    },
+    supabase: {
+      secret: "SUPABASE_SERVICE_ROLE_KEY",
+      green: "No action (30d log pruning keeps DB lean)",
+      amber: "Review Supabase Dashboard -> Usage; upgrade to Pro ($25/mo) before surge",
+      red: "DB rate-limited; upgrade Supabase plan immediately in Supabase Dashboard",
+    },
+    usajobs: {
+      secret: "USAJOBS_API_KEY",
+      green: "No action ($0 federal jobs feed)",
+      amber: "Reduce cron frequency or renew API key at developer.usajobs.gov",
+      red: "Stopped; commercial ATS feeds continue. Renew USAJOBS_API_KEY",
+    },
+    anthropic: {
+      secret: "ANTHROPIC_API_KEY",
+      green: "No action (secondary AI failover)",
+      amber: "Top up Anthropic Console credits or rotate ANTHROPIC_API_KEY",
+      red: "Stopped; Gemini & Bedrock handle AI requests. Top up Anthropic credits",
+    },
+    stripe: {
+      secret: "STRIPE_SECRET_KEY",
+      green: "No action ($0 billing API)",
+      amber: "Check Stripe Dashboard -> Developers -> Webhooks for retries",
+      red: "Verify STRIPE_SECRET_KEY & STRIPE_WEBHOOK_SECRET in Cloudflare secrets",
+    },
+  };
+
+  for (const qItem of apiTrialAndQuotaActions || []) {
+    const pb = keyPlaybooks[qItem.provider];
+    if (pb) {
+      (qItem as any).playbook = pb;
+      (qItem as any).secretName = pb.secret;
+    }
+  }
+
   // Dynamic API Quota Escalation: inject into Action Queue ONLY when a provider hits >= 85% consumed (<= 15% remaining)
   const quotaEnvMap: Record<string, string> = {
     serper: "SERPER_API_KEY",
@@ -865,9 +930,9 @@ export async function GET(request: Request) {
         category: "API_QUOTA_ALERT",
         priority: usedPct >= 95 ? "HIGH" : "MEDIUM",
         title: `Rotate / Top Up ${qItem.label} (${qItem.remainingPct}% Remaining)`,
-        status: usedPct >= 95 ? "Near Limit (Failover Active)" : "85%+ Consumed",
+        status: usedPct >= 100 ? "RED · Stopped (0% Left)" : "AMBER · 85%+ Consumed",
         reason: `${qItem.remaining.toLocaleString()} of ${qItem.limit.toLocaleString()} units left. $0 direct ATS & fallback lanes remain active automatically.`,
-        howToComplete: `Generate new free/paid key -> run: npx wrangler secret put ${envVar} (auto-clears once rotated)`,
+        howToComplete: usedPct >= 100 ? (keyPlaybooks[qItem.provider]?.red || `Rotate ${envVar} immediately via npx wrangler secret put ${envVar}`) : (keyPlaybooks[qItem.provider]?.amber || `Rotate ${envVar} via npx wrangler secret put ${envVar}`),
       });
     }
   }
