@@ -79,7 +79,7 @@ export default async function DashboardPage() {
           .from("verified_jobs")
           .select(FAST_COLUMNS)
           .eq("is_active", true)
-          .eq("country_code", "US")
+          .or("country_code.eq.US,country_code.eq.USA,country_code.is.null")
           .order("first_seen_at", { ascending: false, nullsFirst: false })
           .range(0, 999),
         supabase

@@ -959,6 +959,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     return [];
   });
   const [sidebarIndustryOpen, setSidebarIndustryOpen] = useState(false);
+  const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(true);
   const [liveJobs, setLiveJobs] = useState<JobRecord[]>(initialJobs || []);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
   const [syncStatusBanner, setSyncStatusBanner] = useState<string | null>(null);
@@ -3354,7 +3355,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="sticky top-0 z-30 rounded-xl border border-slate-700/90 bg-slate-900/95 backdrop-blur-md shadow-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5 relative">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Industries:</span>
                 <button
@@ -3423,6 +3424,14 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 )}
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-400">
+                <button
+                  type="button"
+                  onClick={() => setBypassTitleGate((prev) => !prev)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${bypassTitleGate ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-slate-700 bg-slate-800 text-slate-300"}`}
+                  title="Toggle between all industry roles and strict resume title matching"
+                >
+                  {bypassTitleGate ? "Scope: All Industry Roles" : "Scope: Title-Matched Only"}
+                </button>
                 <span>Showing <strong className="text-white">{filtered.length}</strong> roles</span>
                 <button
                   type="button"
