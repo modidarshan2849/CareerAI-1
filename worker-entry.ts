@@ -41,6 +41,7 @@ export default {
           new Request(`https://careerai.internal${path}`, {
             method,
             headers: internalHeaders,
+            signal: AbortSignal.timeout(12000),
           }),
           env,
           ctx
