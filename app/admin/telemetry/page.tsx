@@ -32,6 +32,19 @@ interface TelemetryPayload {
   }>;
 }
 
+async function parseJsonSafe(res: Response): Promise<any> {
+  const text = await res.text();
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.startsWith("<")) {
+    return { error: `HTTP ${res.status} — Server returned HTML instead of JSON. Refresh or sign in again.` };
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return { error: `HTTP ${res.status} — Invalid JSON response from server.` };
+  }
+}
+
 export default function AdminTelemetryPage() {
   const supabase = useMemo(() => createClient(supabaseUrl, supabaseAnonKey), []);
   const [data, setData] = useState<TelemetryPayload | null>(null);
@@ -55,7 +68,7 @@ export default function AdminTelemetryPage() {
         const res = await fetch("/api/admin/telemetry", {
           headers: { Authorization: `Bearer ${token}` }
         });
-        const json = await res.json();
+        const json = await parseJsonSafe(res);
         if (!res.ok) {
           setError(json.error || "Access denied.");
         } else {

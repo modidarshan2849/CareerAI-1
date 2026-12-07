@@ -4,6 +4,19 @@ import { PredictiveCostTab } from "@/components/admin/PredictiveCostTab";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
+async function parseJsonSafe(res: Response): Promise<any> {
+  const text = await res.text();
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.startsWith("<")) {
+    return { error: `HTTP ${res.status} — Server returned HTML instead of JSON. Refresh or sign in again.` };
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return { error: `HTTP ${res.status} — Invalid JSON response from server.` };
+  }
+}
+
 export default function AdminCommandCenterPage() {
   const [autoGatingArmed, setAutoGatingArmed] = React.useState<boolean>(true);
   const [healingAllGates, setHealingAllGates] = useState<boolean>(false);
@@ -31,7 +44,7 @@ export default function AdminCommandCenterPage() {
         cache: "no-store",
         headers: { Authorization: "Bearer " + token },
       });
-      const json = await res.json();
+      const json = await parseJsonSafe(res);
       if (!res.ok) setError(json.error || "Failed to load admin overview.");
       else setData(json);
     } catch (e: any) {
@@ -44,8 +57,16 @@ export default function AdminCommandCenterPage() {
     setIngesting(true);
     setIngestResult(null);
     try {
-      const res = await fetch("/api/cron/ingest");
-      const j = await res.json();
+      const rawSess = typeof window !== "undefined" ? (localStorage.getItem("sb-auth-token") || Object.keys(localStorage).find(k => k.includes("auth-token"))) : null;
+      let token = "";
+      if (rawSess && typeof window !== "undefined") {
+        try {
+          const parsed = JSON.parse(rawSess.startsWith("{") ? rawSess : (localStorage.getItem(rawSess) || "{}"));
+          token = parsed?.access_token || parsed?.currentSession?.access_token || "";
+        } catch {}
+      }
+      const res = await fetch("/api/cron/ingest", token ? { headers: { Authorization: "Bearer " + token } } : undefined);
+      const j = await parseJsonSafe(res);
       setIngestResult(
         j.ok
           ? `Scanned ${(j.boardsScanned || []).join(", ")} — Inserted ${j.insertedCount} new jobs (${j.durationMs}ms)`
