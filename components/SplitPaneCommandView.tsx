@@ -16,6 +16,7 @@ function formatJobSalaryRaw(raw: any, job: any): string {
   const badUpperRe = new RegExp("([£$][\\d,]+(?:\\.\\d+)?(?:\\s*[kK])?)\\s*(?:[-–—]|to)\\s*[£$]?((?<![0-9.,])(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})(?![0-9.,kKmM]))(?:\\.00)?\\b", "gi");
   let out = s.replace(isUk ? /\$/g : /£/g, sym).replace(badUpperRe, "$1+");
   if (/^\d/.test(out)) out = sym + out;
+  out = out.replace(/\s*(?:[-–—]|to)\s*[£$]?3(?:\.00)?\b/gi, "+");
   return /^[£$]0\s*-\s*[£$]0$/.test(out) ? "Salary Not Disclosed" : out;
 }
 
