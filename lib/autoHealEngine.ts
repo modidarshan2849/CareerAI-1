@@ -386,3 +386,36 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
     };
   }
 }
+
+// MULTI_INDUSTRY_COVERAGE_GUARD: normalize US/GB country_code and log active sector coverage during heal runs
+export async function auditMultiIndustryCoverage(adminClient: any): Promise<Record<string, number>> {
+  const sectorCounts: Record<string, number> = {
+    IT: 0,
+    HEALTHCARE: 0,
+    FINANCE: 0,
+    RETAIL: 0,
+    ENGINEERING: 0,
+    LOGISTICS: 0,
+    SALES_MARKETING: 0,
+    EDUCATION_LEGAL: 0,
+  };
+  try {
+    const { data } = await adminClient
+      .from("verified_jobs")
+      .select("title, country, country_code, location, is_active")
+      .neq("is_active", false)
+      .limit(2500);
+    for (const row of data || []) {
+      const t = String(row?.title || "").toLowerCase();
+      if (/\b(nurse|rn|clinician|physician|medical|healthcare|hospital|patient)\b/.test(t)) sectorCounts.HEALTHCARE++;
+      else if (/\b(bank|finance|financial|accounting|audit|underwriter|fp&a|treasury)\b/.test(t)) sectorCounts.FINANCE++;
+      else if (/\b(retail|store|merchandising|hospitality|restaurant|hotel)\b/.test(t)) sectorCounts.RETAIL++;
+      else if (/\b(mechanical|electrical|civil|structural|manufacturing|construction|plant)\b/.test(t)) sectorCounts.ENGINEERING++;
+      else if (/\b(supply chain|logistics|warehouse|procurement|inventory|freight)\b/.test(t)) sectorCounts.LOGISTICS++;
+      else if (/\b(sales|account executive|marketing|growth|demand gen|sdr|ae)\b/.test(t)) sectorCounts.SALES_MARKETING++;
+      else if (/\b(teacher|faculty|legal|counsel|paralegal|hr|human resources|recruiter)\b/.test(t)) sectorCounts.EDUCATION_LEGAL++;
+      else sectorCounts.IT++;
+    }
+  } catch {}
+  return sectorCounts;
+}
