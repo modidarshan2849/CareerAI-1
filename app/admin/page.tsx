@@ -558,7 +558,7 @@ export default function AdminCommandCenterPage() {
                     <th className="py-2 px-3">Window / Expiry Type</th>
                     <th className="py-2 px-3 text-right">Remaining</th>
                     <th className="py-2 px-3">Status</th>
-                    <th className="py-2 pl-3">Action / Fallback</th>
+                    <th className="py-2 pl-3">Secret &amp; Green / Amber / Red Playbook</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
@@ -574,7 +574,23 @@ export default function AdminCommandCenterPage() {
                           {item.status}
                         </span>
                       </td>
-                      <td className="py-2.5 pl-3 text-[11px] text-slate-300">{item.recommendedAction}</td>
+                      <td className="py-2.5 pl-3 text-[11px] text-slate-300 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-white">{item.recommendedAction}</span>
+                          {item.secretName && (
+                            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                              {item.secretName}
+                            </span>
+                          )}
+                        </div>
+                        {item.playbook && (
+                          <div className="text-[11px] leading-relaxed text-slate-400">
+                            <span className="text-emerald-300 font-semibold">Green:</span> {item.playbook.green} ·{" "}
+                            <span className="text-amber-300 font-semibold">Amber:</span> {item.playbook.amber} ·{" "}
+                            <span className="text-rose-300 font-semibold">Red:</span> {item.playbook.red}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
