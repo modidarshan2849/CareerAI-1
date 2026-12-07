@@ -537,7 +537,7 @@ export async function GET(request: Request) {
   const elevenGateMatrix = [
     { gate: "G1", name: "Valid Company & Title", layer: "Hygiene + Validator", progressPct: 100, status: "Automated (100%)", trackedIn: "lib/jobValidator.ts · api_usage_logs", metric: `${loopTelemetry.gateFixed} normalized (24h)` },
     { gate: "G2", name: "Direct Employer / ATS URL", layer: "URL Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "isDirectJobLandingUrl · sync-jobs", metric: `${loopTelemetry.gateDeactivated} blocked (24h)` },
-    { gate: "G3", name: "Target / US Geo Gating", layer: "Geo Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "verified_jobs geo filter · overview", metric: `${(activeJobsRes.count || 0).toLocaleString()} US active` },
+    { gate: "G3", name: "Target / US Geo Gating", layer: "Geo Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "verified_jobs geo filter · overview", metric: `${(activeJobsRes.count || 0).toLocaleString()} total active` },
     { gate: "G4", name: "Salary, Mode & Visa Norm.", layer: "Metadata Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "sanitizeAndValidateJob · jobHygiene.ts", metric: `${(salaryJobsRes.count || 0).toLocaleString()} with salary` },
     { gate: "G5", name: "Substantive Description", layer: "Content Gate", progressPct: 99, status: "Automated (99%)", trackedIn: "SYNTHETIC_DESC_RX · jobValidator.ts", metric: `${(activeJobsRes.count || 0).toLocaleString()} verified` },
     { gate: "G6", name: "Live ATS Status & Expiry", layer: "Liveness Gate", healthy: (activeJobsRes.count || 0) > 0, progressPct: 99, status: "Automated (99%)", trackedIn: "verifyLiveJobStatus · /apply/[id]", metric: `${loopTelemetry.staleExpired} closed (24h)` },
@@ -615,7 +615,7 @@ export async function GET(request: Request) {
             endpoint: `auto-heal:triggered|unhealthy:${unhealthyGateCount}`,
             units_used: unhealthyGateCount,
       c2c3Status: {
-        c2CronTelemetry: "Active (*/5m Worker + heal-gates heartbeat)",
+        c2CronTelemetry: "Active (8-lane */5m Worker + heal-gates)",
         c3SeoPruning: "Active (noindex < 3 roles + exact hub counts)",
         g16AtsResumeGate: "Active (19/19 gates healthy)",
       },
