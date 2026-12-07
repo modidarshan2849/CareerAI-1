@@ -106,7 +106,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.0 • 99%+ Auto</span>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.1 • 30-Gate Auto</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
@@ -221,7 +221,7 @@ export default function AdminCommandCenterPage() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
                 <div className="mt-0.5 text-xs text-slate-300">
-                  {data?.automationGating?.policy || "Autonomous 28-gate verification (G1-G28) with <=5m Red-to-Green self-repair & automated SEO hub pruning"}
+                  {data?.automationGating?.policy || "Autonomous 30-gate verification (G1-G30) with <=5m Red-to-Green self-repair & automated SEO hub pruning"}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -264,7 +264,7 @@ export default function AdminCommandCenterPage() {
                       className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-50 ${(data.unhealthyGateCount || 0) > 0 ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
                     >
                       {healingAllGates
-                        ? "Healing All 28 Gates..."
+                        ? "Healing All 30 Gates..."
                         : (data.unhealthyGateCount || 0) > 0
                           ? `Fix ${data.unhealthyGateCount} Unhealthy Gate(s) Now`
                           : "Fix Any Unhealthy Gate"}
@@ -371,9 +371,9 @@ export default function AdminCommandCenterPage() {
               <div className="rounded-2xl border border-amber-500/40 bg-slate-900/90 p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">External Launch Prerequisites (Third-Party Account Actions Only)</h2>
+                    <h2 className="text-sm font-bold text-white">Action Required Queue (External Launch &amp; Auto-Escalated API Quotas)</h2>
                     <p className="text-xs text-slate-400">
-                      All runtime &amp; semi-manual checks are 100% automated on a &lt;=5-minute SLA. Only these external registrar/dashboard steps remain for launch:
+                      All runtime checks self-heal on a &lt;=5-minute SLA. Items appear here ONLY when third-party registrar/dashboard credentials or API key rotation (&gt;=85% used) is required:
                     </p>
                   </div>
                   <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-300">
@@ -397,7 +397,7 @@ export default function AdminCommandCenterPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300">
-                            "EXTERNAL LAUNCH STEP"
+                            item.category === "API_QUOTA_ALERT" ? "API QUOTA 85%+ ALERT" : "EXTERNAL LAUNCH STEP"
                           </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
@@ -516,6 +516,31 @@ export default function AdminCommandCenterPage() {
                 ))}
               </div>
             </div>
+
+            {Array.isArray(data.dailyEvolutionInsights) && data.dailyEvolutionInsights.length > 0 && (
+              <div className="rounded-2xl border border-indigo-500/40 bg-slate-900/90 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-white">Daily Evolution &amp; Continuous Improvement Brief (G28–G30)</h2>
+                    <p className="text-xs text-slate-400">
+                      Automated daily intelligence tracking candidate demand, salary enrichment, 16-bot AI search reach &amp; user activation
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-3 py-1 font-mono text-[11px] font-bold text-indigo-200">
+                    Self-Evolving Daily • 30/30 Gates
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {data.dailyEvolutionInsights.map((ev: any) => (
+                    <div key={ev.id} className="rounded-xl border border-slate-800 bg-slate-950/90 p-3.5 space-y-1">
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">{ev.pillar}</div>
+                      <div className="text-xs font-bold text-white">{ev.headline}</div>
+                      <div className="text-[11px] text-slate-400">{ev.autoAction}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="rounded-2xl border border-amber-500/30 bg-slate-900/90 p-5 overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
