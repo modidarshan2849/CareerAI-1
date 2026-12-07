@@ -3046,6 +3046,76 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               </div>
 
               <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block font-bold text-slate-700">Target Industries (Multi-Select)</label>
+                  {selectedIndustries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedIndustries([]);
+                        setActiveIndustry("ALL");
+                        try {
+                          localStorage.setItem("careerai_industries", JSON.stringify([]));
+                          localStorage.setItem("careerai_industry", "ALL");
+                        } catch {}
+                      }}
+                      className="text-[11px] font-bold text-indigo-600 hover:underline"
+                    >
+                      Clear ({selectedIndustries.length})
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSidebarIndustryOpen((prev) => !prev)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-xs font-medium text-slate-900 flex items-center justify-between hover:border-indigo-500 transition"
+                >
+                  <span className="truncate">
+                    {selectedIndustries.length === 0
+                      ? "All Industries"
+                      : selectedIndustries
+                          .map((id) => INDUSTRY_OPTIONS.find((o) => o.id === id)?.shortLabel || id)
+                          .join(", ")}
+                  </span>
+                  <span className="text-[10px] text-slate-500 ml-2">{sidebarIndustryOpen ? "▲" : "▼"}</span>
+                </button>
+                {sidebarIndustryOpen && (
+                  <div className="mt-1.5 max-h-56 overflow-y-auto rounded-lg border border-slate-300 bg-white p-1.5 space-y-1 shadow-md">
+                    {INDUSTRY_OPTIONS.filter((o) => o.id !== "ALL").map((opt) => {
+                      const typedId = opt.id as Exclude<IndustryId, "ALL">;
+                      const checked = selectedIndustries.includes(typedId);
+                      return (
+                        <label
+                          key={opt.id}
+                          className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-100 cursor-pointer text-xs text-slate-800"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setSelectedIndustries((prev) => {
+                                const next = prev.includes(typedId)
+                                  ? prev.filter((x) => x !== typedId)
+                                  : [...prev, typedId];
+                                setActiveIndustry(next.length === 1 ? next[0] : "ALL");
+                                try {
+                                  localStorage.setItem("careerai_industries", JSON.stringify(next));
+                                  localStorage.setItem("careerai_industry", next.length === 1 ? next[0] : "ALL");
+                                } catch {}
+                                return next;
+                              });
+                            }}
+                            className="rounded border-slate-400 text-indigo-600"
+                          />
+                          <span className="truncate">{opt.shortLabel}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div>
                 <label className="block font-bold text-slate-700 mb-1.5">Minimum Base Salary Floor</label>
                 <select
                   value={minSalaryFloor}
