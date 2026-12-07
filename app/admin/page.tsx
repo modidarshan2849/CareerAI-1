@@ -28,6 +28,7 @@ export default function AdminCommandCenterPage() {
         return;
       }
       const res = await fetch("/api/admin/overview", {
+        cache: "no-store",
         headers: { Authorization: "Bearer " + token },
       });
       const json = await res.json();
