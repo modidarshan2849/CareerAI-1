@@ -251,7 +251,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Country</label>
               <select
-                value={countryFilter}
+                value={countryFilter === "GB" ? "GB" : "US"}
                 onChange={(e) => {
                   const nextC = e.target.value;
                   if (setCountryFilter) setCountryFilter(nextC);
@@ -260,7 +260,6 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800"
               >
                 {[
-                  { value: "ALL", label: "All Countries" },
                   { value: "US", label: "United States ($)" },
                   { value: "GB", label: "United Kingdom (£)" },
                 ].map((opt) => (
@@ -378,7 +377,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                         <h3 className="mt-0.5 text-sm font-bold leading-snug text-slate-900 line-clamp-2">{job.title}</h3>
                         <p className="mt-1 text-xs text-slate-600 truncate">{job.location || "United States"} &middot; {resolveWorkMode(job)}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-mono font-semibold text-emerald-700">{salaryText}</span>
+                          <span className={/not disclosed|not listed/i.test(salaryText) ? "text-[11px] font-medium text-slate-400" : "font-mono font-semibold text-emerald-700"}>{salaryText}</span>
                           {addedStamp && <span className="text-[11px] text-slate-500">Added {addedStamp}</span>}
                           {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString()} views</span>}
                         </div>
@@ -411,13 +410,14 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                     {currentDetail.job.is_active === false && <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">Expired</span>}
                     <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
                     <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveJobType(currentDetail.job) === "Not Specified" ? (/intern/i.test(currentDetail.job.title || "") ? "Internship" : /contract/i.test(currentDetail.job.title || "") ? "Contract" : "Full-time") : resolveJobType(currentDetail.job)}</span>
+                    {currentDetail.fit.workStatus === "GC_OR_CITIZEN_REQ" && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{currentDetail.fit.workStatusText}</span>}
                     {formatReqBadge(currentDetail.job.req_id) && <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">{formatReqBadge(currentDetail.job.req_id)}</span>}
                   </div>
                   <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">{currentDetail.job.title}</h2>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
                     <span>{currentDetail.job.location || "United States"}</span>
                     <span className="text-slate-300">&bull;</span>
-                    <span className="font-mono font-bold text-emerald-700">{resolvedSalary}</span>
+                    <span className={/not disclosed|not listed/i.test(resolvedSalary) ? "text-xs font-medium text-slate-500" : "font-mono font-bold text-emerald-700"}>{resolvedSalary}</span>
                   </div>
                 </div>
 
