@@ -20,7 +20,6 @@ const COMPACT_SNAPSHOT_COLS = [
   "first_seen_at",
   "country_code",
   "state",
-  "city",
   "job_type",
   "country",
 ].join(",");

@@ -180,3 +180,12 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(dCode.includes("freshestSeen"), "deduplicateJobRows must preserve freshest first_seen_at across merged duplicates");
   console.log("DEDUP_PRESERVES_FRESHEST_FIRST_SEEN_GATE: PASS");
 })();
+
+// Automated regression lock: COMPACT_SNAPSHOT_COLS must not query non-existent columns like city
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const wCode = fs.readFileSync("worker-entry.ts", "utf8");
+  assert(!wCode.includes("\"city\""), "worker-entry COMPACT_SNAPSHOT_COLS must not include non-existent city column");
+  console.log("COMPACT_COLS_VALID_GATE: PASS");
+})();
