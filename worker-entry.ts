@@ -1,6 +1,29 @@
 // @ts-ignore - generated at build time by opennextjs-cloudflare
 import openNextWorker from "./.open-next/worker.js";
 import { writeJobsFailoverSnapshot } from "./lib/jobsFailoverLane";
+import { deduplicateJobRows, type DeduplicableJob } from "./lib/jobDeduplication";
+import { classifyJobIndustry } from "./lib/industryTaxonomy";
+
+const COMPACT_SNAPSHOT_COLS = [
+  "id",
+  "req_id",
+  "title",
+  "company",
+  "location",
+  "url",
+  "is_remote",
+  "work_mode",
+  "sponsorship_status",
+  "salary_range",
+  "source",
+  "is_active",
+  "first_seen_at",
+  "country_code",
+  "state",
+  "city",
+  "job_type",
+  "country",
+].join(",");
 
 export default {
   async fetch(request: Request, env: any, ctx: { waitUntil(p: Promise<any>): void }) {
@@ -58,27 +81,47 @@ export default {
     };
 
     const refreshFailoverSnapshotLane = async () => {
+      // Refresh KV snapshot every 15m even when public Supabase reads are disabled (DISABLE_SUPABASE_READS=true)
+      if (minute % 15 !== 0) return;
       try {
         (globalThis as any).__env = { ...((globalThis as any).__env || {}), ...(env || {}) };
-        const supaOff = /^(true|1|yes)$/i.test(String(env?.DISABLE_SUPABASE_READS || "").trim()) || /^(off|disabled|none)$/i.test(String(env?.SUPABASE_LANE_MODE || "").trim());
         const remoteSnapUrl = String(env?.JOBS_FAILOVER_SNAPSHOT_URL || "").trim();
         let rows: Array<Record<string, unknown>> = [];
+
         if (remoteSnapUrl && /^https?:\/\//i.test(remoteSnapUrl)) {
           const r = await fetch(remoteSnapUrl, { signal: AbortSignal.timeout(5000) });
           if (r.ok) {
             const payload: any = await r.json();
             rows = Array.isArray(payload) ? payload : Array.isArray(payload?.jobs) ? payload.jobs : [];
           }
-        } else if (!supaOff) {
-          const res = await openNextWorker.fetch(new Request("https://careerai.internal/api/jobs/verified?limit=500", { headers: internalHeaders, signal: AbortSignal.timeout(8000) }), env, ctx);
-          if (res.ok) {
-            const data: any = await res.json();
-            if (Array.isArray(data)) rows = data;
+        } else {
+          const sbUrl = String(env?.SUPABASE_URL || env?.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+          const sbKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+          if (sbUrl && sbKey) {
+            const queryUrl = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc.nullslast,id.asc&limit=1000`;
+            const res = await fetch(queryUrl, {
+              headers: {
+                apikey: sbKey,
+                Authorization: `Bearer ${sbKey}`,
+                Accept: "application/json",
+              },
+              signal: AbortSignal.timeout(8000),
+            });
+            if (res.ok) {
+              const raw = await res.json();
+              if (Array.isArray(raw)) {
+                rows = deduplicateJobRows(raw as unknown as DeduplicableJob[]).map((row: any) => ({
+                  ...row,
+                  industry: row.industry || classifyJobIndustry(row),
+                }));
+              }
+            }
           }
         }
+
         if (rows.length > 0) {
-          await writeJobsFailoverSnapshot(rows);
-          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 1000)} jobs`);
+          await writeJobsFailoverSnapshot(rows.slice(0, 1000));
+          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 1000)} compact jobs to KV`);
         }
       } catch (err: any) {
         console.warn("[Cron Lane: Snapshot-Refresh] skipped/error:", String(err?.message || err));
