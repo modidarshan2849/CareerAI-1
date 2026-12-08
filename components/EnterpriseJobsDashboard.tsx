@@ -1826,7 +1826,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 }
 
   const roleScopedJobs = useMemo(() => {
-    if (bypassTitleScope || dashCountryFilter === "GB") return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
+    if (bypassTitleScope) return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
     return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && (allRolesMode || isJobMatchingRoleScope(job.title, activeTitlesList, search)));
   }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter, search, allRolesMode]);
 
@@ -2034,7 +2034,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
       if (tq && !(job.title || "").toLowerCase().includes(tq)) return false;
 
-      if (activeTitlesList.length > 0 && !bypassTitleScope && dashCountryFilter !== "GB" && !q) {
+      if (activeTitlesList.length > 0 && !bypassTitleScope && !q) {
         if (!(allRolesMode || isJobMatchingRoleScope(job.title, activeTitlesList, q))) return false;
       }
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
