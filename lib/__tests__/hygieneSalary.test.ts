@@ -62,4 +62,11 @@ const overviewSrc = fs.readFileSync("app/api/admin/overview/route.ts", "utf8");
 assert.ok(overviewSrc.includes("egressGbMtd") && overviewSrc.includes("egressLimitGb"), "G26 Gate: overview must compute egressGbMtd against 5.5 GB limit");
 assert.ok(overviewSrc.includes("GB egress"), "G26 Gate: G26 metric must display GB of egress");
 
-console.log("HYGIENE_AND_GATES_AUDIT_OK: 15 passed, 0 failed");
+// 7. LANE 2 402 FAILOVER GATE: verified and search endpoints must wire 402/quota snapshot failover
+assert.ok(fs.existsSync("lib/jobsFailoverLane.ts"), "Failover Gate: lib/jobsFailoverLane.ts must exist");
+const verSrc = fs.readFileSync("app/api/jobs/verified/route.ts", "utf8");
+assert.ok(verSrc.includes("readJobsFailoverSnapshot") && verSrc.includes("isQuotaOrUpstreamFailure"), "Failover Gate: /api/jobs/verified must support 402 snapshot failover");
+const srchSrc = fs.readFileSync("app/api/jobs/search/route.ts", "utf8");
+assert.ok(srchSrc.includes("readJobsFailoverSnapshot"), "Failover Gate: /api/jobs/search must support 402 snapshot failover");
+
+console.log("HYGIENE_AND_GATES_AUDIT_OK: 17 passed, 0 failed");
