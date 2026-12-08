@@ -34,8 +34,8 @@ interface GatedSearchClientProps {
   totalActiveCount: number;
 }
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 function parseMinSalaryNumber(label?: string | null): number {
   if (!label) return 0;
@@ -45,7 +45,6 @@ function parseMinSalaryNumber(label?: string | null): number {
   if (parsed > 0 && parsed < 500) return parsed * 1000;
   return parsed;
 }
-
 
 function formatPortalAddedEastern(iso?: string | null): string | null {
   if (!iso) return null;
@@ -74,15 +73,12 @@ export function GatedSearchClient({
   totalActiveCount
 }: GatedSearchClientProps) {
   const supabase = useMemo(
-    () => createClient(supabaseUrl, supabaseAnonKey),
+    () => (supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null),
     []
   );
 
   const [userId, setUserId] = useState<string | null>(null);
   const [isPro, setIsPro] = useState<boolean>(false);
-  const [authLoading, setAuthLoading] = useState<boolean>(true);
-
-  const [freeIndex, setFreeIndex] = useState<number>(0);
 
   const [titleQuery, setTitleQuery] = useState<string>("");
   const [countryFilter, setCountryFilter] = useState<string>("all");
@@ -93,6 +89,7 @@ export function GatedSearchClient({
   const [minSalaryFilter, setMinSalaryFilter] = useState<number>(0);
   const [workModeFilter, setWorkModeFilter] = useState<string>("all");
   const [visaFilter, setVisaFilter] = useState<string>("all");
+  const [showMoreFilters, setShowMoreFilters] = useState<boolean>(false);
 
   const [selectedJob, setSelectedJob] = useState<SearchJobRow | null>(null);
   const [showTrialModal, setShowTrialModal] = useState<boolean>(false);
@@ -105,6 +102,7 @@ export function GatedSearchClient({
   useEffect(() => {
     let mounted = true;
     async function loadUserAndPlan() {
+      if (!supabase) return;
       try {
         const { data: authData } = await supabase.auth.getUser();
         const uid = authData?.user?.id || null;
@@ -124,8 +122,8 @@ export function GatedSearchClient({
             setIsPro(Boolean(prefs.is_pro || activeTrial));
           }
         }
-      } finally {
-        if (mounted) setAuthLoading(false);
+      } catch {
+        // Keep public snapshot search responsive if auth/DB is paused
       }
     }
     loadUserAndPlan();
@@ -133,8 +131,6 @@ export function GatedSearchClient({
       mounted = false;
     };
   }, [supabase]);
-
-
 
   const orderedInitialJobs = useMemo(() => {
     return [...initialJobs].sort((a, b) => {
@@ -179,9 +175,43 @@ export function GatedSearchClient({
 
   const [visibleLimit, setVisibleLimit] = useState<number>(50);
 
-  const filteredJobs = useMemo(() => {
-    if (!isPro) return initialJobs;
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (titleQuery.trim()) count++;
+    if (countryFilter !== "all") count++;
+    if (stateFilter !== "all") count++;
+    if (cityQuery.trim()) count++;
+    if (experienceFilter !== "all") count++;
+    if (maxAgeDays !== "all") count++;
+    if (minSalaryFilter > 0) count++;
+    if (workModeFilter !== "all") count++;
+    if (visaFilter !== "all") count++;
+    return count;
+  }, [
+    titleQuery,
+    countryFilter,
+    stateFilter,
+    cityQuery,
+    experienceFilter,
+    maxAgeDays,
+    minSalaryFilter,
+    workModeFilter,
+    visaFilter,
+  ]);
 
+  function resetAllFilters() {
+    setTitleQuery("");
+    setCountryFilter("all");
+    setStateFilter("all");
+    setCityQuery("");
+    setExperienceFilter("all");
+    setMaxAgeDays("all");
+    setMinSalaryFilter(0);
+    setWorkModeFilter("all");
+    setVisaFilter("all");
+  }
+
+  const filteredJobs = useMemo(() => {
     return orderedInitialJobs.filter((job) => {
       const cleanTitle = sanitizeJobTitle(job.title).toLowerCase();
       const company = (job.company || "").toLowerCase();
@@ -198,7 +228,9 @@ export function GatedSearchClient({
       }
 
       if (countryFilter !== "all") {
-        const matchesCountry = jobCountry === countryFilter || (countryFilter === "US" && !jobCountry && /\b(united states|usa)\b/i.test(loc));
+        const matchesCountry =
+          jobCountry === countryFilter ||
+          (countryFilter === "US" && !jobCountry && /\b(united states|usa)\b/i.test(loc));
         if (!matchesCountry) return false;
       }
 
@@ -249,8 +281,7 @@ export function GatedSearchClient({
       return true;
     });
   }, [
-    initialJobs,
-    isPro,
+    orderedInitialJobs,
     titleQuery,
     countryFilter,
     stateFilter,
@@ -262,13 +293,11 @@ export function GatedSearchClient({
     visaFilter
   ]);
 
-  function handleLockedInteraction() {
-    setShowTrialModal(true);
-  }
+  const activePreviewJob = selectedJob || filteredJobs[0] || null;
 
   async function handleSaveAlert(e: React.FormEvent) {
     e.preventDefault();
-    if (!userId || !isPro) {
+    if (!userId || !isPro || !supabase) {
       setShowTrialModal(true);
       return;
     }
@@ -281,54 +310,81 @@ export function GatedSearchClient({
         .filter(Boolean)
         .join(" • ");
 
-    const { error } = await supabase.from("user_job_alerts").insert({
-      user_id: userId,
-      alert_name: generatedName,
-      keywords: titleQuery.trim() || null,
-      city: cityQuery.trim() || null,
-      experience_level: experienceFilter !== "all" ? experienceFilter : null,
-      max_age_days: maxAgeDays !== "all" ? Number(maxAgeDays) : 1,
-      min_salary: minSalaryFilter > 0 ? minSalaryFilter : null,
-      work_mode: workModeFilter !== "all" ? workModeFilter : null,
-      visa_filter: visaFilter !== "all" ? visaFilter : null,
-      frequency: alertFrequency,
-      is_active: true
-    });
+    try {
+      const { error } = await supabase.from("user_job_alerts").insert({
+        user_id: userId,
+        alert_name: generatedName,
+        keywords: titleQuery.trim() || null,
+        city: cityQuery.trim() || null,
+        experience_level: experienceFilter !== "all" ? experienceFilter : null,
+        max_age_days: maxAgeDays !== "all" ? Number(maxAgeDays) : 1,
+        min_salary: minSalaryFilter > 0 ? minSalaryFilter : null,
+        work_mode: workModeFilter !== "all" ? workModeFilter : null,
+        visa_filter: visaFilter !== "all" ? visaFilter : null,
+        frequency: alertFrequency,
+        is_active: true
+      });
 
-    setAlertSaving(false);
-    if (error) {
-      setAlertFeedback(`Could not save alert: ${error.message}`);
-    } else {
-      setAlertFeedback("Alert saved! You will receive notifications when new matching roles post.");
-      setTimeout(() => {
-        setShowAlertModal(false);
-        setAlertFeedback(null);
-        setAlertName("");
-      }, 1400);
+      setAlertSaving(false);
+      if (error) {
+        setAlertFeedback(`Could not save alert: ${error.message}`);
+      } else {
+        setAlertFeedback("Alert saved! You will receive notifications when new matching roles post.");
+        setTimeout(() => {
+          setShowAlertModal(false);
+          setAlertFeedback(null);
+          setAlertName("");
+        }, 1400);
+      }
+    } catch {
+      setAlertSaving(false);
+      setAlertFeedback("Alert service temporarily unavailable. Please try again shortly.");
     }
   }
 
-  const currentSingleJob = orderedInitialJobs[freeIndex] || orderedInitialJobs[0] || null;
-
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      {/* Header Row */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+            Verified Role Explorer
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Showing <span className="font-semibold text-slate-900">{filteredJobs.length.toLocaleString()}</span> of{" "}
+            {totalActiveCount.toLocaleString()} verified direct-ATS roles
+          </p>
+        </div>
 
-        <div className="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => (isPro ? setShowAlertModal(true) : setShowTrialModal(true))}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 sm:text-sm"
+          >
+            <span>🔔 {isPro ? "Save Role Alert" : "Instant Role Alerts (Pro)"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Unified Filter Bar */}
+      <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               Role or Company
             </label>
             <input
               type="text"
               value={titleQuery}
               onChange={(e) => setTitleQuery(e.target.value)}
-              placeholder="e.g. Data Analyst, Snowflake..."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              placeholder="e.g. Data Analyst, Snowflake, Stripe..."
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <div className="md:col-span-3">
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               Country
             </label>
             <select
@@ -339,7 +395,7 @@ export function GatedSearchClient({
               }}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
             >
-              <option value="all">All Countries</option>
+              <option value="all">All Countries (US &amp; UK)</option>
               {countryOptions.map((cc) => (
                 <option key={cc} value={cc}>
                   {cc}
@@ -348,508 +404,369 @@ export function GatedSearchClient({
             </select>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              State / Region
-            </label>
-            <select
-              value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-            >
-              <option value="all">All States / Regions</option>
-              {stateOptions.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              City
-            </label>
-            <input
-              type="text"
-              list="careerai-city-options"
-              value={cityQuery}
-              onChange={(e) => setCityQuery(e.target.value)}
-              placeholder="Select or type city..."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-            />
-            <datalist id="careerai-city-options">
-              {cityOptions.map((ct) => (
-                <option key={ct} value={ct} />
-              ))}
-            </datalist>
-          </div>
-        </div>
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-            Verified Role Explorer
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {isPro
-              ? `Pro Unlocked • Searching ${filteredJobs.length} of ${totalActiveCount.toLocaleString()} active verified roles`
-              : `Free Preview Mode • Viewing 1 job at a time out of ${totalActiveCount.toLocaleString()} verified active roles`}
-          </p>
-        </div>
-
-        {isPro ? (
-          <button
-            type="button"
-            onClick={() => setShowAlertModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
-          >
-            <span>🔔 Save Search as New Role Alert</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowTrialModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
-          >
-            <span>🔓 Start 14-Day Free Trial to Unlock All Filters</span>
-          </button>
-        )}
-      </div>
-
-      <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Advanced Search Filters {isPro ? "(Unlocked)" : "(14-Day Free Trial / Pro Required)"}
-          </span>
-          {!isPro && (
+          <div className="md:col-span-4 flex items-end gap-2">
             <button
               type="button"
-              onClick={handleLockedInteraction}
-              className="text-xs font-semibold text-indigo-600 hover:underline"
+              onClick={() => setShowMoreFilters((prev) => !prev)}
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
             >
-              Unlock all 7 filters free for 14 days →
+              {showMoreFilters ? "Hide Filters ▲" : `More Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ""} ▼`}
             </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div onClick={!isPro ? handleLockedInteraction : undefined} className={!isPro ? "cursor-pointer" : ""}>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Job Title / Keyword {!isPro && "🔒"}
-            </label>
-            <input
-              type="text"
-              disabled={!isPro}
-              value={titleQuery}
-              onChange={(e) => setTitleQuery(e.target.value)}
-              placeholder="e.g. Snowflake, Data Analyst"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:pointer-events-none disabled:opacity-65"
-            />
-          </div>
-
-          <div onClick={!isPro ? handleLockedInteraction : undefined} className={!isPro ? "cursor-pointer" : ""}>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              City / State {!isPro && "🔒"}
-            </label>
-            <input
-              type="text"
-              disabled={!isPro}
-              value={cityQuery}
-              onChange={(e) => setCityQuery(e.target.value)}
-              placeholder="e.g. Virginia Beach, NYC, TX"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:pointer-events-none disabled:opacity-65"
-            />
-          </div>
-
-          <div onClick={!isPro ? handleLockedInteraction : undefined} className={!isPro ? "cursor-pointer" : ""}>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Experience Level {!isPro && "🔒"}
-            </label>
-            <select
-              disabled={!isPro}
-              value={experienceFilter}
-              onChange={(e) => setExperienceFilter(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:pointer-events-none disabled:opacity-65"
-            >
-              <option value="all">All Experience Levels</option>
-              <option value="entry">Entry / Junior</option>
-              <option value="mid">Mid-Level</option>
-              <option value="senior">Senior / Lead / Principal</option>
-            </select>
-          </div>
-
-          <div onClick={!isPro ? handleLockedInteraction : undefined} className={!isPro ? "cursor-pointer" : ""}>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Posting Age {!isPro && "🔒"}
-            </label>
-            <select
-              disabled={!isPro}
-              value={maxAgeDays}
-              onChange={(e) => setMaxAgeDays(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:pointer-events-none disabled:opacity-65"
-            >
-              <option value="all">Any Time</option>
-              <option value="1">Last 24 Hours</option>
-              <option value="3">Last 3 Days</option>
-              <option value="7">Last 7 Days</option>
-              <option value="30">Last 30 Days</option>
-            </select>
-          </div>
-
-          <div onClick={!isPro ? handleLockedInteraction : undefined} className={!isPro ? "cursor-pointer" : ""}>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Minimum Salary {!isPro && "🔒"}
-            </label>
-            <select
-              disabled={!isPro}
-              value={minSalaryFilter}
-              onChange={(e) => setMinSalaryFilter(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:pointer-events-none disabled:opacity-65"
-            >
-              <option value={0}>Any Salary</option>
-              <option value={80000}>$80,000+</option>
-              <option value={100000}>$100,000+</option>
-              <option value={130000}>$130,000+</option>
-              <option value={160000}>$160,000+</option>
-            </select>
-          </div>
-
-          <div onClick={!isPro ? handleLockedInteraction : undefined} className={!isPro ? "cursor-pointer" : ""}>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Work Mode {!isPro && "🔒"}
-            </label>
-            <select
-              disabled={!isPro}
-              value={workModeFilter}
-              onChange={(e) => setWorkModeFilter(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:pointer-events-none disabled:opacity-65"
-            >
-              <option value="all">All Work Modes</option>
-              <option value="remote">100% Remote</option>
-              <option value="hybrid">Hybrid</option>
-              <option value="onsite">On-Site</option>
-            </select>
-          </div>
-
-          <div onClick={!isPro ? handleLockedInteraction : undefined} className={!isPro ? "cursor-pointer" : ""}>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Visa / Clearance {!isPro && "🔒"}
-            </label>
-            <select
-              disabled={!isPro}
-              value={visaFilter}
-              onChange={(e) => setVisaFilter(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:pointer-events-none disabled:opacity-65"
-            >
-              <option value="all">All Eligibility Types</option>
-              <option value="greencard">Green Card / Sponsorship Friendly</option>
-              <option value="citizen">US Citizenship Required</option>
-              <option value="clearance">Security Clearance</option>
-            </select>
-          </div>
-
-          <div className="flex items-end">
-            {isPro ? (
+            {activeFilterCount > 0 && (
               <button
                 type="button"
-                onClick={() => {
-                  setTitleQuery("");
-                  setCityQuery("");
-                  setExperienceFilter("all");
-                  setMaxAgeDays("all");
-                  setMinSalaryFilter(0);
-                  setWorkModeFilter("all");
-                  setVisaFilter("all");
-                }}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                onClick={resetAllFilters}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
-                Reset Filters
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleLockedInteraction}
-                className="w-full rounded-xl bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-              >
-                Unlock Full Search
+                Reset
               </button>
             )}
           </div>
         </div>
+
+        {/* Quick Filter Chips */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setWorkModeFilter((prev) => (prev === "remote" ? "all" : "remote"))}
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              workModeFilter === "remote"
+                ? "bg-indigo-600 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            100% Remote
+          </button>
+          <button
+            type="button"
+            onClick={() => setCountryFilter((prev) => (prev === "US" ? "all" : "US"))}
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              countryFilter === "US"
+                ? "bg-indigo-600 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            United States ($)
+          </button>
+          <button
+            type="button"
+            onClick={() => setCountryFilter((prev) => (prev === "GB" ? "all" : "GB"))}
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              countryFilter === "GB"
+                ? "bg-indigo-600 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            United Kingdom (£)
+          </button>
+          <button
+            type="button"
+            onClick={() => setMinSalaryFilter((prev) => (prev === 100000 ? 0 : 100000))}
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              minSalaryFilter === 100000
+                ? "bg-emerald-600 text-white"
+                : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+            }`}
+          >
+            $100k+ Comp
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisaFilter((prev) => (prev === "greencard" ? "all" : "greencard"))}
+            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              visaFilter === "greencard"
+                ? "bg-sky-600 text-white"
+                : "bg-sky-50 text-sky-800 hover:bg-sky-100"
+            }`}
+          >
+            Visa / GC Friendly
+          </button>
+        </div>
+
+        {/* Collapsible Secondary Filters */}
+        {showMoreFilters && (
+          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                State / Region
+              </label>
+              <select
+                value={stateFilter}
+                onChange={(e) => setStateFilter(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="all">All States / Regions</option>
+                {stateOptions.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                City
+              </label>
+              <input
+                type="text"
+                list="careerai-city-options"
+                value={cityQuery}
+                onChange={(e) => setCityQuery(e.target.value)}
+                placeholder="Select or type city..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900"
+              />
+              <datalist id="careerai-city-options">
+                {cityOptions.map((ct) => (
+                  <option key={ct} value={ct} />
+                ))}
+              </datalist>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Experience Level
+              </label>
+              <select
+                value={experienceFilter}
+                onChange={(e) => setExperienceFilter(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="all">All Experience Levels</option>
+                <option value="entry">Entry / Junior</option>
+                <option value="mid">Mid-Level</option>
+                <option value="senior">Senior / Lead / Principal</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Posting Age
+              </label>
+              <select
+                value={maxAgeDays}
+                onChange={(e) => setMaxAgeDays(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="all">Any Time</option>
+                <option value="1">Last 24 Hours</option>
+                <option value="3">Last 3 Days</option>
+                <option value="7">Last 7 Days</option>
+                <option value="30">Last 30 Days</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Minimum Salary
+              </label>
+              <select
+                value={minSalaryFilter}
+                onChange={(e) => setMinSalaryFilter(Number(e.target.value))}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value={0}>Any Salary</option>
+                <option value={80000}>$80,000+</option>
+                <option value={100000}>$100,000+</option>
+                <option value={130000}>$130,000+</option>
+                <option value={160000}>$160,000+</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Work Mode
+              </label>
+              <select
+                value={workModeFilter}
+                onChange={(e) => setWorkModeFilter(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="all">All Work Modes</option>
+                <option value="remote">100% Remote</option>
+                <option value="hybrid">Hybrid</option>
+                <option value="onsite">On-Site</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Visa / Clearance
+              </label>
+              <select
+                value={visaFilter}
+                onChange={(e) => setVisaFilter(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="all">All Eligibility Types</option>
+                <option value="greencard">Green Card / Sponsorship Friendly</option>
+                <option value="citizen">US Citizenship Required</option>
+                <option value="clearance">Security Clearance</option>
+              </select>
+            </div>
+          </div>
+        )}
       </section>
 
-      <GoogleAdBanner />
+      {!isPro && <GoogleAdBanner />}
 
-      {!authLoading && !isPro && currentSingleJob && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-                Free Single-Job View • Role {freeIndex + 1} of {totalActiveCount.toLocaleString()}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={freeIndex === 0}
-                  onClick={() => setFreeIndex((i) => Math.max(0, i - 1))}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                >
-                  ← Previous Job
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFreeIndex((i) => (i + 1) % initialJobs.length)}
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                >
-                  Next Job →
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <Link
-                  href={`/jobs/${buildJobSlug(currentSingleJob)}`}
-                  className="text-xl font-bold text-slate-900 hover:text-blue-600"
-                >
-                  {sanitizeJobTitle(currentSingleJob.title)}
-                </Link>
-                <p className="mt-1 text-sm font-medium text-slate-600">
-                  {currentSingleJob.company} • {currentSingleJob.location || "United States"}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <Link
-                  href={`/jobs/${buildJobSlug(currentSingleJob)}`}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Open Full SEO Page
-                </Link>
-                {currentSingleJob.url && (
-                  <a
-                    href={currentSingleJob.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-                  >
-                    Apply Direct ↗
-                  </a>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium">
-              {currentSingleJob.salary_range && (
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-700">
-                  {currentSingleJob.salary_range}
-                </span>
-              )}
-              {currentSingleJob.work_mode && (
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">
-                  {currentSingleJob.work_mode}
-                </span>
-              )}
-              {currentSingleJob.sponsorship_status && (
-                <span className="rounded-full bg-sky-50 px-3 py-1 text-sky-700">
-                  {currentSingleJob.sponsorship_status}
-                </span>
-              )}
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
-                Posted {getJobAgeDays(currentSingleJob)}d ago
-              </span>
-            </div>
-
-            <p className="mt-4 line-clamp-5 whitespace-pre-line text-sm text-slate-600">
-              {currentSingleJob.description || "Click Open Full SEO Page to view complete role requirements and free skill courses."}
-            </p>
-          </div>
-
-          <AdSlot slotId="search-free-banner" format="horizontal" isProUser={false} />
-
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="space-y-3 blur-sm select-none pointer-events-none opacity-60">
-              {orderedInitialJobs.slice(1, 5).map((teaser) => (
-                <div key={teaser.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-4">
-                  <div>
-                    <p className="font-semibold text-slate-900">{sanitizeJobTitle(teaser.title)}</p>
-                    <p className="text-xs text-slate-500">{teaser.company} • {teaser.location}</p>
-                  </div>
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs text-emerald-700">
-                    {teaser.salary_range || "$120k+"}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 p-6 text-center backdrop-blur-[2px]">
-              <h2 className="text-lg font-bold text-slate-900">
-                Want to Search All {totalActiveCount.toLocaleString()} Jobs at Once?
-              </h2>
-              <p className="mt-1 max-w-md text-sm text-slate-600">
-                Free accounts browse 1 job at a time. Start your <strong>14-Day Free Trial</strong> to filter by City, Title, Experience Level, Posting Age, and Visa/Clearance — plus instant new-role alerts.
+      {/* Clean Two-Column Job Feed & Preview Pane */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="space-y-3 lg:col-span-2">
+          {filteredJobs.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+              <p className="text-sm font-medium text-slate-700">
+                No active roles matched your current filter combination.
               </p>
               <button
                 type="button"
-                onClick={() => setShowTrialModal(true)}
-                className="mt-4 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+                onClick={resetAllFilters}
+                className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
               >
-                Start 14-Day Free Trial
+                Reset Filters
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {!authLoading && isPro && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="space-y-3 lg:col-span-2">
-            {filteredJobs.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-                No active roles matched your current filter combination. Try broadening your City or Posting Age filter.
-              </div>
-            ) : (
-              filteredJobs.slice(0, visibleLimit).map((job) => {
-                const isSelected = selectedJob?.id === job.id;
-                return (
-                  <div
-                    key={job.id}
-                    onClick={() => setSelectedJob(job)}
-                    className={`cursor-pointer rounded-2xl border p-4 transition ${
-                      isSelected
-                        ? "border-indigo-500 bg-indigo-50/40 shadow-sm"
-                        : "border-slate-200 bg-white hover:border-slate-300"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-bold text-slate-900">
-                          {sanitizeJobTitle(job.title)}
-                        </h3>
-                        <p className="text-xs font-medium text-slate-600">
-                          {job.company} • {job.location || "United States"}
-                        </p>
-                      </div>
-                      <Link
-                        href={`/jobs/${buildJobSlug(job)}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-xs font-semibold text-blue-600 hover:underline"
-                      >
-                        SEO Page ↗
-                      </Link>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
-                      {job.salary_range && (
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">
-                          {job.salary_range}
-                        </span>
-                      )}
-                      {job.work_mode && (
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700">
-                          {job.work_mode}
-                        </span>
-                      )}
-                      {job.sponsorship_status && (
-                        <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sky-700">
-                          {job.sponsorship_status}
-                        </span>
-                      )}
-                      {formatPortalAddedEastern(job.first_seen_at) && (
-                        <span className="rounded-full bg-slate-50 px-2.5 py-0.5 text-slate-600 border border-slate-200">
-                          Added {formatPortalAddedEastern(job.first_seen_at)}
-                        </span>
-                      )}
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-500">
-                        {getJobAgeDays(job)}d ago
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-            {filteredJobs.length > visibleLimit && (
-              <div className="pt-2 text-center">
-                <button
-                  type="button"
-                  onClick={() => setVisibleLimit((prev) => prev + 100)}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          ) : (
+            filteredJobs.slice(0, visibleLimit).map((job) => {
+              const isSelected = activePreviewJob?.id === job.id;
+              return (
+                <div
+                  key={job.id}
+                  onClick={() => setSelectedJob(job)}
+                  className={`cursor-pointer rounded-2xl border p-4 transition ${
+                    isSelected
+                      ? "border-indigo-500 bg-indigo-50/40 shadow-sm"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
                 >
-                  Show More ({filteredJobs.length - visibleLimit} remaining)
-                </button>
-              </div>
-            )}
-          </div>
-
-          <aside className="lg:col-span-1">
-            <div className="sticky top-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              {selectedJob ? (
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900">
-                      {sanitizeJobTitle(selectedJob.title)}
-                    </h2>
-                    <p className="text-xs font-medium text-slate-600">
-                      {selectedJob.company} • {selectedJob.location}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {selectedJob.url && (
-                      <a
-                        href={selectedJob.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-                      >
-                        Apply Direct ↗
-                      </a>
-                    )}
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-slate-900">
+                        {sanitizeJobTitle(job.title)}
+                      </h3>
+                      <p className="text-xs font-medium text-slate-600">
+                        {job.company} • {job.location || "United States"}
+                      </p>
+                    </div>
                     <Link
-                      href={`/jobs/${buildJobSlug(selectedJob)}`}
-                      className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      href={`/jobs/${buildJobSlug(job)}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-xs font-semibold text-indigo-600 hover:underline"
                     >
-                      Full Page
+                      Details ↗
                     </Link>
                   </div>
-
-                  <div className="max-h-72 overflow-y-auto whitespace-pre-line border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-700">
-                    {selectedJob.description || "Open full page for complete job description."}
-                  </div>
-
-                  <div className="border-t border-slate-100 pt-3">
-                    <p className="mb-2 text-xs font-bold text-slate-900">Free-First Skill Courses</p>
-                    <ul className="space-y-1.5">
-                      {extractJobSkillsAndCourses(
-                        sanitizeJobTitle(selectedJob.title),
-                        selectedJob.description || "",
-                        selectedJob.keywords
-                      )
-                        .courses.slice(0, 3)
-                        .map((c) => (
-                          <li key={c.id}>
-                            <a
-                              href={c.url}
-                              target="_blank"
-                              rel={c.isAffiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"}
-                              className="text-xs text-blue-600 hover:underline"
-                            >
-                              [{c.isFree ? "Free" : "Partner"}] {c.title} ↗
-                            </a>
-                          </li>
-                        ))}
-                    </ul>
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+                    {job.salary_range && (
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">
+                        {job.salary_range}
+                      </span>
+                    )}
+                    {job.work_mode && (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700">
+                        {job.work_mode}
+                      </span>
+                    )}
+                    {job.sponsorship_status && (
+                      <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sky-700">
+                        {job.sponsorship_status}
+                      </span>
+                    )}
+                    {formatPortalAddedEastern(job.first_seen_at) && (
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-600">
+                        Added {formatPortalAddedEastern(job.first_seen_at)}
+                      </span>
+                    )}
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-500">
+                      {getJobAgeDays(job)}d ago
+                    </span>
                   </div>
                 </div>
-              ) : (
-                <p className="text-sm text-slate-500">
-                  Select any role on the left to inspect full details, apply links, and free skill-gap courses here.
-                </p>
-              )}
+              );
+            })
+          )}
+          {filteredJobs.length > visibleLimit && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((prev) => prev + 50)}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Show More ({filteredJobs.length - visibleLimit} remaining)
+              </button>
             </div>
-          </aside>
+          )}
+          {!isPro && <AdSlot slotId="search-free-banner" format="horizontal" isProUser={false} />}
         </div>
-      )}
+
+        <aside className="lg:col-span-1">
+          <div className="sticky top-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            {activePreviewJob ? (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {sanitizeJobTitle(activePreviewJob.title)}
+                  </h2>
+                  <p className="text-xs font-medium text-slate-600">
+                    {activePreviewJob.company} • {activePreviewJob.location || "United States"}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {activePreviewJob.url && (
+                    <a
+                      href={activePreviewJob.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      Apply Direct ↗
+                    </a>
+                  )}
+                  <Link
+                    href={`/jobs/${buildJobSlug(activePreviewJob)}`}
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Full Page
+                  </Link>
+                </div>
+
+                <div className="max-h-72 overflow-y-auto whitespace-pre-line border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-700">
+                  {activePreviewJob.description || "Open full page for complete job description."}
+                </div>
+
+                <div className="border-t border-slate-100 pt-3">
+                  <p className="mb-2 text-xs font-bold text-slate-900">Free-First Skill Courses</p>
+                  <ul className="space-y-1.5">
+                    {extractJobSkillsAndCourses(
+                      sanitizeJobTitle(activePreviewJob.title),
+                      activePreviewJob.description || "",
+                      activePreviewJob.keywords
+                    )
+                      .courses.slice(0, 3)
+                      .map((c) => (
+                        <li key={c.id}>
+                          <a
+                            href={c.url}
+                            target="_blank"
+                            rel={c.isAffiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"}
+                            className="text-xs text-indigo-600 hover:underline"
+                          >
+                            [{c.isFree ? "Free" : "Partner"}] {c.title} ↗
+                          </a>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">
+                Select any role on the left to inspect full details, apply links, and free skill-gap courses here.
+              </p>
+            )}
+          </div>
+        </aside>
+      </div>
 
       {showTrialModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
@@ -857,10 +774,10 @@ export function GatedSearchClient({
             <div className="flex items-start justify-between">
               <div>
                 <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-                  14-Day Free Trial • Cancel Anytime
+                  CareerAI Pro • Cancel Anytime
                 </span>
                 <h2 className="mt-2 text-xl font-bold text-slate-900">
-                  Unlock Full Multi-Filter Search & Instant Role Alerts
+                  Unlock Instant Role Alerts, AI Resume Tailoring &amp; Ad-Free Mode
                 </h2>
               </div>
               <button
@@ -873,37 +790,10 @@ export function GatedSearchClient({
             </div>
 
             <ul className="mt-4 space-y-2 text-sm text-slate-700">
-              <li>✓ Search all {totalActiveCount.toLocaleString()}+ jobs by City, Title, Experience & Posting Age</li>
-              <li>✓ Instant & Daily Email/Push notifications when matching jobs post</li>
-              <li>✓ 100% Ad-Free workspace + unlimited saved jobs</li>
+              <li>✓ Instant &amp; daily email alerts when new matching roles post</li>
+              <li>✓ Evidence-grounded AI resume tailoring &amp; interview prep</li>
+              <li>✓ 100% ad-free workspace + unlimited saved jobs</li>
             </ul>
-
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Link
-                href="/pricing?plan=monthly"
-                className="rounded-xl border border-slate-200 p-3 text-center hover:border-indigo-500"
-              >
-                <p className="text-xs font-semibold text-slate-500">Monthly</p>
-                <p className="mt-1 text-lg font-bold text-slate-900">$29.99</p>
-                <p className="text-[11px] text-slate-500">7-day free trial</p>
-              </Link>
-              <Link
-                href="/pricing?plan=quarterly"
-                className="rounded-xl border border-slate-200 p-3 text-center hover:border-indigo-500"
-              >
-                <p className="text-xs font-semibold text-slate-500">Quarterly</p>
-                <p className="mt-1 text-lg font-bold text-slate-900">$69.99</p>
-                <p className="text-[11px] text-emerald-600">14-day free trial</p>
-              </Link>
-              <Link
-                href="/pricing?plan=annual"
-                className="rounded-xl border-2 border-indigo-600 bg-indigo-50/40 p-3 text-center"
-              >
-                <p className="text-xs font-semibold text-indigo-700">Annual (Best)</p>
-                <p className="mt-1 text-lg font-bold text-slate-900">$149.00</p>
-                <p className="text-[11px] text-emerald-700">14-day free trial</p>
-              </Link>
-            </div>
 
             <div className="mt-5 flex justify-end gap-3">
               <button
@@ -911,13 +801,13 @@ export function GatedSearchClient({
                 onClick={() => setShowTrialModal(false)}
                 className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
               >
-                Keep Browsing 1 Job at a Time
+                Continue Browsing Free
               </button>
               <Link
                 href="/pricing"
                 className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
               >
-                Continue to Trial →
+                View Pro Plans →
               </Link>
             </div>
           </div>
@@ -999,4 +889,3 @@ export function GatedSearchClient({
     </div>
   );
 }
-
