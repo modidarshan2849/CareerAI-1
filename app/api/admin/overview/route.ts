@@ -591,6 +591,7 @@ export async function GET(request: Request) {
       : 12_000;
     return acc + units * perCallBytes;
   }, 0);
+  const supabaseReadsOff = /^(true|1|yes)$/i.test(String(process.env.DISABLE_SUPABASE_READS || "").trim()) || /^(off|disabled|none)$/i.test(String(process.env.SUPABASE_LANE_MODE || "").trim());
   const egressGbMtd = Number.isFinite(explicitEgressEnv) && explicitEgressEnv >= 0
     ? Number(explicitEgressEnv.toFixed(2))
     : Number((estimatedBytesMtd / (1024 * 1024 * 1024)).toFixed(2));
