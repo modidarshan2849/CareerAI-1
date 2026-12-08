@@ -57,4 +57,9 @@ assert.ok(!sitemapSrc.includes('dynamic = "force-dynamic"'), "Egress Gate: app/s
 const jobDetailSrc = fs.readFileSync("app/jobs/[slug]/page.tsx", "utf8");
 assert.ok(jobDetailSrc.includes("export const revalidate"), "Egress Gate: app/jobs/[slug]/page.tsx must set revalidate");
 
-console.log("HYGIENE_AND_GATES_AUDIT_OK: 13 passed, 0 failed");
+// 6. G26 EGRESS GB GATE: G26 must surface egressGbMtd / 5.5 GB and Amber/Red tiers
+const overviewSrc = fs.readFileSync("app/api/admin/overview/route.ts", "utf8");
+assert.ok(overviewSrc.includes("egressGbMtd") && overviewSrc.includes("egressLimitGb"), "G26 Gate: overview must compute egressGbMtd against 5.5 GB limit");
+assert.ok(overviewSrc.includes("GB egress"), "G26 Gate: G26 metric must display GB of egress");
+
+console.log("HYGIENE_AND_GATES_AUDIT_OK: 15 passed, 0 failed");
