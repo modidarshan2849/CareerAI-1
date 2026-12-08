@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { GatedSearchClient, type SearchJobRow } from "@/components/GatedSearchClient";
+import { isSupabaseReadEnabled, readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
 
 export const metadata: Metadata = {
   title: "Search Verified Jobs | CareerAI FinTech Ledger",
@@ -16,26 +17,44 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function SearchPage() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  const supabase = createClient(supabaseUrl, supabaseAnonKey);
+  let jobs: SearchJobRow[] = [];
+  let activeCount = 0;
 
-  const [{ data: jobs }, { count }] = await Promise.all([
-    supabase
-      .from("verified_jobs")
-      .select(
-        "id, title, company, location, city, state, country_code, is_remote, work_mode, experience_level, salary_range, sponsorship_status, first_seen_at, date_posted, is_active, url, keywords"
-      )
-      .neq("is_active", false)
-      .order("first_seen_at", { ascending: false })
-      .limit(1200),
-    supabase
-      .from("verified_jobs")
-      .select("id", { count: "exact", head: true })
-      .neq("is_active", false),
-  ]);
+  if (!isSupabaseReadEnabled()) {
+    const snap = await readJobsFailoverSnapshot();
+    const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as SearchJobRow[]) : [];
+    jobs = snapRows.slice(0, 1200);
+    activeCount = snapRows.length;
+  } else {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-  const activeCount = count || 3418;
+    const [{ data: dbJobs }, { count }] = await Promise.all([
+      supabase
+        .from("verified_jobs")
+        .select(
+          "id, title, company, location, city, state, country_code, is_remote, work_mode, experience_level, salary_range, sponsorship_status, first_seen_at, date_posted, is_active, url, keywords"
+        )
+        .neq("is_active", false)
+        .order("first_seen_at", { ascending: false })
+        .limit(1200),
+      supabase
+        .from("verified_jobs")
+        .select("id", { count: "exact", head: true })
+        .neq("is_active", false),
+    ]);
+
+    if (Array.isArray(dbJobs) && dbJobs.length > 0) {
+      jobs = dbJobs as SearchJobRow[];
+      activeCount = count || dbJobs.length;
+    } else {
+      const snap = await readJobsFailoverSnapshot();
+      const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as SearchJobRow[]) : [];
+      jobs = snapRows.slice(0, 1200);
+      activeCount = snapRows.length;
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] text-slate-900">
@@ -74,7 +93,7 @@ export default async function SearchPage() {
       </div>
 
       <GatedSearchClient
-        initialJobs={(jobs as SearchJobRow[]) || []}
+        initialJobs={jobs}
         totalActiveCount={activeCount}
       />
     </main>
