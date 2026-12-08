@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { deduplicateJobRows, type DeduplicableJob } from "@/lib/jobDeduplication";
 import { classifyJobIndustry, normalizeIndustryId } from "@/lib/industryTaxonomy";
+import { writeJobsFailoverSnapshot, readJobsFailoverSnapshot, isQuotaOrUpstreamFailure } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +105,13 @@ export async function GET(req: NextRequest) {
     return true;
   });
   const safeRows = Array.isArray(scoped) ? scoped.filter((r) => r && typeof r === "object") : [];
+  if (safeRows.length > 0 && pageParam === 0 && !expiredOnly) {
+    await writeJobsFailoverSnapshot(safeRows as Array<Record<string, unknown>>).catch(() => {});
+  }
   return NextResponse.json(safeRows, {
-    headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" }
+    headers: {
+      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+      "x-careerai-failover-lane": "supabase-primary",
+    },
   });
 }

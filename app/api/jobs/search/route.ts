@@ -1,3 +1,4 @@
+import { readJobsFailoverSnapshot, isQuotaOrUpstreamFailure } from "@/lib/jobsFailoverLane";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -127,6 +128,19 @@ export async function GET(req: Request) {
 
   const { data, count, error } = await query;
   if (error) {
+    if (isQuotaOrUpstreamFailure(error)) {
+      const snap = await readJobsFailoverSnapshot();
+      if (snap && snap.jobs.length > 0) {
+        const fallbackJobs = snap.jobs.slice(0, 100).map((row: Record<string, unknown>) => ({
+          ...row,
+          description: row.description ? String(row.description).slice(0, 2200) : "",
+        }));
+        return NextResponse.json(
+          { jobs: fallbackJobs, total: fallbackJobs.length, failoverLane: snap.lane },
+          { headers: { "x-careerai-failover-lane": snap.lane } }
+        );
+      }
+    }
     return NextResponse.json({ jobs: [], total: 0, error: error.message }, { status: 500 });
   }
 
