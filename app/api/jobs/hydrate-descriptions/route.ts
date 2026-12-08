@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, id: jobId, status: "CLOSED", closed: true, updated: true });
       }
       if (error || !row) {
-        return NextResponse.json({ ok: false, error: "Job not found" }, { status: 404 });
+        return NextResponse.json({ ok: false, skipped: true, error: "Job not found" }, { status: 200 });
       }
 
       const storedSample = `${row.title || ""} ${row.description || ""}`;

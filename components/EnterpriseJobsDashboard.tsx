@@ -1275,7 +1275,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         if (!uid || cancelled) return;
         const { data: prefs } = await supabase
           .from("user_preferences")
-          .select("is_pro, subscription_plan, subscription_status, target_titles, work_modes, min_salary, target_locations")
+          .select("*")
           .eq("user_id", uid)
           .maybeSingle();
         if (!cancelled && prefs) {
