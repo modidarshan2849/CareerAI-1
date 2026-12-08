@@ -100,5 +100,7 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(!workerCode.includes("minute % 15 !== 0"), "Snapshot refresh must run every 5 minutes");
   assert(dashCode.includes("const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(false);"), "Dashboard must default bypassTitleGate to false for preference/title scope");
   assert(dashCode.includes("Scope: All Industry Roles"), "Dashboard must preserve All Industry Roles toggle");
+  assert(workerCode.includes("limit=200"), "worker-entry must use 5m delta sync (limit=200) to protect Supabase egress");
+  assert(workerCode.includes("NON_US_LOC_RE"), "worker-entry must normalize non-US locations out of the US feed");
   console.log("SHARDED_KV_AND_PREFERENCE_SCOPE_GATE: PASS");
 })();

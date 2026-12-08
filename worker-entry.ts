@@ -1,6 +1,6 @@
 // @ts-ignore - generated at build time by opennextjs-cloudflare
 import openNextWorker from "./.open-next/worker.js";
-import { writeJobsFailoverSnapshot } from "./lib/jobsFailoverLane";
+import { readJobsFailoverSnapshot, writeJobsFailoverSnapshot } from "./lib/jobsFailoverLane";
 import { deduplicateJobRows, type DeduplicableJob } from "./lib/jobDeduplication";
 import { classifyJobIndustry } from "./lib/industryTaxonomy";
 
@@ -104,17 +104,40 @@ export default {
               Accept: "application/json",
             };
             const PRIORITY_RE = /\b((senior|sr\.?|lead|principal|staff)?\s*(data|reporting|insights|product|marketing|operations|supply chain|clinical|healthcare|finance|financial|fp&a|accounting|revenue|billing|pricing|commercial|monetization)\s*(data\s*)?(analyst|analytics|lead|manager)|business\s*intelligence|\bbi\b\s*(analyst|developer|engineer|specialist|lead|manager|architect)|power\s*bi|tableau|qlik|looker|data\s*warehouse|snowflake|dbt|data\s*mart|data\s*modeler|etl|data\s*mapping|data\s*integration|data\s*pipeline|informatica|talend|ssis|data\s*quality|data\s*governance|analytics\s*(engineer|engineering|manager|director|head|lead)|data\s*lead|lead\s*analyst|decision\s*science)\b/i;
-            const offsets = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
-            const responses = await Promise.all(
-              offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null))
-            );
-            const rawParts = await Promise.all(responses.map((r) => (r && r.ok ? r.json().catch(() => []) : [])));
-            const combined = rawParts.flatMap((part) => (Array.isArray(part) ? part : []));
+            const NON_US_LOC_RE = /\b(lisbon|portugal|riga|latvia|mohali|bengaluru|bangalore|hyderabad|pune|mumbai|india|\bind\b|europe|emea|germany|berlin|munich|france|paris|spain|madrid|barcelona|poland|warsaw|krakow|canada|toronto|vancouver|montreal|australia|sydney|melbourne|singapore|ireland|dublin|netherlands|amsterdam|switzerland|zurich|sweden|stockholm|brazil|mexico|philippines|japan|tokyo)\b/i;
+            const US_LOC_RE = /\b(united states|usa|\bu\.s\.|remote\s*[-–]?\s*us\b|\bus\s*remote\b|new york|california|texas|virginia|washington|illinois|massachusetts|florida|georgia|colorado|seattle|chicago|austin|boston|san francisco|atlanta|denver|dallas|houston|bellevue|sunnyvale|palo alto|mountain view|sterling|annapolis)\b/i;
+
+            const normalizeGeo = (row: any) => {
+              const loc = String(row.location || "");
+              const cc = String(row.country_code || "").toUpperCase();
+              if (cc !== "GB" && NON_US_LOC_RE.test(loc) && !US_LOC_RE.test(loc)) {
+                return { ...row, country_code: "INTL", industry: row.industry || classifyJobIndustry(row) };
+              }
+              return { ...row, industry: row.industry || classifyJobIndustry(row) };
+            };
+
+            const kvBinding = (env as any)?.JOBS_FAILOVER_KV || null;
+            const existingSnap = minute !== 0 ? await readJobsFailoverSnapshot(kvBinding) : null;
+            const existingRows = Array.isArray(existingSnap?.jobs) ? existingSnap!.jobs : [];
+
+            let combined: any[] = [];
+            if (minute !== 0 && existingRows.length >= 1000) {
+              // 5-minute lightweight delta sync: fetch newest 200 rows (~92% less Supabase egress)
+              const deltaRes = await fetch(`${baseRest}&limit=200&offset=0`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
+              const deltaRows = deltaRes && deltaRes.ok ? await deltaRes.json().catch(() => []) : [];
+              combined = [...(Array.isArray(deltaRows) ? deltaRows : []), ...existingRows];
+            } else {
+              // Hourly full rebuild (:00) or cold-start fallback
+              const offsets = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
+              const responses = await Promise.all(
+                offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null))
+              );
+              const rawParts = await Promise.all(responses.map((r) => (r && r.ok ? r.json().catch(() => []) : [])));
+              combined = rawParts.flatMap((part) => (Array.isArray(part) ? part : []));
+            }
+
             if (combined.length > 0) {
-              const deduped = deduplicateJobRows(combined as unknown as DeduplicableJob[]).map((row: any) => ({
-                ...row,
-                industry: row.industry || classifyJobIndustry(row),
-              }));
+              const deduped = deduplicateJobRows(combined as unknown as DeduplicableJob[]).map(normalizeGeo);
               const priorityRows = deduped.filter((r: any) => PRIORITY_RE.test(String(r.title || "")));
               const priorityIds = new Set(priorityRows.map((r: any) => String(r.id || "")));
               const generalRows = deduped.filter((r: any) => !priorityIds.has(String(r.id || "")));
@@ -125,7 +148,7 @@ export default {
 
         if (rows.length > 0) {
           await writeJobsFailoverSnapshot(rows.slice(0, 3000), (env as any)?.JOBS_FAILOVER_KV || null);
-          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 3000)} compact jobs to KV`);
+          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 3000)} compact jobs to KV (mode=${minute === 0 ? "full" : "delta"})`);
         }
       } catch (err: any) {
         console.warn("[Cron Lane: Snapshot-Refresh] skipped/error:", String(err?.message || err));
