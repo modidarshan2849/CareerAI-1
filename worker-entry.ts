@@ -81,8 +81,7 @@ export default {
     };
 
     const refreshFailoverSnapshotLane = async () => {
-      // Refresh KV snapshot every 15m even when public Supabase reads are disabled (DISABLE_SUPABASE_READS=true)
-      if (minute % 15 !== 0) return;
+      // Refresh KV snapshot every 5m even when public Supabase reads are disabled (DISABLE_SUPABASE_READS=true)
       try {
         (globalThis as any).__env = { ...((globalThis as any).__env || {}), ...(env || {}) };
         const remoteSnapUrl = String(env?.JOBS_FAILOVER_SNAPSHOT_URL || "").trim();
