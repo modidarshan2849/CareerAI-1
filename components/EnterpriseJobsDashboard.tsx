@@ -960,7 +960,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   });
   const [sidebarIndustryOpen, setSidebarIndustryOpen] = useState(false);
   const [allRolesMode, setAllRolesMode] = useState(false);
-  const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(true);
+  const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(false);
   const [liveJobs, setLiveJobs] = useState<JobRecord[]>(initialJobs || []);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
   const [syncStatusBanner, setSyncStatusBanner] = useState<string | null>(null);
@@ -2143,7 +2143,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (rA !== rB) return rA - rB;
       return aId.localeCompare(bId);
     });
-  }, [enriched, search, titleQuery, activeTitlesList, bypassTitleScope, zone, trackFilter, workMode, jobTypeFilter, dashCountryFilter, dashStateFilter, dashCityFilter, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter]);
+  }, [enriched, search, titleQuery, activeTitlesList, bypassTitleScope, zone, trackFilter, workMode, jobTypeFilter, dashCountryFilter, dashStateFilter, dashCityFilter, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter, allRolesMode]);
 
   const facetCounts = useMemo(() => {
     const countries = new Map<string, number>();
