@@ -93,10 +93,10 @@ export default {
             rows = Array.isArray(payload) ? payload : Array.isArray(payload?.jobs) ? payload.jobs : [];
           }
         } else {
-          const sbUrl = String(env?.SUPABASE_URL || env?.NEXT_PUBLIC_SUPABASE_URL || "").trim();
-          const sbKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+          const sbUrl = String(env?.SUPABASE_URL || env?.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/^["']|["']$/g, "");
+          const sbKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim().replace(/^["']|["']$/g, "");
           if (sbUrl && sbKey) {
-            const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc.nullslast,id.asc`;
+            const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc`;
             const headers = {
               apikey: sbKey,
               Authorization: `Bearer ${sbKey}`,
@@ -123,14 +123,27 @@ export default {
             let combined: any[] = [];
             if (!isFullRebuild && existingRows.length >= 1000) {
               // Every 5m (non-15m ticks): pull newest 500 rows so fresh batches are never missed
-              const deltaRes = await fetch(`${baseRest}&limit=500&offset=0`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
+              let deltaErr = "";
+              const deltaRes = await fetch(`${baseRest}&limit=500&offset=0`, { headers, signal: AbortSignal.timeout(15000) }).catch((e: any) => {
+                deltaErr = String(e?.message || e);
+                return null;
+              });
               const deltaRows = deltaRes && deltaRes.ok ? await deltaRes.json().catch(() => []) : [];
-              combined = [...(Array.isArray(deltaRows) ? deltaRows : []), ...existingRows];
+              if (!Array.isArray(deltaRows) || deltaRows.length === 0) {
+                const status = deltaRes ? deltaRes.status : 0;
+                const body = deltaRes ? await deltaRes.text().catch(() => "") : "";
+                if (kvBinding) {
+                  await kvBinding.put("careerai:jobs_snapshot_v1:debug", JSON.stringify({ at: new Date().toISOString(), mode: "delta-500", status, deltaErr, body: body.slice(0, 300) }), { expirationTtl: 86400 }).catch(() => {});
+                }
+                console.warn("[Cron Lane: Snapshot-Refresh] delta fetch empty/failed:", status, deltaErr, body.slice(0, 200));
+                return;
+              }
+              combined = [...deltaRows, ...existingRows];
             } else {
               // Every 15m (:00, :15, :30, :45) or cold start: full priority rebuild
               const offsets = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
               const responses = await Promise.all(
-                offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null))
+                offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null))
               );
               const rawParts = await Promise.all(responses.map((r) => (r && r.ok ? r.json().catch(() => []) : [])));
               combined = rawParts.flatMap((part) => (Array.isArray(part) ? part : []));
