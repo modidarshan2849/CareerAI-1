@@ -143,7 +143,7 @@ export default {
               const newest500 = byNewest.slice(0, 500);
               const restPool = byNewest.slice(500);
               const deduped = deduplicateJobRows([...newest500, ...restPool] as unknown as DeduplicableJob[]).map(normalizeGeo);
-              const freshCutoffMs = Date.now() - 30 * 60 * 1000;
+              const freshCutoffMs = Date.now() - 60 * 60 * 1000;
               const freshRows = deduped.filter((r: any) => new Date(r?.first_seen_at || 0).getTime() >= freshCutoffMs);
               const freshIds = new Set(freshRows.map((r: any) => String(r.id || "")));
               const remainingDeduped = deduped.filter((r: any) => !freshIds.has(String(r.id || "")));
