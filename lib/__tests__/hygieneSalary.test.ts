@@ -93,7 +93,7 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   const dashCode = fs.readFileSync("components/EnterpriseJobsDashboard.tsx", "utf8");
 
   assert(laneCode.includes("getCloudflareContext"), "jobsFailoverLane must resolve KV via getCloudflareContext");
-  assert(laneCode.includes(":shard_1") && laneCode.includes(":shard_7"), "jobsFailoverLane must support 8-shard KV keys (up to 8,000 jobs)");
+  assert(laneCode.includes(":shard_1") && laneCode.includes(":shard_2") && !laneCode.includes(":shard_7"), "KV snapshot must stay at 3 shards (3000 rows) to prevent Worker 1102");
   assert(!dashCode.includes("bypassTitleScope || dashCountryFilter === \"GB\""), "UK must obey the same profile title scope gate as USA");
   assert(workerCode.includes("writeJobsFailoverSnapshot"), "worker-entry must run scheduled KV snapshot refresh");
   assert(!workerCode.includes("minute % 15 !== 0"), "Snapshot refresh must run every 5 minutes");
