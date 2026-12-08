@@ -104,3 +104,20 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(workerCode.includes("NON_US_LOC_RE"), "worker-entry must normalize non-US locations out of the US feed");
   console.log("SHARDED_KV_AND_PREFERENCE_SCOPE_GATE: PASS");
 })();
+
+// Automated regression lock: mobile responsiveness, PWA manifest & ingest dedup
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const layoutCode = fs.readFileSync("app/layout.tsx", "utf8");
+  const cssCode = fs.readFileSync("app/globals.css", "utf8");
+  const splitCode = fs.readFileSync("components/SplitPaneCommandView.tsx", "utf8");
+  const ingestCode = fs.readFileSync("app/api/cron/ingest/route.ts", "utf8");
+
+  assert(fs.existsSync("app/manifest.ts"), "app/manifest.ts must exist for PWA/mobile support");
+  assert(layoutCode.includes("viewportFit") && layoutCode.includes("MobileBottomNav"), "app/layout.tsx must configure mobile viewport and MobileBottomNav");
+  assert(cssCode.includes("overflow-x: hidden"), "app/globals.css must prevent horizontal overflow on mobile");
+  assert(splitCode.includes("mobileDetailOpen"), "SplitPaneCommandView must provide a mobile job-detail sheet");
+  assert(ingestCode.includes("resolution=ignore-duplicates"), "ingest route must ignore duplicate URLs cleanly");
+  console.log("MOBILE_AND_PWA_READINESS_GATE: PASS");
+})();

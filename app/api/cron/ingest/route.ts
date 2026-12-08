@@ -384,9 +384,9 @@ export async function GET(req: NextRequest) {
     let insertedCount = 0;
     let insertError: string | null = null;
     if (toInsert.length > 0 && subrequestCount < MAX_SUBREQUESTS - 1) {
-      const ir = await budgetedFetch(sbUrl + "/rest/v1/verified_jobs", {
+      const ir = await budgetedFetch(sbUrl + "/rest/v1/verified_jobs?on_conflict=url", {
         method: "POST",
-        headers: { ...restHeaders, Prefer: "return=minimal" },
+        headers: { ...restHeaders, Prefer: "resolution=ignore-duplicates,return=minimal" },
         body: JSON.stringify(toInsert),
       });
       if (ir?.ok) insertedCount = toInsert.length;

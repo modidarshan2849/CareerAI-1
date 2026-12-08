@@ -1,7 +1,8 @@
 import Script from "next/script";
 import { LiveJobsListener } from "@/components/LiveJobsListener";
 import { PageViewTracker } from "@/components/PageViewTracker";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { LegalFooter } from "@/components/LegalFooter";
 import { SeoHubDirectory } from "@/components/SeoHubDirectory";
 import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
@@ -31,7 +32,20 @@ const jetbrainsMono = JetBrains_Mono({
 
 const baseSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: "#0F172A",
+};
+
 export const metadata: Metadata = {
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "CareerAI",
+  },
   metadataBase: new URL(baseSiteUrl),
   verification: {
     google: "aLnQc1o0S6GGa9c6n6Bg5glKbFyAuHY80Ncu58nuyXU",
@@ -71,10 +85,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="font-sans bg-[#F1F5F9] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
         {children}
-        <div className="mx-auto max-w-[1480px] px-6 pb-10">
+        <div className="mx-auto max-w-[1480px] px-4 sm:px-6 pb-24 md:pb-10">
           <SeoHubDirectory />
           <LegalFooter />
         </div>
+        <MobileBottomNav />
         <LiveJobsListener />
         <PageViewTracker />
         {process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID ? (

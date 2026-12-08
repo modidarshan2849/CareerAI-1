@@ -134,7 +134,8 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     bypassTitleScope = false, onToggleTitleScope
   } = props;
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => (typeof window === "undefined" ? true : window.innerWidth >= 1024));
+  const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(false);
   const [feedSort, setFeedSort] = useState<"PREFS" | "POPULAR" | "NEW">("NEW");
   const [sidebarTitleFilter, setSidebarTitleFilter] = useState("");
   const [sidebarLocationFilter, setSidebarLocationFilter] = useState("");
@@ -181,10 +182,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   const resolvedSalary = currentDetail ? formatJobSalary(currentDetail.job.salary_range || currentDetail.fit.salaryLabel || "Competitive / Unlisted", currentDetail.job) : "";
 
   return (
-    <div className="mx-auto max-w-[1540px] px-4 sm:px-6 pb-12 space-y-4">
+    <div className="mx-auto max-w-[1540px] px-1 sm:px-4 lg:px-6 pb-20 md:pb-12 space-y-3 sm:space-y-4">
       
 
-      <div className="sticky top-[57px] lg:top-[168px] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-4 py-2.5 shadow-sm">
+      <div className="lg:sticky lg:top-[168px] z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-3 sm:px-4 py-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
           <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
             {sidebarOpen ? "Hide Filters" : "Show All Filters"}
@@ -343,7 +344,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 const salaryText = formatJobSalary(job.salary_range || fit.salaryLabel, job);
 
                 return (
-                  <button key={job.id} type="button" onClick={() => onSelectJob({ job, fit })} className={(job.is_active === false ? "opacity-55 grayscale bg-slate-100/80 " : "") + (isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50")}>
+                  <button key={job.id} type="button" onClick={() => { onSelectJob({ job, fit }); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className={(job.is_active === false ? "opacity-55 grayscale bg-slate-100/80 " : "") + (isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50")}>
                     <div className="flex items-start gap-3">
                       <div className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
                       <div className="min-w-0 flex-1">
@@ -528,6 +529,79 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             );
           })}
         </section>
+        </div>
+      )}
+
+      {mobileDetailOpen && currentDetail && (
+        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-white">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-[#0F172A] px-4 py-3 text-white pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <button
+              type="button"
+              onClick={() => setMobileDetailOpen(false)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/20"
+            >
+              &larr; Back to Roles
+            </button>
+            <span className="font-mono text-xs font-bold text-emerald-300">{currentDetail.fit.score}% Match</span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="space-y-1.5 border-b border-slate-200 pb-4">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-bold text-indigo-700">{currentDetail.job.company}</span>
+                {currentDetail.fit.isFortune500 && <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">F500</span>}
+                <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
+              </div>
+              <h2 className="text-lg font-bold text-slate-900 leading-snug">{currentDetail.job.title}</h2>
+              <div className="text-xs text-slate-600">{currentDetail.job.location || "United States"}</div>
+              <div className="font-mono text-sm font-bold text-emerald-700">{resolvedSalary}</div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+              <div>
+                <span className="block text-[10px] font-bold uppercase text-slate-400">Status</span>
+                <span className="font-semibold text-slate-800">{cleanDisplayDate(currentDetail.fit.dates.verifiedDate)}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] font-bold uppercase text-slate-400">Authorization</span>
+                <span className="font-semibold text-slate-800">{currentDetail.fit.workStatusText || "Standard"}</span>
+              </div>
+            </div>
+
+            <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+              {resolvedDescription ? (
+                <FormattedJobDescription text={resolvedDescription} />
+              ) : (
+                <p className="text-xs text-slate-500">
+                  {hydratingJobId === currentDetail.job.id
+                    ? "Loading full requisition details..."
+                    : "Verified open requisition. Tap Apply Now below to view full posting on employer ATS."}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2">
+            <Link
+              href={"/apply/" + encodeURIComponent(currentDetail.job.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onRecordApplyClick(currentDetail.job, currentDetail.fit.workStatusText)}
+              className="flex-1 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
+            >
+              Apply Now &rarr;
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileDetailOpen(false);
+                onOpenResumeModal();
+              }}
+              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-3 text-xs font-bold text-indigo-700"
+            >
+              Tailor Resume
+            </button>
+          </div>
         </div>
       )}
     </div>

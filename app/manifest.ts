@@ -2,13 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "CareerAI — Verified Jobs & AI Career Copilot",
+    name: "CareerAI — Verified ATS Jobs & Resume Copilot",
     short_name: "CareerAI",
-    description: "Verified enterprise job discovery, normalized salary filtering, and AI-assisted resume & interview preparation.",
-    start_url: "/",
+    description: "Apply directly to verified open US & UK roles with real-time ATS fit scoring and tailored resumes.",
+    start_url: "/dashboard",
     display: "standalone",
-    background_color: "#0f172a",
-    theme_color: "#4f46e5",
+    background_color: "#0F172A",
+    theme_color: "#0F172A",
+    orientation: "portrait",
     icons: [
       {
         src: "/icon.svg",
