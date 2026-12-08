@@ -2529,7 +2529,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-slate-900 p-0.5 ring-1 ring-slate-800">
+            <div className="hidden md:inline-flex rounded-lg bg-slate-900 p-0.5 ring-1 ring-slate-800">
               <button
                 type="button"
                 onClick={() => {
@@ -2862,7 +2862,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Local / Target Area</span>
-              <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+              <span className="hidden sm:inline text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
                 Target Corridor
               </span>
             </div>
@@ -2884,7 +2884,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{dashCountryFilter === "GB" ? "UK Remote" : dashCountryFilter === "US" ? "US Remote" : "Remote"}</span>
-              <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+              <span className="hidden sm:inline text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                 Remote Eligible
               </span>
             </div>
@@ -2906,7 +2906,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">90%+ Strong Fit</span>
-              <span className="text-xs font-semibold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-full">
+              <span className="hidden sm:inline text-xs font-semibold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-full">
                 Avg {kpis.avgScore}%
               </span>
             </div>
@@ -3394,7 +3394,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   </button>
                 )}
                 {sidebarIndustryOpen && (
-                  <div className="absolute left-0 top-full z-30 mt-1.5 w-72 max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-2 space-y-1 shadow-2xl">
+                  <div className="absolute left-0 top-full z-30 mt-1.5 w-72 max-w-[calc(100vw-2rem)] max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-2 space-y-1 shadow-2xl">
                     {INDUSTRY_OPTIONS.filter((o) => o.id !== "ALL").map((opt) => {
                       const typedId = opt.id as Exclude<IndustryId, "ALL">;
                       const checked = selectedIndustries.includes(typedId);
@@ -3428,7 +3428,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto text-xs text-slate-400">
                 <button
                   type="button"
                   onClick={() => {
@@ -3436,17 +3436,17 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                     setBypassTitleGate(nextAll);
                     setScopeToTargetTitles(!nextAll);
                   }}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${bypassTitleGate ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-slate-700 bg-slate-800 text-slate-300"}`}
+                  className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${bypassTitleGate ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-slate-700 bg-slate-800 text-slate-300"}`}
                   title="Toggle between all industry roles and strict resume title matching"
                 >
                   {bypassTitleGate ? "Scope: All Industry Roles" : "Scope: Title-Matched Only"}
                 </button>
-                <span>Showing <strong className="text-white">{filtered.length}</strong> roles</span>
+                <span className="hidden sm:inline">Showing <strong className="text-white">{filtered.length}</strong> roles</span>
                 <button
                   type="button"
                   onClick={() => runLiveSync(false)}
                   disabled={syncingLive}
-                  className="rounded-lg border border-indigo-500/40 bg-indigo-600/20 px-3 py-1 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
+                  className="whitespace-nowrap rounded-lg border border-indigo-500/40 bg-indigo-600/20 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
                 >
                   {syncingLive ? "Syncing..." : "Refresh & Sync Jobs"}
                 </button>
