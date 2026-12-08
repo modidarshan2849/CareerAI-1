@@ -24,6 +24,13 @@ function isAuthorizedAdmin(user: { id: string; email?: string }): boolean {
   return false;
 }
 
+const isSupabaseReadsDisabled = () => {
+  const d = String(process.env.DISABLE_SUPABASE_READS || "").trim().toLowerCase();
+  if (d === "true" || d === "1" || d === "yes") return true;
+  const m = String(process.env.SUPABASE_LANE_MODE || "").trim().toLowerCase();
+  return m === "off" || m === "disabled" || m === "none";
+};
+
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
@@ -591,13 +598,12 @@ export async function GET(request: Request) {
       : 12_000;
     return acc + units * perCallBytes;
   }, 0);
-  const supabaseReadsOff = /^(true|1|yes)$/i.test(String(process.env.DISABLE_SUPABASE_READS || "").trim()) || /^(off|disabled|none)$/i.test(String(process.env.SUPABASE_LANE_MODE || "").trim());
   const egressGbMtd = Number.isFinite(explicitEgressEnv) && explicitEgressEnv >= 0
     ? Number(explicitEgressEnv.toFixed(2))
     : Number((estimatedBytesMtd / (1024 * 1024 * 1024)).toFixed(2));
   const egressRemainingGb = Math.max(0, Number((egressLimitGb - egressGbMtd).toFixed(2)));
   const egressRemainingPct = Math.max(0, Math.min(100, Math.round((egressRemainingGb / egressLimitGb) * 100)));
-  const egressTier: "GREEN" | "AMBER" | "RED" = egressGbMtd >= 4.5 ? "RED" : egressGbMtd >= 3.5 ? "AMBER" : "GREEN";
+  const egressTier = isSupabaseReadsDisabled() ? "GREEN" : egressGbMtd >= 4.5 ? "RED" : egressGbMtd >= 3.5 ? "AMBER" : "GREEN";
 
   const elevenGateMatrix = [
     { gate: "G1", name: "Valid Company & Title", layer: "Hygiene + Validator", progressPct: 100, status: "Automated (100%)", trackedIn: "lib/jobValidator.ts · api_usage_logs", metric: `${loopTelemetry.gateFixed} normalized (24h)` },
