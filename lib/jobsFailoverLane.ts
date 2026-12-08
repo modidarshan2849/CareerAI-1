@@ -65,7 +65,7 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
   if (!Array.isArray(jobs) || jobs.length === 0) return;
   const payload: FailoverSnapshotPayload = {
     savedAt: new Date().toISOString(),
-    jobs: jobs.slice(0, 1000),
+    jobs: jobs.slice(0, 3000),
   };
   const serialized = JSON.stringify(payload);
   const cache = getDefaultCache();
