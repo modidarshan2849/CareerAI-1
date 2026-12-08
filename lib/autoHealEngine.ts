@@ -1,3 +1,4 @@
+import { repairSalaryRange } from "./jobHygiene";
 import { createClient } from "@supabase/supabase-js";
 import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl, detectJobCountry, applyCurrencyForCountry } from "@/lib/jobHygiene";
 import { isValidJobMetadata, verifyLiveJobStatus } from "@/lib/jobValidator";
@@ -190,9 +191,10 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
         if (row.slug) expiredUrls.push(`${siteBase}/jobs/${row.slug}`);
       } else {
         const country = detectJobCountry(cleaned.location, row.country_code);
-        const formattedSalary = cleaned.salary_range
-          ? applyCurrencyForCountry(cleaned.salary_range, country)
-          : cleaned.salary_range;
+        const healedSalary = repairSalaryRange(cleaned.salary_range, row.description);
+        const formattedSalary = healedSalary
+          ? applyCurrencyForCountry(healedSalary, country)
+          : healedSalary;
         await admin
           .from("verified_jobs")
           .update({

@@ -1,24 +1,48 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { repairSalaryRange } from "../jobHygiene";
 
-const badUpperRe = new RegExp("([£$][\\d,]+(?:\\.\\d+)?(?:\\s*[kK])?)\\s*(?:[-–—]|to)\\s*[£$]?((?<![0-9.,])(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})(?![0-9.,kKmM]))(?:\\.00)?\\b", "gi");
+// 1. Unit tests on real repairSalaryRange
+assert.equal(repairSalaryRange("$240,000 - 300,000"), "$240,000 - $300,000", "Missing upper $ must be added without corrupting to $3");
+assert.equal(repairSalaryRange("£85,000 - 110,000"), "£85,000 - £110,000", "Missing upper £ must be added cleanly");
+assert.equal(repairSalaryRange("$225,000\n- $275,000"), "$225,000 - $275,000", "Newline-split salary range must normalize cleanly");
+assert.equal(repairSalaryRange("$155,000 - $3", "Base pay is $155,000 - $195,000 per year."), "$155,000 - $195,000", "Corrupted -$3 must recover from description");
+assert.equal(repairSalaryRange("$155,000 - $3", "Competitive compensation."), "$155,000+", "Corrupted -$3 with no description range must become $X+");
+assert.equal(repairSalaryRange("$137,000 - $165,000"), "$137,000 - $165,000", "Valid range must remain untouched");
+assert.equal(repairSalaryRange(null), null);
 
-function cleanSalaryDisplay(raw: string): string {
-  return String(raw || "")
-    .replace(/\s*[\r\n]+\s*/g, " ")
-    .trim()
-    .replace(badUpperRe, "$1+");
+// 2. Static code audit: block "$$3" / "$$2" JS String.replace escape traps across codebase
+function walkSrc(dir: string, acc: string[] = []): string[] {
+  if (!fs.existsSync(dir)) return acc;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (["node_modules", ".next", "__tests__"].includes(e.name)) continue;
+      walkSrc(p, acc);
+    } else if (/\.(ts|tsx|js|mjs)$/.test(e.name)) {
+      acc.push(p);
+    }
+  }
+  return acc;
 }
 
-function formatLocationLine(location: string, workMode: string): string {
-  const loc = String(location || "United States").trim();
-  const wm = String(workMode || "").trim();
-  if (!wm || loc.toLowerCase().includes(wm.toLowerCase())) return loc;
-  return `${loc} · ${wm}`;
+const badReplaceFiles: string[] = [];
+for (const file of [...walkSrc("components"), ...walkSrc("app"), ...walkSrc("lib")]) {
+  const src = fs.readFileSync(file, "utf8");
+  if (/["'][^"']*\$1\s+\$2\s+\$\$3[^"']*["']/.test(src)) {
+    badReplaceFiles.push(file);
+  }
+}
+assert.deepEqual(badReplaceFiles, [], `Found JS replace $$3 corruption bug in: ${badReplaceFiles.join(", ")}`);
+
+// 3. Static admin safety audit: /admin pages must use parseJsonSafe, never raw res.json()
+for (const adminFile of ["app/admin/page.tsx", "app/admin/telemetry/page.tsx"]) {
+  if (fs.existsSync(adminFile)) {
+    const src = fs.readFileSync(adminFile, "utf8");
+    assert.ok(src.includes("parseJsonSafe"), `${adminFile} must define/use parseJsonSafe`);
+    assert.ok(!/await\s+res\.json\(\)/.test(src), `${adminFile} must not call raw await res.json()`);
+  }
 }
 
-assert.equal(cleanSalaryDisplay("$155,000 - $3"), "$155,000+");
-assert.equal(cleanSalaryDisplay("$225,000\n- $275,000"), "$225,000 - $275,000");
-assert.equal(cleanSalaryDisplay("$137,000 - $165,000"), "$137,000 - $165,000");
-assert.equal(formatLocationLine("Remote - USA", "Remote"), "Remote - USA");
-assert.equal(formatLocationLine("New York, NY", "Hybrid"), "New York, NY · Hybrid");
-console.log("HYGIENE_SALARY_TESTS_OK: 5 passed, 0 failed");
+console.log("HYGIENE_AND_GATES_AUDIT_OK: 9 passed, 0 failed");
