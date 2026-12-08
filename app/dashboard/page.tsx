@@ -48,7 +48,7 @@ export default async function DashboardPage() {
   if (!isSupabaseReadEnabled()) {
     const snap = await readJobsFailoverSnapshot();
     const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 3000);
+    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 8000);
   } else if (supabaseUrl && supabaseKey) {
     try {
       const supabase = createClient(supabaseUrl, supabaseKey, {
@@ -88,13 +88,13 @@ export default async function DashboardPage() {
       } else {
         const snap = await readJobsFailoverSnapshot();
         const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 3000);
+        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 8000);
       }
     } catch (err) {
       console.error("Dashboard SSR query failed:", err);
       const snap = await readJobsFailoverSnapshot();
       const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 3000);
+      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 8000);
     }
   }
 
