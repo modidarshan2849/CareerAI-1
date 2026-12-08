@@ -1,7 +1,7 @@
 "use client";
 function formatJobSalary(raw: any, job: any): string {
   return formatJobSalaryRaw(raw, job)
-    .replace(/(\$[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, (_, a, d, b) => `${a} ${d} ${b}`)
+    .replace(/(\$[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, (_, a, d, b) => a + " " + d + " $" + b)
     .replace(/(£[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, (_, a, d, b) => `${a} ${d} £${b}`);
 }
 

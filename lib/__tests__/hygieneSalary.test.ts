@@ -45,4 +45,8 @@ for (const adminFile of ["app/admin/page.tsx", "app/admin/telemetry/page.tsx"]) 
   }
 }
 
-console.log("HYGIENE_AND_GATES_AUDIT_OK: 9 passed, 0 failed");
+// 4. Ensure SplitPaneCommandView preserves "$" on upper salary bound
+const spSrc = fs.readFileSync("components/SplitPaneCommandView.tsx", "utf8");
+assert.ok(spSrc.includes('a + " " + d + " $" + b'), "SplitPaneCommandView must prepend $ to upper salary bound");
+
+console.log("HYGIENE_AND_GATES_AUDIT_OK: 10 passed, 0 failed");
