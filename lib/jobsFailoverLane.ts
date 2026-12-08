@@ -68,7 +68,7 @@ async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise
 
 export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unknown>>): Promise<void> {
   if (!Array.isArray(jobs) || jobs.length === 0) return;
-  const capped = jobs.slice(0, 8000);
+  const capped = jobs.slice(0, 3000);
   const savedAt = new Date().toISOString();
   const payload: FailoverSnapshotPayload = { savedAt, jobs: capped };
   const serialized = JSON.stringify(payload);
@@ -90,7 +90,7 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
     try {
       lastKvWriteAtMs = nowMs;
       const shardSize = 1000;
-      const shardCount = Math.min(8, Math.ceil(capped.length / shardSize));
+      const shardCount = Math.min(3, Math.ceil(capped.length / shardSize));
       const writes: Promise<void>[] = [];
       for (let i = 0; i < shardCount; i++) {
         const slice = capped.slice(i * shardSize, (i + 1) * shardSize);
@@ -106,22 +106,18 @@ export async function readJobsFailoverSnapshot(): Promise<{ jobs: Array<Record<s
   const kv = await getKvBinding();
   if (kv) {
     try {
-      const shardKeys = [
-        KV_SNAPSHOT_KEY,
-        `${KV_SNAPSHOT_KEY}:shard_1`,
-        `${KV_SNAPSHOT_KEY}:shard_2`,
-        `${KV_SNAPSHOT_KEY}:shard_3`,
-        `${KV_SNAPSHOT_KEY}:shard_4`,
-        `${KV_SNAPSHOT_KEY}:shard_5`,
-        `${KV_SNAPSHOT_KEY}:shard_6`,
-        `${KV_SNAPSHOT_KEY}:shard_7`,
+      const [s0, s1, s2] = await Promise.all([
+        kv.get(KV_SNAPSHOT_KEY, "json"),
+        kv.get(`${KV_SNAPSHOT_KEY}:shard_1`, "json").catch(() => null),
+        kv.get(`${KV_SNAPSHOT_KEY}:shard_2`, "json").catch(() => null),
+      ]);
+      const merged = [
+        ...(Array.isArray(s0?.jobs) ? s0.jobs : []),
+        ...(Array.isArray(s1?.jobs) ? s1.jobs : []),
+        ...(Array.isArray(s2?.jobs) ? s2.jobs : []),
       ];
-      const shards = await Promise.all(
-        shardKeys.map((k, idx) => (idx === 0 ? kv.get(k, "json") : kv.get(k, "json").catch(() => null)))
-      );
-      const merged = shards.flatMap((s) => (Array.isArray(s?.jobs) ? s.jobs : []));
       if (merged.length > 0) {
-        return { jobs: merged, lane: "kv-snapshot", savedAt: shards[0]?.savedAt || null };
+        return { jobs: merged, lane: "kv-snapshot", savedAt: s0?.savedAt || null };
       }
     } catch {}
   }
