@@ -579,6 +579,25 @@ export async function GET(request: Request) {
 
   const currentSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
+  const egressLimitGb = 5.5;
+  const explicitEgressEnv = Number(process.env.SUPABASE_EGRESS_GB || process.env.NEXT_PUBLIC_SUPABASE_EGRESS_GB);
+  const estimatedBytesMtd = (Array.isArray(logs) ? logs : []).reduce((acc: number, r: any) => {
+    const explicitBytes = Number(r?.bytes_out ?? r?.egress_bytes ?? 0);
+    if (explicitBytes > 0) return acc + explicitBytes;
+    const prov = String(r?.provider || "").toLowerCase();
+    const units = Math.max(1, Number(r?.units_used || 1));
+    const perCallBytes = prov.includes("sync") || prov.includes("harvester") || prov.includes("hydrate") || prov.includes("sweep")
+      ? 180_000
+      : 12_000;
+    return acc + units * perCallBytes;
+  }, 0);
+  const egressGbMtd = Number.isFinite(explicitEgressEnv) && explicitEgressEnv >= 0
+    ? Number(explicitEgressEnv.toFixed(2))
+    : Number((estimatedBytesMtd / (1024 * 1024 * 1024)).toFixed(2));
+  const egressRemainingGb = Math.max(0, Number((egressLimitGb - egressGbMtd).toFixed(2)));
+  const egressRemainingPct = Math.max(0, Math.min(100, Math.round((egressRemainingGb / egressLimitGb) * 100)));
+  const egressTier: "GREEN" | "AMBER" | "RED" = egressGbMtd >= 4.5 ? "RED" : egressGbMtd >= 3.5 ? "AMBER" : "GREEN";
+
   const elevenGateMatrix = [
     { gate: "G1", name: "Valid Company & Title", layer: "Hygiene + Validator", progressPct: 100, status: "Automated (100%)", trackedIn: "lib/jobValidator.ts · api_usage_logs", metric: `${loopTelemetry.gateFixed} normalized (24h)` },
     { gate: "G2", name: "Direct Employer / ATS URL", layer: "URL Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "isDirectJobLandingUrl · sync-jobs", metric: `${loopTelemetry.gateDeactivated} blocked (24h)` },
@@ -706,13 +725,13 @@ export async function GET(request: Request) {
     },
     {
       gate: "G26",
-      name: "Database & 30-Day Telemetry Storage Hygiene",
+      name: "Database Egress & 30-Day Telemetry Hygiene",
       layer: "Storage & Quota Gate",
-      healthy: true,
-      progressPct: 100,
-      status: "Automated (100%)",
+      healthy: egressTier !== "RED",
+      progressPct: egressTier === "RED" ? 65 : egressTier === "AMBER" ? 85 : 100,
+      status: egressTier === "RED" ? "Red · Egress >=4.5GB (65%)" : egressTier === "AMBER" ? "Amber · Egress >=3.5GB (85%)" : "Automated (100%)",
       trackedIn: "autoHealEngine.ts · api_usage_logs",
-      metric: "30d rolling retention active",
+      metric: `${egressGbMtd.toFixed(2)} / ${egressLimitGb.toFixed(1)} GB egress · 30d log hygiene`,
     },
     {
       gate: "G27",
@@ -879,9 +898,9 @@ export async function GET(request: Request) {
     },
     supabase: {
       secret: "SUPABASE_SERVICE_ROLE_KEY",
-      green: "No action (30d log pruning keeps DB lean)",
-      amber: "Review Supabase Dashboard -> Usage; upgrade to Pro ($25/mo) before surge",
-      red: "DB rate-limited; upgrade Supabase plan immediately in Supabase Dashboard",
+      green: `${egressGbMtd.toFixed(2)} / ${egressLimitGb.toFixed(1)} GB egress · R2 snapshot lane ready ($0)`,
+      amber: `${egressGbMtd.toFixed(2)} / ${egressLimitGb.toFixed(1)} GB egress · Enable R2/D1 read failover or prep fresh $0 Supabase org`,
+      red: `${egressGbMtd.toFixed(2)} / ${egressLimitGb.toFixed(1)} GB egress · Serve reads via R2/D1 failover or swap to fresh $0 Supabase org`,
     },
     usajobs: {
       secret: "USAJOBS_API_KEY",
@@ -904,6 +923,14 @@ export async function GET(request: Request) {
   };
 
   for (const qItem of apiTrialAndQuotaActions || []) {
+    if (qItem.provider === "supabase") {
+      const supaQuota = qItem as any;
+      supaQuota.egressGbMtd = egressGbMtd;
+      supaQuota.egressLimitGb = egressLimitGb;
+      supaQuota.remainingGb = egressRemainingGb;
+      supaQuota.egressRemainingPct = egressRemainingPct;
+      supaQuota.egressTier = egressTier;
+    }
     const pb = keyPlaybooks[qItem.provider];
     if (pb) {
       (qItem as any).playbook = pb;
