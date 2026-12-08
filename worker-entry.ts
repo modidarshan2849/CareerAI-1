@@ -193,13 +193,10 @@ export default {
       runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET"),
     ];
 
-    // Egress-safe cadence: run ATS Portfolio Sync every 30m instead of every 5m
-    if (minute === 0 || minute === 30) {
+    // Alternating 5-minute ingestion cadence: fresh jobs every 5m without colliding lanes
+    if (minute % 10 === 0) {
       lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET"));
-    }
-
-    // Staggered lanes to prevent CPU/subrequest spikes on :00 and :30
-    if (minute === 5 || minute === 25 || minute === 45) {
+    } else if (minute % 10 === 5) {
       lanes.push(runLane("Live-Discovery", "/api/jobs/live-sync", "GET"));
     }
     if (minute === 10 || minute === 40) {
