@@ -5,6 +5,36 @@ export interface FailoverSnapshotPayload {
   jobs: Array<Record<string, unknown>>;
 }
 
+export type SupabaseLaneMode = "lane-x" | "off" | "primary";
+
+export interface LaneParityReport {
+  sourceLane: string;
+  targetLane: string;
+  sourceCount: number;
+  targetCount: number;
+  matchedKeys: number;
+  missingInTarget: string[];
+  extraInTarget: string[];
+  fieldMismatches: Array<{ key: string; field: string; sourceVal: unknown; targetVal: unknown }>;
+  parityScorePct: number;
+  identical: boolean;
+}
+
+export function getSupabaseLaneMode(): SupabaseLaneMode {
+  const disabledFlag = String(process.env.DISABLE_SUPABASE_READS || "").trim().toLowerCase();
+  if (disabledFlag === "true" || disabledFlag === "1" || disabledFlag === "yes") {
+    return "off";
+  }
+  const raw = String(process.env.SUPABASE_LANE_MODE || "lane-x").trim().toLowerCase();
+  if (raw === "off" || raw === "disabled" || raw === "none") return "off";
+  if (raw === "primary" || raw === "lane-1") return "primary";
+  return "lane-x";
+}
+
+export function isSupabaseReadEnabled(): boolean {
+  return getSupabaseLaneMode() !== "off";
+}
+
 function getDefaultCache(): Cache | null {
   try {
     const c = (globalThis as any)?.caches?.default;
@@ -13,7 +43,18 @@ function getDefaultCache(): Cache | null {
   return null;
 }
 
-function getKvBinding(): { get: (k: string, t?: string) => Promise<any>; put: (k: string, v: string, opts?: any) => Promise<void> } | null {
+async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise<any>; put: (k: string, v: string, opts?: any) => Promise<void> } | null> {
+  try {
+    const modName = "@opennextjs/cloudflare";
+    const mod: any = await import(modName).catch(() => null);
+    if (mod && typeof mod.getCloudflareContext === "function") {
+      const ctx = await mod.getCloudflareContext({ async: true }).catch(() => null);
+      const kvFromCtx = ctx?.env?.JOBS_FAILOVER_KV;
+      if (kvFromCtx && typeof kvFromCtx.get === "function" && typeof kvFromCtx.put === "function") {
+        return kvFromCtx;
+      }
+    }
+  } catch {}
   try {
     const envObj = (globalThis as any)?.__env || (globalThis as any)?.process?.env || {};
     const kv = envObj?.JOBS_FAILOVER_KV;
@@ -40,7 +81,7 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
       );
     } catch {}
   }
-  const kv = getKvBinding();
+  const kv = await getKvBinding();
   if (kv) {
     try {
       await kv.put("careerai:jobs_snapshot_v1", serialized, { expirationTtl: 86400 * 7 });
@@ -49,6 +90,15 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
 }
 
 export async function readJobsFailoverSnapshot(): Promise<{ jobs: Array<Record<string, unknown>>; lane: string; savedAt: string | null } | null> {
+  const kv = await getKvBinding();
+  if (kv) {
+    try {
+      const raw = await kv.get("careerai:jobs_snapshot_v1", "json");
+      if (raw && Array.isArray(raw.jobs) && raw.jobs.length > 0) {
+        return { jobs: raw.jobs, lane: "kv-snapshot", savedAt: raw.savedAt || null };
+      }
+    } catch {}
+  }
   const cache = getDefaultCache();
   if (cache) {
     try {
@@ -58,15 +108,6 @@ export async function readJobsFailoverSnapshot(): Promise<{ jobs: Array<Record<s
         if (Array.isArray(parsed?.jobs) && parsed.jobs.length > 0) {
           return { jobs: parsed.jobs, lane: "edge-cache-snapshot", savedAt: parsed.savedAt || null };
         }
-      }
-    } catch {}
-  }
-  const kv = getKvBinding();
-  if (kv) {
-    try {
-      const raw = await kv.get("careerai:jobs_snapshot_v1", "json");
-      if (raw && Array.isArray(raw.jobs) && raw.jobs.length > 0) {
-        return { jobs: raw.jobs, lane: "kv-snapshot", savedAt: raw.savedAt || null };
       }
     } catch {}
   }
@@ -84,6 +125,71 @@ export async function readJobsFailoverSnapshot(): Promise<{ jobs: Array<Record<s
     } catch {}
   }
   return null;
+}
+
+function jobKey(row: Record<string, unknown>, idx: number): string {
+  const k = String(row?.id ?? row?.slug ?? row?.req_id ?? row?.url ?? "").trim();
+  return k || `__idx_${idx}`;
+}
+
+export function compareJobsAcrossLanes(
+  sourceJobs: Array<Record<string, unknown>>,
+  targetJobs: Array<Record<string, unknown>>,
+  sourceLane = "lane-1",
+  targetLane = "lane-x"
+): LaneParityReport {
+  const srcList = Array.isArray(sourceJobs) ? sourceJobs : [];
+  const tgtList = Array.isArray(targetJobs) ? targetJobs : [];
+  const srcMap = new Map<string, Record<string, unknown>>();
+  const tgtMap = new Map<string, Record<string, unknown>>();
+  srcList.forEach((r, i) => srcMap.set(jobKey(r, i), r));
+  tgtList.forEach((r, i) => tgtMap.set(jobKey(r, i), r));
+
+  const missingInTarget: string[] = [];
+  const extraInTarget: string[] = [];
+  const fieldMismatches: Array<{ key: string; field: string; sourceVal: unknown; targetVal: unknown }> = [];
+  const checkFields = ["title", "company", "location", "is_active"];
+  let matchedKeys = 0;
+  let matchedFieldChecks = 0;
+  let totalFieldChecks = 0;
+
+  for (const [key, srcRow] of srcMap.entries()) {
+    const tgtRow = tgtMap.get(key);
+    if (!tgtRow) {
+      if (missingInTarget.length < 50) missingInTarget.push(key);
+      continue;
+    }
+    matchedKeys += 1;
+    for (const f of checkFields) {
+      totalFieldChecks += 1;
+      if (srcRow[f] === tgtRow[f]) {
+        matchedFieldChecks += 1;
+      } else if (fieldMismatches.length < 50) {
+        fieldMismatches.push({ key, field: f, sourceVal: srcRow[f], targetVal: tgtRow[f] });
+      }
+    }
+  }
+
+  for (const key of tgtMap.keys()) {
+    if (!srcMap.has(key) && extraInTarget.length < 50) {
+      extraInTarget.push(key);
+    }
+  }
+
+  const denom = Math.max(1, srcMap.size + totalFieldChecks);
+  const parityScorePct = Math.round(((matchedKeys + matchedFieldChecks) / denom) * 100);
+  return {
+    sourceLane,
+    targetLane,
+    sourceCount: srcList.length,
+    targetCount: tgtList.length,
+    matchedKeys,
+    missingInTarget,
+    extraInTarget,
+    fieldMismatches,
+    parityScorePct,
+    identical: missingInTarget.length === 0 && extraInTarget.length === 0 && fieldMismatches.length === 0 && srcList.length === tgtList.length,
+  };
 }
 
 export function isQuotaOrUpstreamFailure(errOrMsg: unknown): boolean {

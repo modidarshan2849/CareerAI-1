@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { deduplicateJobRows, type DeduplicableJob } from "@/lib/jobDeduplication";
 import { classifyJobIndustry, normalizeIndustryId } from "@/lib/industryTaxonomy";
-import { writeJobsFailoverSnapshot, readJobsFailoverSnapshot, isQuotaOrUpstreamFailure } from "@/lib/jobsFailoverLane";
+import { writeJobsFailoverSnapshot, readJobsFailoverSnapshot, isQuotaOrUpstreamFailure, getSupabaseLaneMode, isSupabaseReadEnabled } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +54,29 @@ export async function GET(req: NextRequest) {
   });
 
   const from = pageParam * limitParam;
+  const laneMode = getSupabaseLaneMode();
+  if (laneMode !== "primary" && pageParam === 0 && !expiredOnly) {
+    const snapFirst = await readJobsFailoverSnapshot();
+    if (snapFirst && snapFirst.jobs.length > 0) {
+      const slicedSnap = snapFirst.jobs.slice(0, limitParam);
+      return NextResponse.json(slicedSnap, {
+        headers: {
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          "x-careerai-failover-lane": `${snapFirst.lane}-primary`,
+          "x-careerai-supabase-lane": laneMode,
+        },
+      });
+    }
+    if (!isSupabaseReadEnabled()) {
+      return NextResponse.json([], {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=180",
+          "x-careerai-failover-lane": "supabase-disabled",
+          "x-careerai-supabase-lane": "off",
+        },
+      });
+    }
+  }
   const to = from + limitParam - 1;
 
   let q = supabase
@@ -111,7 +134,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(safeRows, {
     headers: {
       "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
-      "x-careerai-failover-lane": "supabase-primary",
+      "x-careerai-failover-lane": laneMode === "lane-x" ? "supabase-lane-x" : "supabase-primary",
     },
   });
 }

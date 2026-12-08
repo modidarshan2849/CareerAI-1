@@ -69,4 +69,8 @@ assert.ok(verSrc.includes("readJobsFailoverSnapshot") && verSrc.includes("isQuot
 const srchSrc = fs.readFileSync("app/api/jobs/search/route.ts", "utf8");
 assert.ok(srchSrc.includes("readJobsFailoverSnapshot"), "Failover Gate: /api/jobs/search must support 402 snapshot failover");
 
-console.log("HYGIENE_AND_GATES_AUDIT_OK: 17 passed, 0 failed");
+// 8. LANE X SUPABASE & PARITY GATE: Supabase can operate as Lane X or off with cross-lane parity helper
+const laneSrc = fs.readFileSync("lib/jobsFailoverLane.ts", "utf8");
+assert.ok(laneSrc.includes("getSupabaseLaneMode") && laneSrc.includes("compareJobsAcrossLanes"), "Lane X Gate: must support Lane X / off mode and multi-lane parity validation");
+
+console.log("HYGIENE_AND_GATES_AUDIT_OK: 18 passed, 0 failed");
