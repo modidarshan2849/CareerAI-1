@@ -959,6 +959,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     return [];
   });
   const [sidebarIndustryOpen, setSidebarIndustryOpen] = useState(false);
+  const [allRolesMode, setAllRolesMode] = useState(false);
   const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(true);
   const [liveJobs, setLiveJobs] = useState<JobRecord[]>(initialJobs || []);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
@@ -1826,7 +1827,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
   const roleScopedJobs = useMemo(() => {
     if (bypassTitleScope || dashCountryFilter === "GB") return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
-    return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && isJobMatchingRoleScope(job.title, activeTitlesList, search));
+    return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && (allRolesMode || isJobMatchingRoleScope(job.title, activeTitlesList, search)));
   }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter, search]);
 
   const fortune500Count = useMemo(() => {
@@ -2034,7 +2035,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (tq && !(job.title || "").toLowerCase().includes(tq)) return false;
 
       if (activeTitlesList.length > 0 && !bypassTitleScope && dashCountryFilter !== "GB" && !q) {
-        if (!isJobMatchingRoleScope(job.title, activeTitlesList, q)) return false;
+        if (!(allRolesMode || isJobMatchingRoleScope(job.title, activeTitlesList, q))) return false;
       }
     if (hideGreenCard && detectWorkStatus(job) === "GC_OR_CITIZEN_REQ") return false;
     if (hideMandatoryMasters && classifyMastersRequirement(job.title || "", job.description || "") === "MANDATORY") return false;
