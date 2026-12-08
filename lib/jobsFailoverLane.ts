@@ -49,7 +49,9 @@ function getDefaultCache(): Cache | null {
 async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise<any>; put: (k: string, v: string, opts?: any) => Promise<void> } | null> {
   try {
     const g = globalThis as any;
+    const cfCtx = g?.[Symbol.for("__opennext_cloudflare__")];
     const candidates = [
+      cfCtx?.env?.JOBS_FAILOVER_KV,
       g?.__env?.JOBS_FAILOVER_KV,
       g?.[Symbol.for("__opennext_cloudflare_context__")]?.env?.JOBS_FAILOVER_KV,
       g?.process?.env?.JOBS_FAILOVER_KV,
