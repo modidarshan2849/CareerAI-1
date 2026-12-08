@@ -82,3 +82,20 @@ const workerEntrySrc = fs.readFileSync("worker-entry.ts", "utf8");
 assert.ok(workerEntrySrc.includes("refreshFailoverSnapshotLane") && workerEntrySrc.includes("rows.length > 0"), "Snapshot Automation Gate: must gate 5m snapshot refresh");
 
 console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
+
+
+// Automated regression lock: sharded KV snapshot + 5m cron refresh + preference-scoped dashboard default
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const laneCode = fs.readFileSync("lib/jobsFailoverLane.ts", "utf8");
+  const workerCode = fs.readFileSync("worker-entry.ts", "utf8");
+  const dashCode = fs.readFileSync("components/EnterpriseJobsDashboard.tsx", "utf8");
+
+  assert(laneCode.includes("getCloudflareContext"), "jobsFailoverLane must resolve KV via getCloudflareContext");
+  assert(laneCode.includes(":shard_1") && laneCode.includes(":shard_2"), "jobsFailoverLane must support 3-shard KV keys");
+  assert(workerCode.includes("writeJobsFailoverSnapshot"), "worker-entry must run scheduled KV snapshot refresh");
+  assert(dashCode.includes("const [allRolesMode, setAllRolesMode] = useState(false);"), "Dashboard must default to preference-scoped roles (allRolesMode = false)");
+  assert(dashCode.includes("setAllRolesMode"), "Dashboard must preserve setAllRolesMode toggle");
+  console.log("SHARDED_KV_AND_PREFERENCE_SCOPE_GATE: PASS");
+})();
