@@ -146,7 +146,10 @@ export function deduplicateJobRows<T extends DeduplicableJob>(rows: T[]): T[] {
 
     if (targetIdx !== undefined) {
       const merged = preferHigherQualityJob(winners[targetIdx], row);
-      winners[targetIdx] = merged;
+      const tA = new Date(String(winners[targetIdx]?.first_seen_at || 0)).getTime() || 0;
+      const tB = new Date(String(row?.first_seen_at || 0)).getTime() || 0;
+      const freshestSeen = tB > tA ? row.first_seen_at : winners[targetIdx]?.first_seen_at;
+      winners[targetIdx] = freshestSeen ? { ...merged, first_seen_at: freshestSeen } : merged;
       if (cUrl) urlToIndex.set(cUrl, targetIdx);
       if (hasCompany) keyToIndex.set(compKey, targetIdx);
     } else {

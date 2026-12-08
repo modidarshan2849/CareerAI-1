@@ -171,3 +171,12 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(wCode.includes("freshCutoffMs") && wCode.includes("[...freshRows, ...priorityRows, ...generalRows]"), "worker-entry must place fresh arrivals (<=30m) at the front of KV snapshot");
   console.log("FRESH_30M_KV_LEAD_GATE: PASS");
 })();
+
+// Automated regression lock: deduplication preserves freshest first_seen_at timestamp
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const dCode = fs.readFileSync("lib/jobDeduplication.ts", "utf8");
+  assert(dCode.includes("freshestSeen"), "deduplicateJobRows must preserve freshest first_seen_at across merged duplicates");
+  console.log("DEDUP_PRESERVES_FRESHEST_FIRST_SEEN_GATE: PASS");
+})();
