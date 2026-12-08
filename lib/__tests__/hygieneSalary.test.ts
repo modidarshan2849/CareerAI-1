@@ -189,3 +189,14 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(!wCode.includes("\"city\""), "worker-entry COMPACT_SNAPSHOT_COLS must not include non-existent city column");
   console.log("COMPACT_COLS_VALID_GATE: PASS");
 })();
+
+// Automated regression lock: validate Supabase URL format & block silent stale KV re-saves
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const wCode = fs.readFileSync("worker-entry.ts", "utf8");
+  assert(wCode.includes("url-guard") && wCode.includes("supabase\\.co"), "worker-entry must validate SUPABASE_URL format before fetching");
+  assert(wCode.includes("careerai:jobs_snapshot_v1:debug"), "worker-entry must log snapshot fetch failures to KV debug key");
+  assert(wCode.includes("sendFailureAlert(\"Snapshot-Refresh\""), "worker-entry must fire failure alerts on malformed URL or failed delta fetch");
+  console.log("SUPABASE_URL_AND_NO_SILENT_STALE_RESAVE_GATE: PASS");
+})();

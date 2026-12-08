@@ -93,10 +93,19 @@ export default {
             rows = Array.isArray(payload) ? payload : Array.isArray(payload?.jobs) ? payload.jobs : [];
           }
         } else {
-          const sbUrl = String(env?.SUPABASE_URL || env?.NEXT_PUBLIC_SUPABASE_URL || "").trim();
-          const sbKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+          const sbUrl = String(env?.SUPABASE_URL || env?.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/^["']|["']$/g, "");
+          const sbKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim().replace(/^["']|["']$/g, "");
           if (sbUrl && sbKey) {
-            const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc.nullslast,id.asc`;
+            if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(sbUrl.replace(/\/$/, ""))) {
+              const badUrlMsg = `Malformed SUPABASE_URL in Worker env: ${sbUrl.slice(0, 40)}`;
+              if ((env as any)?.JOBS_FAILOVER_KV) {
+                await (env as any).JOBS_FAILOVER_KV.put("careerai:jobs_snapshot_v1:debug", JSON.stringify({ at: new Date().toISOString(), mode: "url-guard", error: badUrlMsg }), { expirationTtl: 86400 }).catch(() => {});
+              }
+              await sendFailureAlert("Snapshot-Refresh", "env.SUPABASE_URL", badUrlMsg);
+              console.error("[Cron Lane: Snapshot-Refresh]", badUrlMsg);
+              return;
+            }
+            const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc`;
             const headers = {
               apikey: sbKey,
               Authorization: `Bearer ${sbKey}`,
@@ -123,14 +132,28 @@ export default {
             let combined: any[] = [];
             if (!isFullRebuild && existingRows.length >= 1000) {
               // Every 5m (non-15m ticks): pull newest 500 rows so fresh batches are never missed
-              const deltaRes = await fetch(`${baseRest}&limit=500&offset=0`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
+              let deltaErr = "";
+              const deltaRes = await fetch(`${baseRest}&limit=500&offset=0`, { headers, signal: AbortSignal.timeout(15000) }).catch((e: any) => {
+                deltaErr = String(e?.message || e);
+                return null;
+              });
               const deltaRows = deltaRes && deltaRes.ok ? await deltaRes.json().catch(() => []) : [];
-              combined = [...(Array.isArray(deltaRows) ? deltaRows : []), ...existingRows];
+              if (!Array.isArray(deltaRows) || deltaRows.length === 0) {
+                const status = deltaRes ? deltaRes.status : 0;
+                const body = deltaRes ? await deltaRes.text().catch(() => "") : "";
+                if (kvBinding) {
+                  await kvBinding.put("careerai:jobs_snapshot_v1:debug", JSON.stringify({ at: new Date().toISOString(), mode: "delta-500", status, deltaErr, body: body.slice(0, 300) }), { expirationTtl: 86400 }).catch(() => {});
+                }
+                await sendFailureAlert("Snapshot-Refresh", "delta-500", `HTTP ${status} ${deltaErr} ${body.slice(0, 120)}`);
+                console.warn("[Cron Lane: Snapshot-Refresh] delta fetch empty/failed:", status, deltaErr, body.slice(0, 200));
+                return;
+              }
+              combined = [...deltaRows, ...existingRows];
             } else {
               // Every 15m (:00, :15, :30, :45) or cold start: full priority rebuild
               const offsets = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
               const responses = await Promise.all(
-                offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null))
+                offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null))
               );
               const rawParts = await Promise.all(responses.map((r) => (r && r.ok ? r.json().catch(() => []) : [])));
               combined = rawParts.flatMap((part) => (Array.isArray(part) ? part : []));
@@ -170,13 +193,10 @@ export default {
       runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET"),
     ];
 
-    // Egress-safe cadence: run ATS Portfolio Sync every 30m instead of every 5m
-    if (minute === 0 || minute === 30) {
+    // Alternating 5-minute ingestion cadence: fresh jobs every 5m without colliding lanes
+    if (minute % 10 === 0) {
       lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET"));
-    }
-
-    // Staggered lanes to prevent CPU/subrequest spikes on :00 and :30
-    if (minute === 5 || minute === 25 || minute === 45) {
+    } else if (minute % 10 === 5) {
       lanes.push(runLane("Live-Discovery", "/api/jobs/live-sync", "GET"));
     }
     if (minute === 10 || minute === 40) {
