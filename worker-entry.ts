@@ -96,6 +96,15 @@ export default {
           const sbUrl = String(env?.SUPABASE_URL || env?.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/^["']|["']$/g, "");
           const sbKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim().replace(/^["']|["']$/g, "");
           if (sbUrl && sbKey) {
+            if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(sbUrl.replace(/\/$/, ""))) {
+              const badUrlMsg = `Malformed SUPABASE_URL in Worker env: ${sbUrl.slice(0, 40)}`;
+              if ((env as any)?.JOBS_FAILOVER_KV) {
+                await (env as any).JOBS_FAILOVER_KV.put("careerai:jobs_snapshot_v1:debug", JSON.stringify({ at: new Date().toISOString(), mode: "url-guard", error: badUrlMsg }), { expirationTtl: 86400 }).catch(() => {});
+              }
+              await sendFailureAlert("Snapshot-Refresh", "env.SUPABASE_URL", badUrlMsg);
+              console.error("[Cron Lane: Snapshot-Refresh]", badUrlMsg);
+              return;
+            }
             const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc`;
             const headers = {
               apikey: sbKey,
@@ -135,6 +144,7 @@ export default {
                 if (kvBinding) {
                   await kvBinding.put("careerai:jobs_snapshot_v1:debug", JSON.stringify({ at: new Date().toISOString(), mode: "delta-500", status, deltaErr, body: body.slice(0, 300) }), { expirationTtl: 86400 }).catch(() => {});
                 }
+                await sendFailureAlert("Snapshot-Refresh", "delta-500", `HTTP ${status} ${deltaErr} ${body.slice(0, 120)}`);
                 console.warn("[Cron Lane: Snapshot-Refresh] delta fetch empty/failed:", status, deltaErr, body.slice(0, 200));
                 return;
               }
