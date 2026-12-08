@@ -397,7 +397,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           )}
         </div>
 
-        <div className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " lg:sticky lg:top-[224px] lg:max-h-[calc(100vh-240px)] lg:overflow-y-auto"}>
+        <div className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " hidden lg:block lg:sticky lg:top-[224px] lg:max-h-[calc(100vh-240px)] lg:overflow-y-auto"}>
           {currentDetail ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
               <div className="flex flex-col gap-4 border-b border-slate-200 pb-5">
@@ -523,7 +523,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           {popularSpotlight.map((spot) => {
             const views = viewCountsById[spot.job.id] ?? Number(spot.job.view_count || 0);
             return (
-              <button key={"pop-" + spot.job.id} type="button" onClick={() => onSelectJob(spot)} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
+              <button key={"pop-" + spot.job.id} type="button" onClick={() => { onSelectJob(spot); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
                 <div className="flex items-center justify-between text-[11px] font-bold">
                   <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString() + " views" : "Trending"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
@@ -536,7 +536,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           {newestSpotlight.map((spot) => {
             const added = formatAddedTime(spot.job.first_seen_at);
             return (
-              <button key={"new-" + spot.job.id} type="button" onClick={() => onSelectJob(spot)} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
+              <button key={"new-" + spot.job.id} type="button" onClick={() => { onSelectJob(spot); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
                 <div className="flex items-center justify-between text-[11px] font-bold">
                   <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-indigo-700 ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
