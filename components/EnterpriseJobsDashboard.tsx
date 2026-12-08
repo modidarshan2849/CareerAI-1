@@ -1828,7 +1828,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   const roleScopedJobs = useMemo(() => {
     if (bypassTitleScope || dashCountryFilter === "GB") return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
     return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && (allRolesMode || isJobMatchingRoleScope(job.title, activeTitlesList, search)));
-  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter, search]);
+  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter, search, allRolesMode]);
 
   const fortune500Count = useMemo(() => {
     return roleScopedJobs.filter(({ job, fit }) => {
