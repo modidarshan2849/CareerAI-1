@@ -22,6 +22,7 @@ function formatJobSalaryRaw(raw: any, job: any): string {
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormattedJobDescription } from "./FormattedJobDescription";
 
 export interface SplitPaneJobItem {
@@ -134,8 +135,16 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     bypassTitleScope = false, onToggleTitleScope
   } = props;
 
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => (typeof window === "undefined" ? true : window.innerWidth >= 1024));
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() => (typeof window === "undefined" ? true : window.innerWidth >= 1024));
+  React.useEffect(() => {
+    const syncViewport = () => setIsDesktopViewport(window.innerWidth >= 1024);
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
   const [feedSort, setFeedSort] = useState<"PREFS" | "POPULAR" | "NEW">("NEW");
   const [sidebarTitleFilter, setSidebarTitleFilter] = useState("");
   const [sidebarLocationFilter, setSidebarLocationFilter] = useState("");
@@ -180,6 +189,15 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
   const resolvedDescription = currentDetail ? cleanDescriptionText(currentDetail.job.description) : "";
   const resolvedSalary = currentDetail ? formatJobSalary(currentDetail.job.salary_range || currentDetail.fit.salaryLabel || "Competitive / Unlisted", currentDetail.job) : "";
+
+  const handleApplyClick = React.useCallback((e: React.MouseEvent<HTMLAnchorElement>, href: string, job: any, workStatusText: string) => {
+    onRecordApplyClick(job, workStatusText);
+    const isMobileNow = typeof window !== "undefined" && (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || ""));
+    if (isMobileNow) {
+      e.preventDefault();
+      router.push(href);
+    }
+  }, [onRecordApplyClick, router]);
 
   return (
     <div className="mx-auto max-w-[1540px] px-1 sm:px-4 lg:px-6 pb-20 md:pb-12 space-y-3 sm:space-y-4">
@@ -404,7 +422,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                   {currentDetail.job.is_active === false ? (
                     <>
-                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
                         Expired Role &middot; View Alternatives &rarr;
                       </Link>
                       <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">
@@ -416,7 +434,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                     </>
                   ) : (
                     <>
-                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target="_blank" rel="noopener noreferrer" onClick={() => onRecordApplyClick(currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition">
+                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition">
                         Apply Now &rarr;
                       </Link>
                       <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">Tailor ATS Resume</button>
@@ -486,7 +504,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                           <div className="text-xs font-bold text-slate-900 truncate">{sim.job.title}</div>
                           <div className="text-[11px] text-slate-500 truncate">{sim.job.company} &middot; {formatJobSalary(sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
                         </button>
-                        <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target="_blank" rel="noopener noreferrer" onClick={() => onRecordApplyClick(sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
+                        <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(sim.job.id), sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
                       </div>
                     ))}
                   </div>
@@ -586,7 +604,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               href={"/apply/" + encodeURIComponent(currentDetail.job.id)}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => onRecordApplyClick(currentDetail.job, currentDetail.fit.workStatusText)}
+              onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)}
               className="flex-1 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
             >
               Apply Now &rarr;

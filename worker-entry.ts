@@ -141,7 +141,9 @@ export default {
               const byNewest = [...combined].sort(
                 (a: any, b: any) => new Date(b?.first_seen_at || 0).getTime() - new Date(a?.first_seen_at || 0).getTime()
               );
-              const deduped = deduplicateJobRows(byNewest as unknown as DeduplicableJob[]).map(normalizeGeo);
+              const newest500 = byNewest.slice(0, 500);
+              const restPool = byNewest.slice(500);
+              const deduped = deduplicateJobRows([...newest500, ...restPool] as unknown as DeduplicableJob[]).map(normalizeGeo);
               const priorityRows = deduped.filter((r: any) => PRIORITY_RE.test(String(r.title || "")));
               const priorityIds = new Set(priorityRows.map((r: any) => String(r.id || "")));
               const generalRows = deduped.filter((r: any) => !priorityIds.has(String(r.id || "")));

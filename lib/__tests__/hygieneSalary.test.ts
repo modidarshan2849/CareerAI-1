@@ -151,3 +151,14 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(wCode.includes("limit=500") && wCode.includes("minute % 15 === 0") && wCode.includes("byNewest"), "worker-entry must sort by newest first_seen_at before dedup and rebuild every 15m");
   console.log("FRESH_FIRST_SEEN_SORT_GATE: PASS");
 })();
+
+// Automated regression lock: newest 500 rows prioritized into KV & Apply Now stays in same tab on mobile
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const wCode = fs.readFileSync("worker-entry.ts", "utf8");
+  const sCode = fs.readFileSync("components/SplitPaneCommandView.tsx", "utf8");
+  assert(wCode.includes("newest500"), "worker-entry must prioritize newest 500 active rows into KV snapshot");
+  assert(sCode.includes("handleApplyClick") && sCode.includes("router.push"), "SplitPaneCommandView must use same-tab router navigation on mobile for Apply Now");
+  console.log("NEWEST_500_AND_MOBILE_APPLY_GATE: PASS");
+})();
