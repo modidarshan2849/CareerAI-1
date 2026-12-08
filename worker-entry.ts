@@ -97,30 +97,35 @@ export default {
           const sbUrl = String(env?.SUPABASE_URL || env?.NEXT_PUBLIC_SUPABASE_URL || "").trim();
           const sbKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
           if (sbUrl && sbKey) {
-            const queryUrl = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc.nullslast,id.asc&limit=1000`;
-            const res = await fetch(queryUrl, {
-              headers: {
-                apikey: sbKey,
-                Authorization: `Bearer ${sbKey}`,
-                Accept: "application/json",
-              },
-              signal: AbortSignal.timeout(8000),
-            });
-            if (res.ok) {
-              const raw = await res.json();
-              if (Array.isArray(raw)) {
-                rows = deduplicateJobRows(raw as unknown as DeduplicableJob[]).map((row: any) => ({
-                  ...row,
-                  industry: row.industry || classifyJobIndustry(row),
-                }));
-              }
+            const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc.nullslast,id.asc`;
+            const headers = {
+              apikey: sbKey,
+              Authorization: `Bearer ${sbKey}`,
+              Accept: "application/json",
+            };
+            const PRIORITY_RE = /\b((senior|sr\.?|lead|principal|staff)?\s*(data|reporting|insights|product|marketing|operations|supply chain|clinical|healthcare|finance|financial|fp&a|accounting|revenue|billing|pricing|commercial|monetization)\s*(data\s*)?(analyst|analytics|lead|manager)|business\s*intelligence|\bbi\b\s*(analyst|developer|engineer|specialist|lead|manager|architect)|power\s*bi|tableau|qlik|looker|data\s*warehouse|snowflake|dbt|data\s*mart|data\s*modeler|etl|data\s*mapping|data\s*integration|data\s*pipeline|informatica|talend|ssis|data\s*quality|data\s*governance|analytics\s*(engineer|engineering|manager|director|head|lead)|data\s*lead|lead\s*analyst|decision\s*science)\b/i;
+            const offsets = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
+            const responses = await Promise.all(
+              offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null))
+            );
+            const rawParts = await Promise.all(responses.map((r) => (r && r.ok ? r.json().catch(() => []) : [])));
+            const combined = rawParts.flatMap((part) => (Array.isArray(part) ? part : []));
+            if (combined.length > 0) {
+              const deduped = deduplicateJobRows(combined as unknown as DeduplicableJob[]).map((row: any) => ({
+                ...row,
+                industry: row.industry || classifyJobIndustry(row),
+              }));
+              const priorityRows = deduped.filter((r: any) => PRIORITY_RE.test(String(r.title || "")));
+              const priorityIds = new Set(priorityRows.map((r: any) => String(r.id || "")));
+              const generalRows = deduped.filter((r: any) => !priorityIds.has(String(r.id || "")));
+              rows = [...priorityRows, ...generalRows].slice(0, 3000);
             }
           }
         }
 
         if (rows.length > 0) {
-          await writeJobsFailoverSnapshot(rows.slice(0, 1000));
-          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 1000)} compact jobs to KV`);
+          await writeJobsFailoverSnapshot(rows.slice(0, 3000), (env as any)?.JOBS_FAILOVER_KV || null);
+          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 3000)} compact jobs to KV`);
         }
       } catch (err: any) {
         console.warn("[Cron Lane: Snapshot-Refresh] skipped/error:", String(err?.message || err));

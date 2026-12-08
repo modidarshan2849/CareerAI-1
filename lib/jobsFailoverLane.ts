@@ -66,7 +66,7 @@ async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise
   return null;
 }
 
-export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unknown>>): Promise<void> {
+export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unknown>>, explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null): Promise<void> {
   if (!Array.isArray(jobs) || jobs.length === 0) return;
   const capped = jobs.slice(0, 3000);
   const savedAt = new Date().toISOString();
@@ -85,7 +85,7 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
   }
   const nowMs = Date.now();
   if (nowMs - lastKvWriteAtMs < KV_WRITE_COOLDOWN_MS) return;
-  const kv = await getKvBinding();
+  const kv = explicitKv || (await getKvBinding());
   if (kv) {
     try {
       lastKvWriteAtMs = nowMs;
