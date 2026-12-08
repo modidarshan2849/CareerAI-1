@@ -57,11 +57,14 @@ export default {
     };
 
     const lanes: Promise<void>[] = [
-      // Lane 1 (Every 5m): Fast ATS Portfolio Sync (Greenhouse, Ashby, Lever)
-      runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET"),
-      // Lane 2 (Every 5m): Autonomous 26-Gate Verification & <=5m Auto-Heal SLA
+      // Lane 1 (Every 5m): Autonomous 30-Gate Verification & <=5m Auto-Heal SLA
       runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET"),
     ];
+
+    // Egress-safe cadence: run ATS Portfolio Sync every 30m instead of every 5m
+    if (minute === 0 || minute === 30) {
+      lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET"));
+    }
 
     // Staggered lanes to prevent CPU/subrequest spikes on :00 and :30
     if (minute === 5 || minute === 25 || minute === 45) {

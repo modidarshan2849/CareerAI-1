@@ -85,8 +85,9 @@ async function hydratePendingDescriptionsBatch() {
     .from("verified_jobs")
     .select("id, company, title, url, source, location, work_mode, salary_range, job_type, sponsorship_status, description")
     .eq("is_active", true)
+    .or("description.is.null,description.ilike.%Verified open requisition%")
     .order("first_seen_at", { ascending: false, nullsFirst: false })
-    .limit(600);
+    .limit(80);
 
   const pending = (candidates || []).filter((r) => isPlaceholderDescription(r.description)).slice(0, 120);
   let hydrated = 0;
@@ -193,14 +194,17 @@ async function runInvariantCanaryCheck() {
 
   const admin = createClient(sbUrl, sbKey);
   const active: any[] = [];
-  for (let offset = 0; offset < 25000; offset += 1000) {
+  {
+    // Egress-safe 250-row canary sample (avoids downloading 10k+ full descriptions per run)
     const { data, error } = await admin
       .from("verified_jobs")
       .select("id, company, title, url, location, work_mode, salary_range, job_type, sponsorship_status, description")
       .eq("is_active", true)
-      .range(offset, offset + 999);
-    if (error || !Array.isArray(data) || data.length === 0) break;
-    active.push(...data);
+      .order("last_verified_at", { ascending: false, nullsFirst: false })
+      .range(0, 249);
+    if (!error && Array.isArray(data) && data.length > 0) {
+      active.push(...data);
+    }
   }
 
   const total = active.length;
