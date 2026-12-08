@@ -56,10 +56,16 @@ export default function PricingClient({ initialCurrency, detectedCountry }: Prop
   useEffect(() => {
     let active = true;
     fetch("/api/jobs/verified?limit=1")
-      .then((r) => r.json())
-      .then((d) => {
+      .then(async (r) => {
+        const headerTotal = Number(r.headers.get("x-careerai-total") || "");
+        const d = await r.json().catch(() => null);
+        return { headerTotal, d };
+      })
+      .then(({ headerTotal, d }) => {
         if (!active) return;
         if (typeof d?.total === "number") setJobCount(d.total);
+        else if (Number.isFinite(headerTotal) && headerTotal > 0) setJobCount(headerTotal);
+        else if (Array.isArray(d) && d.length > 0) setJobCount(d.length);
         if (typeof d?.historyTotal === "number") setHistoryCount(d.historyTotal);
       })
       .catch(() => {});
