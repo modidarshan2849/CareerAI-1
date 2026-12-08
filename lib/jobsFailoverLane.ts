@@ -102,8 +102,8 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
   }
 }
 
-export async function readJobsFailoverSnapshot(): Promise<{ jobs: Array<Record<string, unknown>>; lane: string; savedAt: string | null } | null> {
-  const kv = await getKvBinding();
+export async function readJobsFailoverSnapshot(explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null): Promise<{ jobs: Array<Record<string, unknown>>; lane: string; savedAt: string | null } | null> {
+  const kv = explicitKv || (await getKvBinding());
   if (kv) {
     try {
       const [s0, s1, s2] = await Promise.all([
