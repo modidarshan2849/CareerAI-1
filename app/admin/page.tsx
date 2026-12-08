@@ -892,6 +892,16 @@ export default function AdminCommandCenterPage() {
           </div>
         ) : null}
       </div>
+      <section className="rounded-xl border border-slate-700/60 bg-slate-900/70 p-4 my-4">
+        <h2 className="text-base font-semibold text-white">Failover Lanes &amp; Free-Tier Guardrails</h2>
+        <p className="text-xs text-slate-300 mt-1">
+          KV Namespace <code>a0968eb320314aa39cb84a5b6b92baf4</code> (<code>careerai:jobs_snapshot_v1</code>, up to 1,000 jobs) + Edge Cache primary · Supabase demoted to Lane X / off via <code>DISABLE_SUPABASE_READS</code>.
+        </p>
+        <ul className="text-xs text-slate-300 mt-2 space-y-1 list-disc pl-4">
+          <li><strong>CPU Guardrail:</strong> 10 ms Free Worker CPU limit per request — keep public limits bounded and rely on edge cache (<code>s-maxage=120</code>).</li>
+          <li><strong>KV Write Guardrail:</strong> 1 write/sec per key limit — 5s write cooldown &amp; non-empty snapshot guard active.</li>
+        </ul>
+      </section>
     </div>
   );
 }
