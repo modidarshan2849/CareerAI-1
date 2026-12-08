@@ -121,3 +121,15 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(ingestCode.includes("resolution=ignore-duplicates"), "ingest route must ignore duplicate URLs cleanly");
   console.log("MOBILE_AND_PWA_READINESS_GATE: PASS");
 })();
+
+// Automated regression lock: ingest duplicate URL protection & new-job stall watchdog
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const ingestSrc = fs.readFileSync("app/api/cron/ingest/route.ts", "utf8");
+  const syncJobsSrc = fs.readFileSync("app/api/cron/sync-jobs/route.ts", "utf8");
+
+  assert(ingestSrc.includes("on_conflict=url") && ingestSrc.includes("resolution=ignore-duplicates"), "ingest route must use on_conflict=url with resolution=ignore-duplicates");
+  assert(syncJobsSrc.includes("first_seen_at"), "sync-jobs watchdog must track first_seen_at to catch new-job ingestion stalls");
+  console.log("INGEST_AND_WATCHDOG_GATING_LOCK: PASS");
+})();

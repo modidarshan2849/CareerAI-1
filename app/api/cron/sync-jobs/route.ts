@@ -8,7 +8,7 @@ import { buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { sanitizeAndValidateJob } from "@/lib/jobHygiene";
 import { isDirectJobLandingUrl, verifyLiveJobStatus, findDirectJobUrl } from "@/lib/jobValidator";
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.app").replace(/\/$/, "");
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -41,13 +41,13 @@ export async function GET(request: Request) {
   try {
     const { data: latestJob } = await admin
       .from("verified_jobs")
-      .select("last_verified_at")
+      .select("first_seen_at, last_verified_at")
       .eq("is_active", true)
-      .order("last_verified_at", { ascending: false, nullsFirst: false })
+      .order("first_seen_at", { ascending: false, nullsFirst: false })
       .limit(1)
       .maybeSingle();
 
-    const lastVerifiedMs = latestJob?.last_verified_at ? new Date(latestJob.last_verified_at).getTime() : 0;
+    const lastVerifiedMs = (latestJob?.first_seen_at || latestJob?.last_verified_at) ? new Date(latestJob?.first_seen_at || latestJob?.last_verified_at).getTime() : 0;
     const staleMinutes = lastVerifiedMs ? Math.floor((Date.now() - lastVerifiedMs) / 60000) : 999;
 
     if (staleMinutes >= 45) {
@@ -81,7 +81,7 @@ export async function GET(request: Request) {
 
     if (staleMinutes >= 90 && cronSecret) {
       await fetch(`${siteUrl}/api/cron/ingest`, {
-        method: "GET",
+        method: "POST",
         headers: { Authorization: `Bearer ${cronSecret}` },
         signal: AbortSignal.timeout(15000),
       }).catch(() => {});
