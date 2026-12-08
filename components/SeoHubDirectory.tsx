@@ -77,7 +77,13 @@ export function SeoHubDirectory() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d || !d.counts || typeof d.counts !== "object") return;
-        setHubCounts((prev) => ({ ...prev, ...d.counts }));
+        setHubCounts((prev) => {
+          const next = { ...prev };
+          for (const [k, v] of Object.entries(d.counts as Record<string, unknown>)) {
+            if (typeof v === "number" && v > 0) next[k] = v;
+          }
+          return next;
+        });
       })
       .catch(() => {});
     return () => {

@@ -97,7 +97,7 @@ export async function GET(req: Request) {
       exactCount((q) => q.or("sponsorship_status.ilike.%h1b%,sponsorship_status.ilike.%sponsor%,title.ilike.%h1b%")),
       exactCount((q) => q.or("sponsorship_status.ilike.%green card%,sponsorship_status.ilike.%citizen%,title.ilike.%clearance%")),
       exactCount((q) => q.ilike("title", "%data analyst%").not("salary_range", "is", null)),
-      exactCount((q) => q.or("title.ilike.%sql%,description.ilike.%sql%")),
+      exactCount((q) => q.or("title.ilike.%sql%,title.ilike.%data analyst%,title.ilike.%data engineer%,title.ilike.%analytics engineer%,title.ilike.%business intelligence%")),
     ]);
 
     return NextResponse.json({
