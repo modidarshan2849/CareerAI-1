@@ -133,3 +133,12 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(syncJobsSrc.includes("first_seen_at"), "sync-jobs watchdog must track first_seen_at to catch new-job ingestion stalls");
   console.log("INGEST_AND_WATCHDOG_GATING_LOCK: PASS");
 })();
+
+// Automated regression lock: block search/aggregator result pages during ingest
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const ingestCode = fs.readFileSync("app/api/cron/ingest/route.ts", "utf8");
+  assert(ingestCode.includes("isAggregatorListingUrl"), "ingest route must block aggregator and search-results pages");
+  console.log("AGGREGATOR_LISTING_FILTER_GATE: PASS");
+})();

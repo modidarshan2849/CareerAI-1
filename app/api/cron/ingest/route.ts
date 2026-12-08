@@ -332,6 +332,19 @@ export async function GET(req: NextRequest) {
         }
       }
     }
+function isAggregatorListingUrl(rawUrl: string, title: string): boolean {
+  const t = String(title || "").trim();
+  if (/^\d+\s+(results|remote\b.*\bjobs|jobs\s+in\b|open\s+roles\b)/i.test(t)) return true;
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const path = parsed.pathname.toLowerCase();
+    if (/(roberthalf|remoterocketship|ziprecruiter|indeed|glassdoor|monster|dice|simplyhired|lensa|adzuna|jooble|careerbuilder)\./i.test(host)) return true;
+    if (host === "ycombinator.com" && path.startsWith("/jobs/role/")) return true;
+  } catch {}
+  return false;
+}
+
 
     // 3. Deduplicate & insert into verified_jobs within subrequest budget
     const urls = Array.from(new Set(cands.map((c) => c.url).filter(Boolean))).slice(0, 80);
@@ -349,7 +362,7 @@ export async function GET(req: NextRequest) {
     }
 
     const toInsert = cands
-      .filter((c) => c.url && c.title && !existingSet.has(c.url) && isDirectJobLandingUrl(c.url, c.company, c.title))
+      .filter((c) => c.url && c.title && !existingSet.has(c.url) && isDirectJobLandingUrl(c.url, c.company, c.title) && !isAggregatorListingUrl(c.url, c.title))
       .slice(0, 50)
       .map((c, idx) => {
         const isRemote = /remote/i.test(c.location);
