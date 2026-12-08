@@ -1,3 +1,4 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 const SNAPSHOT_CACHE_URL = "https://careerai.internal/__internal_jobs_snapshot_v1";
 const KV_SNAPSHOT_KEY = "careerai:jobs_snapshot_v1";
 const KV_WRITE_COOLDOWN_MS = 5000;
@@ -48,12 +49,14 @@ function getDefaultCache(): Cache | null {
 
 async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise<any>; put: (k: string, v: string, opts?: any) => Promise<void> } | null> {
   try {
+    let cfEnv: any = null;
+    try {
+      cfEnv = getCloudflareContext({ async: false })?.env;
+    } catch {}
     const g = globalThis as any;
-    const cfCtx = g?.[Symbol.for("__opennext_cloudflare__")];
     const candidates = [
-      cfCtx?.env?.JOBS_FAILOVER_KV,
+      cfEnv?.JOBS_FAILOVER_KV,
       g?.__env?.JOBS_FAILOVER_KV,
-      g?.[Symbol.for("__opennext_cloudflare_context__")]?.env?.JOBS_FAILOVER_KV,
       g?.process?.env?.JOBS_FAILOVER_KV,
     ];
     for (const kv of candidates) {
