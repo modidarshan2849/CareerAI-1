@@ -144,10 +144,14 @@ export default {
               const newest500 = byNewest.slice(0, 500);
               const restPool = byNewest.slice(500);
               const deduped = deduplicateJobRows([...newest500, ...restPool] as unknown as DeduplicableJob[]).map(normalizeGeo);
-              const priorityRows = deduped.filter((r: any) => PRIORITY_RE.test(String(r.title || "")));
+              const freshCutoffMs = Date.now() - 30 * 60 * 1000;
+              const freshRows = deduped.filter((r: any) => new Date(r?.first_seen_at || 0).getTime() >= freshCutoffMs);
+              const freshIds = new Set(freshRows.map((r: any) => String(r.id || "")));
+              const remainingDeduped = deduped.filter((r: any) => !freshIds.has(String(r.id || "")));
+              const priorityRows = remainingDeduped.filter((r: any) => PRIORITY_RE.test(String(r.title || "")));
               const priorityIds = new Set(priorityRows.map((r: any) => String(r.id || "")));
-              const generalRows = deduped.filter((r: any) => !priorityIds.has(String(r.id || "")));
-              rows = [...priorityRows, ...generalRows].slice(0, 3000);
+              const generalRows = remainingDeduped.filter((r: any) => !priorityIds.has(String(r.id || "")));
+              rows = [...freshRows, ...priorityRows, ...generalRows].slice(0, 3000);
             }
           }
         }

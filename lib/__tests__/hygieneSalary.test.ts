@@ -162,3 +162,12 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(sCode.includes("handleApplyClick") && sCode.includes("router.push"), "SplitPaneCommandView must use same-tab router navigation on mobile for Apply Now");
   console.log("NEWEST_500_AND_MOBILE_APPLY_GATE: PASS");
 })();
+
+// Automated regression lock: brand-new arrivals (<=30m) lead KV snapshot
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const wCode = fs.readFileSync("worker-entry.ts", "utf8");
+  assert(wCode.includes("freshCutoffMs") && wCode.includes("[...freshRows, ...priorityRows, ...generalRows]"), "worker-entry must place fresh arrivals (<=30m) at the front of KV snapshot");
+  console.log("FRESH_30M_KV_LEAD_GATE: PASS");
+})();
