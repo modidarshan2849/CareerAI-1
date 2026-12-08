@@ -4,47 +4,100 @@ import { createClient } from "@/lib/supabase/server";
 import { getFullProfile } from "@/lib/data";
 import { calculateMatch } from "@/lib/matching";
 import { JobPosting } from "@/lib/types";
-import { redirect } from "next/navigation";
+import { isSupabaseReadEnabled, readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
 import Link from "next/link";
 
+export const dynamic = "force-dynamic";
+
+function mapSnapshotRowToJobPosting(row: Record<string, unknown>, idx: number): JobPosting {
+  const salaryText = String(row.salary_range || "");
+  const nums = salaryText.match(/\d[\d,]*/g)?.map((n) => {
+    const v = Number(n.replace(/,/g, ""));
+    return v > 0 && v < 500 ? v * 1000 : v;
+  }) || [];
+  const sponsorshipText = String(row.sponsorship_status || "").toLowerCase();
+  const requiresSponsorship =
+    /no sponsorship|without sponsorship|cannot sponsor|will not sponsor|citizen only/i.test(sponsorshipText)
+      ? false
+      : /sponsor|h1b|green card/i.test(sponsorshipText)
+      ? true
+      : null;
+
+  return {
+    id: String(row.id || `snap-${idx}`),
+    title: String(row.title || "Untitled Role"),
+    employer: String(row.company || "Verified Employer"),
+    location: row.location ? String(row.location) : null,
+    remote: Boolean(row.is_remote || /remote/i.test(String(row.work_mode || ""))),
+    salaryMin: nums[0] ?? null,
+    salaryMax: nums[1] ?? nums[0] ?? null,
+    requiresSponsorship,
+    requirements: Array.isArray(row.keywords) ? row.keywords.map(String) : [],
+    isOpen: row.is_active !== false,
+  };
+}
+
 export default async function MatchesPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  let user: { id: string } | null = null;
+  let profile: any = null;
+  let jobs: JobPosting[] = [];
 
-  const profile = await getFullProfile(user.id);
-  const { data: jobRows } = await supabase
-    .from("jobs")
-    .select("id, title, employer, location, remote, salary_min, salary_max, requires_sponsorship, requirements, is_open")
-    .eq("is_open", true);
+  if (isSupabaseReadEnabled()) {
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      user = data?.user || null;
 
-  const jobs: JobPosting[] = (jobRows ?? []).map((row: any) => ({
-    id: row.id,
-    title: row.title,
-    employer: row.employer,
-    location: row.location,
-    remote: row.remote,
-    salaryMin: row.salary_min,
-    salaryMax: row.salary_max,
-    requiresSponsorship: row.requires_sponsorship,
-    requirements: row.requirements ?? [],
-    isOpen: row.is_open,
-  }));
+      if (user) {
+        profile = await getFullProfile(user.id);
+      }
+
+      const { data: jobRows } = await supabase
+        .from("jobs")
+        .select("id, title, employer, location, remote, salary_min, salary_max, requires_sponsorship, requirements, is_open")
+        .eq("is_open", true)
+        .limit(200);
+
+      if (Array.isArray(jobRows) && jobRows.length > 0) {
+        jobs = jobRows.map((row: any) => ({
+          id: row.id,
+          title: row.title,
+          employer: row.employer,
+          location: row.location,
+          remote: row.remote,
+          salaryMin: row.salary_min,
+          salaryMax: row.salary_max,
+          requiresSponsorship: row.requires_sponsorship,
+          requirements: row.requirements ?? [],
+          isOpen: row.is_open,
+        }));
+      }
+    } catch {
+      // Fall back cleanly to snapshot lane
+    }
+  }
+
+  if (jobs.length === 0) {
+    const snap = await readJobsFailoverSnapshot();
+    const snapRows = Array.isArray(snap?.jobs) ? snap!.jobs : [];
+    jobs = snapRows
+      .filter((r) => r && r.is_active !== false)
+      .slice(0, 150)
+      .map(mapSnapshotRowToJobPosting);
+  }
 
   const profileForMatching = {
-    userId: user.id,
-    workExperience: profile.workExperience,
-    skills: profile.skills,
-    education: profile.education,
-    totalExperience: profile.totalExperience,
-    careerStrength: profile.careerStrength,
-    suggestedRoles: profile.suggestedRoles,
-    preferences: profile.preferences,
-    validationWarnings: profile.validationWarnings,
-    experienceBreakdown: profile.experienceBreakdown,
-    activeResumeId: profile.activeResumeId,
+    userId: user?.id || "guest-preview",
+    workExperience: profile?.workExperience || [],
+    skills: profile?.skills || [],
+    education: profile?.education || [],
+    totalExperience: profile?.totalExperience || { years: null, months: 0, isUnknown: true },
+    careerStrength: profile?.careerStrength || { score: 0, breakdown: {} },
+    suggestedRoles: profile?.suggestedRoles || [],
+    preferences: profile?.preferences || null,
+    validationWarnings: profile?.validationWarnings || [],
+    experienceBreakdown: profile?.experienceBreakdown || undefined,
+    activeResumeId: profile?.activeResumeId || null,
     updatedAt: new Date().toISOString(),
   };
 
@@ -68,10 +121,20 @@ export default async function MatchesPage() {
             <p className="text-sm text-slate-300">
               {jobs.length === 0
                 ? "No tracked roles in your workspace yet — explore live verified openings on your dashboard."
-                : `${results.length} of ${jobs.length} open roles align with your profile and work authorization.`}
+                : user
+                ? `${results.length} of ${jobs.length} open roles align with your profile and work authorization.`
+                : `Previewing ${results.length} verified openings — upload your resume or sign in to personalize fit scores.`}
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!user && (
+              <Link
+                href="/profile/upload"
+                className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 transition"
+              >
+                Upload Resume for Personal Fit
+              </Link>
+            )}
             <Link
               href="/dashboard"
               className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition"
@@ -91,20 +154,18 @@ export default async function MatchesPage() {
           {results.map(({ job, match }) => (
             <Link
               key={job.id}
-              href={`/matches/${job.id}`}
+              href={`/matches/${encodeURIComponent(job.id)}`}
               className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-indigo-400 transition"
             >
-              <div className="space-y-0.5">
-                <p className="text-base font-bold text-slate-900">{job.title}</p>
-                <p className="text-xs text-slate-600">
-                  <span className="font-semibold text-indigo-600">{job.employer}</span>
-                  {job.location ? ` · ${job.location}` : ""}
-                  {job.remote ? " · Remote" : ""}
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 truncate">{job.title}</p>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {job.employer} {job.location ? `· ${job.location}` : ""} {job.remote ? "· Remote" : ""}
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-800">
-                  {match.overallFit}% fit
+                <span className="font-mono text-xs font-bold text-slate-700">
+                  {match.overallFit}% Fit
                 </span>
                 <StatusPill status={match.status} />
               </div>

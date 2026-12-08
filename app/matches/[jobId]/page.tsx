@@ -4,45 +4,96 @@ import { createClient } from "@/lib/supabase/server";
 import { getFullProfile } from "@/lib/data";
 import { calculateMatch } from "@/lib/matching";
 import { JobPosting } from "@/lib/types";
-import { redirect, notFound } from "next/navigation";
+import { isSupabaseReadEnabled, readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
+import { notFound } from "next/navigation";
+
+export const dynamic = "force-dynamic";
 
 export default async function JobDetailPage({ params }: { params: Promise<{ jobId: string }> }) {
   const { jobId } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const decodedId = decodeURIComponent(jobId);
 
-  const { data: jobRow } = await supabase.from("jobs").select("*").eq("id", jobId).maybeSingle();
-  if (!jobRow) notFound();
+  let user: { id: string } | null = null;
+  let profile: any = null;
+  let job: JobPosting | null = null;
 
-  const job: JobPosting = {
-    id: jobRow.id,
-    title: jobRow.title,
-    employer: jobRow.employer,
-    location: jobRow.location,
-    remote: jobRow.remote,
-    salaryMin: jobRow.salary_min,
-    salaryMax: jobRow.salary_max,
-    requiresSponsorship: jobRow.requires_sponsorship,
-    requirements: jobRow.requirements ?? [],
-    isOpen: jobRow.is_open,
-  };
+  if (isSupabaseReadEnabled()) {
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getUser();
+      user = data?.user || null;
 
-  const profile = await getFullProfile(user.id);
+      if (user) {
+        profile = await getFullProfile(user.id);
+      }
+
+      const { data: jobRow } = await supabase.from("jobs").select("*").eq("id", decodedId).maybeSingle();
+      if (jobRow) {
+        job = {
+          id: jobRow.id,
+          title: jobRow.title,
+          employer: jobRow.employer,
+          location: jobRow.location,
+          remote: jobRow.remote,
+          salaryMin: jobRow.salary_min,
+          salaryMax: jobRow.salary_max,
+          requiresSponsorship: jobRow.requires_sponsorship,
+          requirements: jobRow.requirements ?? [],
+          isOpen: jobRow.is_open,
+        };
+      }
+    } catch {
+      // Fall back to snapshot lane
+    }
+  }
+
+  if (!job) {
+    const snap = await readJobsFailoverSnapshot();
+    const snapRows = Array.isArray(snap?.jobs) ? snap!.jobs : [];
+    const found = snapRows.find((r) => String(r?.id || "") === decodedId);
+    if (found) {
+      const salaryText = String(found.salary_range || "");
+      const nums = salaryText.match(/\d[\d,]*/g)?.map((n) => {
+        const v = Number(n.replace(/,/g, ""));
+        return v > 0 && v < 500 ? v * 1000 : v;
+      }) || [];
+      const sponsorshipText = String(found.sponsorship_status || "").toLowerCase();
+      const requiresSponsorship =
+        /no sponsorship|without sponsorship|cannot sponsor|will not sponsor|citizen only/i.test(sponsorshipText)
+          ? false
+          : /sponsor|h1b|green card/i.test(sponsorshipText)
+          ? true
+          : null;
+
+      job = {
+        id: String(found.id),
+        title: String(found.title || "Untitled Role"),
+        employer: String(found.company || "Verified Employer"),
+        location: found.location ? String(found.location) : null,
+        remote: Boolean(found.is_remote || /remote/i.test(String(found.work_mode || ""))),
+        salaryMin: nums[0] ?? null,
+        salaryMax: nums[1] ?? nums[0] ?? null,
+        requiresSponsorship,
+        requirements: Array.isArray(found.keywords) ? found.keywords.map(String) : [],
+        isOpen: found.is_active !== false,
+      };
+    }
+  }
+
+  if (!job) notFound();
+
   const match = calculateMatch(job, {
-    userId: user.id,
-    workExperience: profile.workExperience,
-    skills: profile.skills,
-    education: profile.education,
-    totalExperience: profile.totalExperience,
-    careerStrength: profile.careerStrength,
-    suggestedRoles: profile.suggestedRoles,
-    preferences: profile.preferences,
-    validationWarnings: profile.validationWarnings,
-    experienceBreakdown: profile.experienceBreakdown,
-    activeResumeId: profile.activeResumeId,
+    userId: user?.id || "guest-preview",
+    workExperience: profile?.workExperience || [],
+    skills: profile?.skills || [],
+    education: profile?.education || [],
+    totalExperience: profile?.totalExperience || { years: null, months: 0, isUnknown: true },
+    careerStrength: profile?.careerStrength || { score: 0, breakdown: {} },
+    suggestedRoles: profile?.suggestedRoles || [],
+    preferences: profile?.preferences || null,
+    validationWarnings: profile?.validationWarnings || [],
+    experienceBreakdown: profile?.experienceBreakdown || undefined,
+    activeResumeId: profile?.activeResumeId || null,
     updatedAt: new Date().toISOString(),
   });
 
@@ -95,19 +146,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ jobI
             ))}
           </ul>
         </section>
-
-        {job.requirements.length > 0 && (
-          <section className="mt-6">
-            <p className="label mb-2">Listed requirements</p>
-            <div className="flex flex-wrap gap-2">
-              {job.requirements.map((req) => (
-                <span key={req} className="font-mono text-xs px-2.5 py-1 rounded border border-hairline bg-paper-raised">
-                  {req}
-                </span>
-              ))}
-            </div>
-          </section>
-        )}
       </main>
     </div>
   );

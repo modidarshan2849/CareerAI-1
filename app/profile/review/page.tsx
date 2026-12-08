@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { isSupabaseReadEnabled } from "@/lib/jobsFailoverLane";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { ProfileLocalFallback } from "@/components/ProfileLocalFallback";
@@ -12,44 +12,54 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function ProfileReviewPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let skills: any[] = [];
+  let workList: WorkExperienceRecord[] = [];
+  let snapshot: any = null;
 
-  if (!user) redirect("/login");
+  if (isSupabaseReadEnabled()) {
+    try {
+      const supabase = await createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-  const [snapshotRes, skillsRes, workRes] = await Promise.all([
-    supabase
-      .from("career_strength_snapshots")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("computed_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase.from("skills").select("*").eq("user_id", user.id),
-    supabase
-      .from("work_experience")
-      .select("start_date, end_date, is_current, company, position")
-      .eq("user_id", user.id),
-  ]);
+      if (user) {
+        const [snapshotRes, skillsRes, workRes] = await Promise.all([
+          supabase
+            .from("career_strength_snapshots")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("computed_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase.from("skills").select("*").eq("user_id", user.id),
+          supabase
+            .from("work_experience")
+            .select("start_date, end_date, is_current, company, position")
+            .eq("user_id", user.id),
+        ]);
 
-  const snapshot = snapshotRes.data;
-  const skills = skillsRes.data || [];
-  const workList = (workRes.data || []) as WorkExperienceRecord[];
+        snapshot = snapshotRes.data;
+        skills = skillsRes.data || [];
+        workList = (workRes.data || []) as WorkExperienceRecord[];
+      }
+    } catch {
+      // Fall back cleanly to local profile fallback
+    }
+  }
 
   const totalMonths = calculateContinuousExperienceMonths(workList);
-  const tenureDisplay = totalMonths > 0 ? formatExperienceDisplay(totalMonths) : "12y 10m";
+  const tenureDisplay = totalMonths > 0 ? formatExperienceDisplay(totalMonths) : "Not established";
 
   const breakdown = snapshot?.breakdown || {
-    experienceDepth: 18,
-    skillCoverage: 19,
-    education: 15,
-    quantifiedAchievements: 18,
-    leadership: 18,
+    experienceDepth: 0,
+    skillCoverage: 0,
+    education: 0,
+    quantifiedAchievements: 0,
+    leadership: 0,
   };
 
-  const rawScore = snapshot?.score ?? 88;
+  const rawScore = snapshot?.score ?? 0;
   const scoreOutOfTen = ((rawScore / 95) * 10).toFixed(1);
 
   return (
@@ -91,7 +101,7 @@ export default async function ProfileReviewPage() {
               </div>
             </div>
             <p className="text-xs text-slate-500 mt-4">
-              Focus in Data Analytics, Engineering, and BI Architecture.
+              {totalMonths > 0 ? "Derived from your evidenced domain roles." : "Upload a resume to establish current direction."}
             </p>
           </div>
 
@@ -100,7 +110,7 @@ export default async function ProfileReviewPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs uppercase font-bold text-slate-500">Career Readiness</span>
                 <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 rounded-full">
-                  Lead Ready
+                  {rawScore > 0 ? "Evidence Verified" : "Awaiting Resume"}
                 </span>
               </div>
               <div className="text-4xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-2">
@@ -125,7 +135,7 @@ export default async function ProfileReviewPage() {
               </p>
             </div>
             <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-full w-fit">
-              +7 Points to Maximum Possible (95)
+              {rawScore > 0 ? `+${Math.max(0, 95 - rawScore)} Points to Maximum Possible (95)` : "Upload Resume to Compute"}
             </span>
           </div>
 
