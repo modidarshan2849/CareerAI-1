@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { INDUSTRY_OPTIONS, classifyJobIndustry, normalizeIndustryId } from "@/lib/industryTaxonomy";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function IndustryDetailPage({
   params,

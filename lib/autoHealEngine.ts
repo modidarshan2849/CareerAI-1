@@ -165,7 +165,7 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       .select("id, slug, title, company, location, url, description, work_mode, job_type, salary_range, sponsorship_status, country_code, is_active")
       .eq("is_active", true)
       .order("last_verified_at", { ascending: true, nullsFirst: true })
-      .limit(25);
+      .limit(10);
 
     for (const row of activeSample || []) {
       checkedCount += 1;

@@ -49,4 +49,12 @@ for (const adminFile of ["app/admin/page.tsx", "app/admin/telemetry/page.tsx"]) 
 const spSrc = fs.readFileSync("components/SplitPaneCommandView.tsx", "utf8");
 assert.ok(spSrc.includes('a + " " + d + " $" + b'), "SplitPaneCommandView must prepend $ to upper salary bound");
 
-console.log("HYGIENE_AND_GATES_AUDIT_OK: 10 passed, 0 failed");
+// 5. EGRESS GATE: block full-table description scans and uncached sitemap
+const harvSrc = fs.readFileSync("scripts/run-github-harvester.ts", "utf8");
+assert.ok(!harvSrc.includes("offset < 25000"), "Egress Gate: run-github-harvester.ts must not scan 25k full descriptions");
+const sitemapSrc = fs.readFileSync("app/sitemap.ts", "utf8");
+assert.ok(!sitemapSrc.includes('dynamic = "force-dynamic"'), "Egress Gate: app/sitemap.ts must be cached with revalidate");
+const jobDetailSrc = fs.readFileSync("app/jobs/[slug]/page.tsx", "utf8");
+assert.ok(jobDetailSrc.includes("export const revalidate"), "Egress Gate: app/jobs/[slug]/page.tsx must set revalidate");
+
+console.log("HYGIENE_AND_GATES_AUDIT_OK: 13 passed, 0 failed");

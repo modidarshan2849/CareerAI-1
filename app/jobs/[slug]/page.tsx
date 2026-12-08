@@ -6,6 +6,8 @@ import { buildCompanySlug, buildJobSlug, extractJobIdFromSlug, sanitizeJobTitle 
 import { extractJobSkillsAndCourses } from "@/lib/courseRecommendations";
 import { AdSlot } from "@/components/AdSlot";
 
+export const revalidate = 3600;
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");

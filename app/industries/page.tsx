@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { INDUSTRY_OPTIONS } from "@/lib/industryTaxonomy";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default function IndustriesIndexPage() {
   const sectors = INDUSTRY_OPTIONS.filter((o) => o.id !== "ALL");
