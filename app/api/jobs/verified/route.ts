@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
   const expiredOnly = req.nextUrl.searchParams.get("expiredOnly") === "1";
   const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
-  const limitParam = Math.min(1000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
+  const limitParam = Math.min(3000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
   const countryFilter = (req.nextUrl.searchParams.get("country") || "").trim().toUpperCase();
   const industryFilter = normalizeIndustryId(req.nextUrl.searchParams.get("industry"));
 
@@ -77,6 +77,7 @@ export async function GET(req: NextRequest) {
           "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
           "x-careerai-failover-lane": `${snapFirst.lane}-primary`,
           "x-careerai-supabase-lane": laneMode,
+          "x-careerai-total": String(filteredSnap.length),
         },
       });
     }
@@ -148,6 +149,7 @@ export async function GET(req: NextRequest) {
     headers: {
       "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
       "x-careerai-failover-lane": laneMode === "lane-x" ? "supabase-lane-x" : "supabase-primary",
+      "x-careerai-total": String(safeRows.length),
     },
   });
 }
