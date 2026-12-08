@@ -39,3 +39,4 @@
 .env.local
 .open-next/
 tsconfig.tsbuildinfo
+.wrangler/state/
