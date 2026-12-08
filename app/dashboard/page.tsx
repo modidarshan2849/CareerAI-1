@@ -1,9 +1,7 @@
 import React from "react";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import EnterpriseJobsDashboard, { JobRecord } from "@/components/EnterpriseJobsDashboard";
+import { isSupabaseReadEnabled, readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 
@@ -45,29 +43,13 @@ export default async function DashboardPage() {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || anonKey;
 
-  if (supabaseUrl && anonKey) {
-    try {
-      const cookieStore = await cookies();
-      const authClient = createServerClient(supabaseUrl, anonKey, {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
-          setAll() {},
-        },
-      });
-      const { data: { user } } = await authClient.auth.getUser();
-      if (!user) {
-        redirect("/register?next=/dashboard");
-      }
-    } catch (err: any) {
-      if (err?.digest?.startsWith("NEXT_REDIRECT")) throw err;
-    }
-  }
-
   let initialJobs: JobRecord[] = [];
 
-  if (supabaseUrl && supabaseKey) {
+  if (!isSupabaseReadEnabled()) {
+    const snap = await readJobsFailoverSnapshot();
+    const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
+    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 1200);
+  } else if (supabaseUrl && supabaseKey) {
     try {
       const supabase = createClient(supabaseUrl, supabaseKey, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -101,9 +83,18 @@ export default async function DashboardPage() {
           combined.push(row as unknown as JobRecord);
         }
       }
-      initialJobs = combined;
+      if (combined.length > 0) {
+        initialJobs = combined;
+      } else {
+        const snap = await readJobsFailoverSnapshot();
+        const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
+        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 1200);
+      }
     } catch (err) {
       console.error("Dashboard SSR query failed:", err);
+      const snap = await readJobsFailoverSnapshot();
+      const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
+      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 1200);
     }
   }
 
