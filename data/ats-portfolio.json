@@ -1066,5 +1066,23 @@
     "board_slug": "contentsquare",
     "discovery_source": "uk_expansion",
     "country": "GB"
+  },
+  {
+    "company_name": "Capital One",
+    "board_slug": "capital",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-08T00:25:12.251Z"
+  },
+  {
+    "company_name": "ISN",
+    "board_slug": "isn",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-08T00:25:15.773Z"
+  },
+  {
+    "company_name": "Radiant System",
+    "board_slug": "radiant",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-08T00:25:16.359Z"
   }
 ]
