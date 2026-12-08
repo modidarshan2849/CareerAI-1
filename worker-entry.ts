@@ -117,17 +117,18 @@ export default {
             };
 
             const kvBinding = (env as any)?.JOBS_FAILOVER_KV || null;
-            const existingSnap = minute !== 0 ? await readJobsFailoverSnapshot(kvBinding) : null;
+            const isFullRebuild = minute % 15 === 0;
+            const existingSnap = !isFullRebuild ? await readJobsFailoverSnapshot(kvBinding) : null;
             const existingRows = Array.isArray(existingSnap?.jobs) ? existingSnap!.jobs : [];
 
             let combined: any[] = [];
-            if (minute !== 0 && existingRows.length >= 1000) {
-              // 5-minute lightweight delta sync: fetch newest 200 rows (~92% less Supabase egress)
-              const deltaRes = await fetch(`${baseRest}&limit=200&offset=0`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
+            if (!isFullRebuild && existingRows.length >= 1000) {
+              // Every 5m (non-15m ticks): pull newest 500 rows so fresh batches are never missed
+              const deltaRes = await fetch(`${baseRest}&limit=500&offset=0`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
               const deltaRows = deltaRes && deltaRes.ok ? await deltaRes.json().catch(() => []) : [];
               combined = [...(Array.isArray(deltaRows) ? deltaRows : []), ...existingRows];
             } else {
-              // Hourly full rebuild (:00) or cold-start fallback
+              // Every 15m (:00, :15, :30, :45) or cold start: full priority rebuild
               const offsets = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
               const responses = await Promise.all(
                 offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null))
@@ -137,7 +138,10 @@ export default {
             }
 
             if (combined.length > 0) {
-              const deduped = deduplicateJobRows(combined as unknown as DeduplicableJob[]).map(normalizeGeo);
+              const byNewest = [...combined].sort(
+                (a: any, b: any) => new Date(b?.first_seen_at || 0).getTime() - new Date(a?.first_seen_at || 0).getTime()
+              );
+              const deduped = deduplicateJobRows(byNewest as unknown as DeduplicableJob[]).map(normalizeGeo);
               const priorityRows = deduped.filter((r: any) => PRIORITY_RE.test(String(r.title || "")));
               const priorityIds = new Set(priorityRows.map((r: any) => String(r.id || "")));
               const generalRows = deduped.filter((r: any) => !priorityIds.has(String(r.id || "")));
@@ -148,7 +152,7 @@ export default {
 
         if (rows.length > 0) {
           await writeJobsFailoverSnapshot(rows.slice(0, 3000), (env as any)?.JOBS_FAILOVER_KV || null);
-          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 3000)} compact jobs to KV (mode=${minute === 0 ? "full" : "delta"})`);
+          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 3000)} compact jobs to KV (mode=${minute % 15 === 0 ? "full-15m" : "delta-500"})`);
         }
       } catch (err: any) {
         console.warn("[Cron Lane: Snapshot-Refresh] skipped/error:", String(err?.message || err));

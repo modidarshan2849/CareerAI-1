@@ -100,7 +100,7 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(!workerCode.includes("minute % 15 !== 0"), "Snapshot refresh must run every 5 minutes");
   assert(dashCode.includes("const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(false);"), "Dashboard must default bypassTitleGate to false for preference/title scope");
   assert(dashCode.includes("Scope: All Industry Roles"), "Dashboard must preserve All Industry Roles toggle");
-  assert(workerCode.includes("limit=200"), "worker-entry must use 5m delta sync (limit=200) to protect Supabase egress");
+  assert(workerCode.includes("limit=500"), "worker-entry must use 5m delta sync (limit=200) to protect Supabase egress");
   assert(workerCode.includes("NON_US_LOC_RE"), "worker-entry must normalize non-US locations out of the US feed");
   console.log("SHARDED_KV_AND_PREFERENCE_SCOPE_GATE: PASS");
 })();
@@ -141,4 +141,13 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   const ingestCode = fs.readFileSync("app/api/cron/ingest/route.ts", "utf8");
   assert(ingestCode.includes("isAggregatorListingUrl"), "ingest route must block aggregator and search-results pages");
   console.log("AGGREGATOR_LISTING_FILTER_GATE: PASS");
+})();
+
+// Automated regression lock: newest first_seen_at prioritized before dedup & 15m full rebuild
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const wCode = fs.readFileSync("worker-entry.ts", "utf8");
+  assert(wCode.includes("limit=500") && wCode.includes("minute % 15 === 0") && wCode.includes("byNewest"), "worker-entry must sort by newest first_seen_at before dedup and rebuild every 15m");
+  console.log("FRESH_FIRST_SEEN_SORT_GATE: PASS");
 })();
