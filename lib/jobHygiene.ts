@@ -92,14 +92,19 @@ export function localizeSalaryCurrency(
 export function repairSalaryRange(sal: string | null | undefined, desc?: string | null): string | null {
   let raw = String(sal || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
   if (!raw) return null;
+  raw = raw
+    .replace(/(\$[0-9,]+(?:\.\d+)?(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\.\d+)?(?:\s*[kK])?)/g, (_, a, d, b) => a + " " + d + " $" + b)
+    .replace(/(£[0-9,]+(?:\.\d+)?(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\.\d+)?(?:\s*[kK])?)/g, (_, a, d, b) => a + " " + d + " £" + b);
   const badUpperRe = /([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*[£$]?((?<![0-9.,])(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})(?![0-9.,kKmM]))(?:\.00)?\b/i;
   if (badUpperRe.test(raw)) {
     const descStr = String(desc || "").replace(/\s*[\r\n]+\s*/g, " ");
-    const rangeMatch = descStr.match(/([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)/i);
+    const rangeMatch = descStr.match(/([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*([£$]?[\d,]{4,}(?:\.\d+)?|[£$]?\d+(?:\.\d+)?\s*[kK])/i);
     if (rangeMatch) {
-      return `${rangeMatch[1].trim()} - ${rangeMatch[2].trim()}`;
+      const sym = rangeMatch[1].trim().startsWith("£") ? "£" : "$";
+      const hi = rangeMatch[2].trim();
+      return rangeMatch[1].trim() + " - " + (/^[£$]/.test(hi) ? hi : sym + hi);
     }
-    return raw.replace(badUpperRe, "$1+");
+    return raw.replace(badUpperRe, (_, lo) => lo + "+");
   }
   return raw;
 }
@@ -230,22 +235,7 @@ export function sanitizeAndValidateJob<T extends RawJobInput>(job: T): T {
     }
   }
 
-  function sanitizeMalformedSalaryRange(sal: string | null | undefined, desc?: string | null): string | null {
-  let raw = String(sal || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
-  if (!raw) return null;
-  const badUpperRe = new RegExp("([£$][\\d,]+(?:\\.\\d+)?(?:\\s*[kK])?)\\s*(?:[-–—]|to)\\s*[£$]?((?<![0-9.,])(?:[1-9]|[1-9][0-9]|[1-9][0-9]{2})(?![0-9.,kKmM]))(?:\\.00)?\\b", "i");
-  if (badUpperRe.test(raw)) {
-    const descStr = String(desc || "").replace(/\s*[\r\n]+\s*/g, " ");
-    const rangeMatch = descStr.match(/([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)\s*(?:[-–—]|to)\s*([£$][\d,]+(?:\.\d+)?(?:\s*[kK])?)/i);
-    if (rangeMatch) {
-      return `${rangeMatch[1].trim()} - ${rangeMatch[2].trim()}`;
-    }
-    return raw.replace(badUpperRe, "$1+");
-  }
-  return raw;
-}
-
-  const repairedRawSalary = sanitizeMalformedSalaryRange(job.salary_range, job.description);
+  const repairedRawSalary = repairSalaryRange(job.salary_range, job.description);
   const cleanSalary = localizeSalaryCurrency(extractOrFallbackSalary(repairedRawSalary, job.description, job.location, (job as any).country_code), job.location, (job as any).country_code);
   const cleanJobType = inferJobType(job.job_type, cleanTitle, job.description);
   const cleanSponsorship = inferSponsorshipStatus(job.sponsorship_status, cleanTitle, job.description, job.source);
