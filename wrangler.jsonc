@@ -1,21 +1,28 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "main": "worker-entry.ts",
-  "name": "careerai",
-  "compatibility_date": "2026-06-15",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
-  "observability": {
-    "enabled": true
-  },
-  "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
-  },
-  "triggers": {
-    "crons": [
-      "*/5 * * * *"
-    ]
-  }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"main": "worker-entry.ts",
+	"name": "careerai",
+	"compatibility_date": "2026-06-15",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"observability": {
+		"enabled": true
+	},
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"triggers": {
+		"crons": [
+			"*/5 * * * *"
+		]
+	},
+	"kv_namespaces": [
+		{
+			"binding": "JOBS_FAILOVER_KV",
+			"id": "a0968eb320314aa39cb84a5b6b92baf4",
+			"remote": true
+		}
+	]
 }
