@@ -58,7 +58,20 @@ export async function GET(req: NextRequest) {
   if (laneMode !== "primary" && pageParam === 0 && !expiredOnly) {
     const snapFirst = await readJobsFailoverSnapshot();
     if (snapFirst && snapFirst.jobs.length > 0) {
-      const slicedSnap = snapFirst.jobs.slice(0, limitParam);
+      const filteredSnap = snapFirst.jobs.filter((row: any) => {
+        if (!row || typeof row !== "object") return false;
+        if (countryFilter === "UK") {
+          const cc = String(row.country_code || row.country || "").toUpperCase();
+          const loc = String(row.location || "").toLowerCase();
+          if (cc !== "GB" && cc !== "UK" && !/\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc)) return false;
+        } else if (countryFilter === "US") {
+          const cc = String(row.country_code || row.country || "").toUpperCase();
+          if (cc === "GB" || cc === "UK") return false;
+        }
+        if (industryFilter !== "ALL" && row.industry !== industryFilter) return false;
+        return true;
+      });
+      const slicedSnap = filteredSnap.slice(0, limitParam);
       return NextResponse.json(slicedSnap, {
         headers: {
           "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",

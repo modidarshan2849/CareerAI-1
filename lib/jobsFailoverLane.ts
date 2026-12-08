@@ -45,20 +45,15 @@ function getDefaultCache(): Cache | null {
 
 async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise<any>; put: (k: string, v: string, opts?: any) => Promise<void> } | null> {
   try {
-    const modName = "@opennextjs/cloudflare";
-    const mod: any = await import(modName).catch(() => null);
-    if (mod && typeof mod.getCloudflareContext === "function") {
-      const ctx = await mod.getCloudflareContext({ async: true }).catch(() => null);
-      const kvFromCtx = ctx?.env?.JOBS_FAILOVER_KV;
-      if (kvFromCtx && typeof kvFromCtx.get === "function" && typeof kvFromCtx.put === "function") {
-        return kvFromCtx;
-      }
+    const g = globalThis as any;
+    const candidates = [
+      g?.__env?.JOBS_FAILOVER_KV,
+      g?.[Symbol.for("__opennext_cloudflare_context__")]?.env?.JOBS_FAILOVER_KV,
+      g?.process?.env?.JOBS_FAILOVER_KV,
+    ];
+    for (const kv of candidates) {
+      if (kv && typeof kv.get === "function" && typeof kv.put === "function") return kv;
     }
-  } catch {}
-  try {
-    const envObj = (globalThis as any)?.__env || (globalThis as any)?.process?.env || {};
-    const kv = envObj?.JOBS_FAILOVER_KV;
-    if (kv && typeof kv.get === "function" && typeof kv.put === "function") return kv;
   } catch {}
   return null;
 }
