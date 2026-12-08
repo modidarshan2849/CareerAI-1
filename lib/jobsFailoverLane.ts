@@ -1,4 +1,7 @@
 const SNAPSHOT_CACHE_URL = "https://careerai.internal/__internal_jobs_snapshot_v1";
+const KV_SNAPSHOT_KEY = "careerai:jobs_snapshot_v1";
+const KV_WRITE_COOLDOWN_MS = 5000;
+let lastKvWriteAtMs = 0;
 
 export interface FailoverSnapshotPayload {
   savedAt: string;
@@ -76,10 +79,13 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
       );
     } catch {}
   }
+  const nowMs = Date.now();
+  if (nowMs - lastKvWriteAtMs < KV_WRITE_COOLDOWN_MS) return;
   const kv = await getKvBinding();
   if (kv) {
     try {
-      await kv.put("careerai:jobs_snapshot_v1", serialized, { expirationTtl: 86400 * 7 });
+      lastKvWriteAtMs = nowMs;
+      await kv.put(KV_SNAPSHOT_KEY, serialized, { expirationTtl: 86400 * 7 });
     } catch {}
   }
 }

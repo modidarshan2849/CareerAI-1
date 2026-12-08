@@ -73,4 +73,12 @@ assert.ok(srchSrc.includes("readJobsFailoverSnapshot"), "Failover Gate: /api/job
 const laneSrc = fs.readFileSync("lib/jobsFailoverLane.ts", "utf8");
 assert.ok(laneSrc.includes("getSupabaseLaneMode") && laneSrc.includes("compareJobsAcrossLanes"), "Lane X Gate: must support Lane X / off mode and multi-lane parity validation");
 
-console.log("HYGIENE_AND_GATES_AUDIT_OK: 18 passed, 0 failed");
+// 9. KV WRITE COOLDOWN GATE: prevents same-key write bursts and empty-snapshot overwrites
+const failoverSrc = fs.readFileSync("lib/jobsFailoverLane.ts", "utf8");
+assert.ok(failoverSrc.includes("KV_WRITE_COOLDOWN_MS") && failoverSrc.includes("jobs.length === 0"), "KV Write Cooldown Gate: must enforce cooldown and non-empty snapshot guard");
+
+// 10. SNAPSHOT AUTOMATION GATE: 5m cron snapshot refresh respects DISABLE_SUPABASE_READS and non-empty guard
+const workerEntrySrc = fs.readFileSync("worker-entry.ts", "utf8");
+assert.ok(workerEntrySrc.includes("refreshFailoverSnapshotLane") && workerEntrySrc.includes("rows.length > 0"), "Snapshot Automation Gate: must gate 5m snapshot refresh");
+
+console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");

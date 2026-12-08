@@ -1,5 +1,6 @@
 // @ts-ignore - generated at build time by opennextjs-cloudflare
 import openNextWorker from "./.open-next/worker.js";
+import { writeJobsFailoverSnapshot } from "./lib/jobsFailoverLane";
 
 export default {
   async fetch(request: Request, env: any, ctx: { waitUntil(p: Promise<any>): void }) {
@@ -56,7 +57,36 @@ export default {
       }
     };
 
+    const refreshFailoverSnapshotLane = async () => {
+      try {
+        (globalThis as any).__env = { ...((globalThis as any).__env || {}), ...(env || {}) };
+        const supaOff = /^(true|1|yes)$/i.test(String(env?.DISABLE_SUPABASE_READS || "").trim()) || /^(off|disabled|none)$/i.test(String(env?.SUPABASE_LANE_MODE || "").trim());
+        const remoteSnapUrl = String(env?.JOBS_FAILOVER_SNAPSHOT_URL || "").trim();
+        let rows: Array<Record<string, unknown>> = [];
+        if (remoteSnapUrl && /^https?:\/\//i.test(remoteSnapUrl)) {
+          const r = await fetch(remoteSnapUrl, { signal: AbortSignal.timeout(5000) });
+          if (r.ok) {
+            const payload: any = await r.json();
+            rows = Array.isArray(payload) ? payload : Array.isArray(payload?.jobs) ? payload.jobs : [];
+          }
+        } else if (!supaOff) {
+          const res = await openNextWorker.fetch(new Request("https://careerai.internal/api/jobs/verified?limit=500", { headers: internalHeaders, signal: AbortSignal.timeout(8000) }), env, ctx);
+          if (res.ok) {
+            const data: any = await res.json();
+            if (Array.isArray(data)) rows = data;
+          }
+        }
+        if (rows.length > 0) {
+          await writeJobsFailoverSnapshot(rows);
+          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 1000)} jobs`);
+        }
+      } catch (err: any) {
+        console.warn("[Cron Lane: Snapshot-Refresh] skipped/error:", String(err?.message || err));
+      }
+    };
+
     const lanes: Promise<void>[] = [
+      refreshFailoverSnapshotLane(),
       // Lane 1 (Every 5m): Autonomous 30-Gate Verification & <=5m Auto-Heal SLA
       runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET"),
     ];

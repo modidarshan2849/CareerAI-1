@@ -31,12 +31,24 @@ const isSupabaseReadsDisabled = () => {
   return m === "off" || m === "disabled" || m === "none";
 };
 
+const failoverArchitecture = {
+  kvNamespaceId: "a0968eb320314aa39cb84a5b6b92baf4",
+  kvKey: "careerai:jobs_snapshot_v1",
+  snapshotMaxJobs: 1000,
+  supabaseReadsDisabled: isSupabaseReadsDisabled(),
+  supabaseLaneMode: isSupabaseReadsDisabled() ? "off" : "lane-x",
+  freeCpuGuardrailMs: 10,
+  kvSameKeyWriteLimitPerSec: 1,
+  kvWriteCooldownMs: 5000,
+};
+
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
   if (!token) {
-    return NextResponse.json({ error: "Missing bearer token." }, { status: 401 });
+    return NextResponse.json({
+    failoverArchitecture, error: "Missing bearer token." }, { status: 401 });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
