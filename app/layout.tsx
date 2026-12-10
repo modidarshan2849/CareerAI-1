@@ -1,3 +1,4 @@
+import NativeBridgeMount from "@/components/NativeBridgeMount";
 import Script from "next/script";
 import { LiveJobsListener } from "@/components/LiveJobsListener";
 import { PageViewTracker } from "@/components/PageViewTracker";
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${plusJakarta.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
       <body className="font-sans bg-[#F1F5F9] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
+        <NativeBridgeMount />
         {children}
         <div className="mx-auto max-w-[1480px] px-4 sm:px-6 pb-24 md:pb-10">
           <SeoHubDirectory />
