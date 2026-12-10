@@ -1084,5 +1084,17 @@
     "board_slug": "radiant",
     "ats_provider": "ashby",
     "discovered_at": "2026-12-08T00:25:16.359Z"
+  },
+  {
+    "company_name": "Arrive Logistics",
+    "board_slug": "arrivelogistics",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-10T01:24:19.079Z"
+  },
+  {
+    "company_name": "Arrive Logistics",
+    "board_slug": "arrive",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-10T01:24:19.080Z"
   }
 ]
