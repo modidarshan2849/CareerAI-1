@@ -14,6 +14,13 @@
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1166.0",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/status-bar": "^9.0.2",
     "@google/genai": "^3.0.0",
     "@supabase/ssr": "0.5.2",
     "@supabase/supabase-js": "^2.47.10",

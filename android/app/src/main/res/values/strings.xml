@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CareerAI</string>
+    <string name="title_activity_main">CareerAI</string>
+    <string name="package_name">com.careerai.hub</string>
+    <string name="custom_url_scheme">com.careerai.hub</string>
+</resources>
