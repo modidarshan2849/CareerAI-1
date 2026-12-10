@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
     if (snapFirst && snapFirst.jobs.length > 0) {
       const filteredSnap = snapFirst.jobs.filter((row: any) => {
         if (!row || typeof row !== "object") return false;
-        if (countryFilter === "UK") {
+        if (countryFilter === "UK" || countryFilter === "GB") {
           const cc = String(row.country_code || row.country || "").toUpperCase();
           const loc = String(row.location || "").toLowerCase();
           if (cc !== "GB" && cc !== "UK" && !/\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc)) return false;

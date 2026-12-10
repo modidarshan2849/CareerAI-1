@@ -1201,6 +1201,25 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
   const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500">("ALL");
   const [dashCountryFilter, setDashCountryFilter] = useState<string>("ALL");
+
+  useEffect(() => {
+    if (!dashCountryFilter || dashCountryFilter === "ALL") return;
+    let cancelled = false;
+    fetch(`/api/jobs/verified?page=0&limit=1000&country=${encodeURIComponent(dashCountryFilter)}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
+        setLiveJobs((prev) => {
+          const map = new Map<string, JobRecord>();
+          for (const j of prev) if (j?.id) map.set(j.id, j);
+          for (const j of rows) if (j?.id) map.set(j.id, j);
+          return Array.from(map.values());
+        });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [dashCountryFilter]);
+
   const [dashStateFilter, setDashStateFilter] = useState<string>("ALL");
   const [dashCityFilter, setDashCityFilter] = useState<string>("");
   const [titleDropdownSearch, setTitleDropdownSearch] = useState<string>("");
@@ -3359,8 +3378,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            <div data-frozen-industries-bar="true" className="lg:sticky lg:top-[132px] lg:z-30 rounded-xl border border-slate-700/90 bg-slate-900/95 backdrop-blur-md shadow-lg px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-2 sm:space-y-3">
+            <div data-frozen-industries-bar="true" className="lg:sticky lg:top-[132px] lg:z-30 rounded-xl border border-slate-700/90 bg-slate-900/95 backdrop-blur-md shadow-md px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5 relative">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Industries:</span>
                 <button
@@ -3439,7 +3458,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${bypassTitleGate ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-slate-700 bg-slate-800 text-slate-300"}`}
                   title="Toggle between all industry roles and strict resume title matching"
                 >
-                  {bypassTitleGate ? "Scope: All Industry Roles" : "Scope: Title-Matched Only"}
+                  {bypassTitleGate ? "Scope: All Industry Roles" : "Scope: Title-Matched"}
                 </button>
                 <span className="hidden sm:inline">Showing <strong className="text-white">{filtered.length}</strong> roles</span>
                 <button
@@ -3448,7 +3467,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   disabled={syncingLive}
                   className="whitespace-nowrap rounded-lg border border-indigo-500/40 bg-indigo-600/20 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
                 >
-                  {syncingLive ? "Syncing..." : "Refresh & Sync Jobs"}
+                  {syncingLive ? "Syncing..." : "Sync Jobs"}
                 </button>
               </div>
             </div>

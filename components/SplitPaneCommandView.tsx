@@ -203,19 +203,19 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     <div className="mx-auto max-w-[1540px] px-1 sm:px-4 lg:px-6 pb-20 md:pb-12 space-y-3 sm:space-y-4">
       
 
-      <div className="lg:sticky lg:top-[168px] z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-xs px-3 sm:px-4 py-2.5 shadow-sm">
-        <div className="flex items-center gap-2.5">
-          <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
-            {sidebarOpen ? "Hide Filters" : "Show All Filters"}
+      <div className="lg:sticky lg:top-[168px] z-20 flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-xs px-2 sm:px-4 py-1.5 sm:py-2 shadow-xs">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="whitespace-nowrap rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
+            {sidebarOpen ? "Hide Filters" : "Filters"}
           </button>
-          <span className="hidden sm:inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+          <span className="hidden md:inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
             {feedSort === "NEW" ? "Sorted by Newest First" : feedSort === "POPULAR" ? "Sorted by Most Popular" : "Synced with Saved Preferences"} &middot; {sortedItems.length.toLocaleString()} Active Roles
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs shrink-0">
           {(["PREFS", "POPULAR", "NEW"] as const).map((tab) => (
-            <button key={tab} type="button" onClick={() => setFeedSort(tab)} className={feedSort === tab ? "rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white transition" : "rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-200 transition"}>
-              {tab === "PREFS" ? "Best Match (Prefs)" : tab === "POPULAR" ? "Most Popular" : "Newest First"}
+            <button key={tab} type="button" onClick={() => setFeedSort(tab)} className={feedSort === tab ? "whitespace-nowrap rounded-lg bg-slate-900 px-2 sm:px-3 py-1 font-bold text-white transition" : "whitespace-nowrap rounded-lg bg-slate-100 px-2 sm:px-3 py-1 font-semibold text-slate-700 hover:bg-slate-200 transition"}>
+              {tab === "PREFS" ? "Best Match" : tab === "POPULAR" ? "Popular" : "Newest"}
             </button>
           ))}
           <button
@@ -226,7 +226,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               setSidebarMinSalary(0);
               onResetFilters();
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-50 transition"
+            className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 sm:px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 transition"
           >
             Reset
           </button>
