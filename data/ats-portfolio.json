@@ -1096,5 +1096,29 @@
     "board_slug": "arrive",
     "ats_provider": "ashby",
     "discovered_at": "2026-12-10T01:24:19.080Z"
+  },
+  {
+    "company_name": "Block",
+    "board_slug": "block",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-11T04:17:55.791Z"
+  },
+  {
+    "company_name": "Ibotta",
+    "board_slug": "ibotta",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-11T04:17:55.791Z"
+  },
+  {
+    "company_name": "Esri",
+    "board_slug": "esri",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-11T04:17:55.791Z"
+  },
+  {
+    "company_name": "Veterans Benefits Administration",
+    "board_slug": "veterans",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-11T04:17:56.181Z"
   }
 ]
