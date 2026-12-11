@@ -226,11 +226,17 @@ export async function harvestBoardJobs(
       const data = await res.json().catch(() => null);
       const list = (Array.isArray(data?.content) ? data.content : []).slice(0, 100);
       const jobs: HarvestedBoardJob[] = [];
+      let srDetailFetches = 0;
       for (const j of list) {
         if (!j?.id || !j?.name) continue;
         const jobUrl = `https://jobs.smartrecruiters.com/${company.board_slug}/${j.id}`;
         const locParts = [j.location?.city, j.location?.region, j.location?.country].filter(Boolean);
         const loc = locParts.length > 0 ? locParts.join(", ") : "United States";
+        const combinedPre = `${j.name} ${loc}`;
+        if (!isUkBoardLocation(loc) && NON_US_RX.test(combinedPre)) continue;
+        if (EXCLUDE_ROLE_RX.test(String(j.name))) continue;
+        if (srDetailFetches >= 5) continue;
+        srDetailFetches += 1;
         const detailRes = await fetch(
           `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(company.board_slug)}/postings/${encodeURIComponent(j.id)}`,
           { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(4500) }
@@ -344,8 +350,14 @@ export async function harvestBoardJobs(
       const data = await res.json().catch(() => null);
       const list = Array.isArray(data?.jobPostings) ? data.jobPostings : [];
       const jobs: HarvestedBoardJob[] = [];
+      let wdDetailFetches = 0;
       for (const j of list) {
         if (!j?.title || !j?.externalPath) continue;
+        const wdLoc = String(j.locationsText || "United States");
+        if (!isUkBoardLocation(wdLoc) && NON_US_RX.test(`${j.title} ${wdLoc}`)) continue;
+        if (EXCLUDE_ROLE_RX.test(String(j.title))) continue;
+        if (wdDetailFetches >= 5) continue;
+        wdDetailFetches += 1;
         const detailRes = await fetch(`${cxsBase}${j.externalPath}`, {
           headers: { "User-Agent": UA, Accept: "application/json" },
           signal: AbortSignal.timeout(4500),
