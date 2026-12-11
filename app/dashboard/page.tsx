@@ -1,7 +1,7 @@
 import React from "react";
 import { createClient } from "@supabase/supabase-js";
 import EnterpriseJobsDashboard, { JobRecord } from "@/components/EnterpriseJobsDashboard";
-import { isSupabaseReadEnabled, resolveEffectiveSupabaseLaneMode, readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
+import { isSupabaseReadEnabled, resolveEffectiveSupabaseLaneMode, readJobsFailoverSnapshot, recordSupabaseCatalogRead } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 

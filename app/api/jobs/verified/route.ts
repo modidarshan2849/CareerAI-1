@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { deduplicateJobRows, type DeduplicableJob } from "@/lib/jobDeduplication";
 import { classifyJobIndustry, normalizeIndustryId } from "@/lib/industryTaxonomy";
-import { writeJobsFailoverSnapshot, readJobsFailoverSnapshot, isQuotaOrUpstreamFailure, getSupabaseLaneMode, isSupabaseReadEnabled, resolveEffectiveSupabaseLaneMode } from "@/lib/jobsFailoverLane";
+import { writeJobsFailoverSnapshot, readJobsFailoverSnapshot, isQuotaOrUpstreamFailure, getSupabaseLaneMode, isSupabaseReadEnabled, resolveEffectiveSupabaseLaneMode, recordSupabaseCatalogRead } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 

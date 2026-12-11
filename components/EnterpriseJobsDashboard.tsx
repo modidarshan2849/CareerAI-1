@@ -3221,7 +3221,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   onClick={() => setHideGreenCard((prev) => !prev)}
                   className={
                     hideGreenCard
-                      ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white"
+                      ? "text-left rounded-xl bg-indigo-600 px-3 py-2 sm:px-3.5 sm:py-2.5 font-bold text-white"
                       : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
                   }
                 >
@@ -3232,7 +3232,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   onClick={() => setHideMandatoryMasters((prev) => !prev)}
                   className={
                     hideMandatoryMasters
-                      ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white"
+                      ? "text-left rounded-xl bg-indigo-600 px-3 py-2 sm:px-3.5 sm:py-2.5 font-bold text-white"
                       : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
                   }
                 >
