@@ -10,7 +10,7 @@ export interface OpsTaskItem {
   id: string;
   cadence: TaskCadence;
   title: string;
-  area: "alerts" | "quarantine" | "hygiene" | "seo" | "support" | "quotas" | "employers";
+  area: "alerts" | "quarantine" | "hygiene" | "seo" | "support" | "quotas" | "employers" | "monetization";
   severity: GateColor;
   status: GateColor;
   detail: string;
