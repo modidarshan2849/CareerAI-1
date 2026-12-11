@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { deduplicateJobRows, type DeduplicableJob } from "@/lib/jobDeduplication";
 import { classifyJobIndustry, normalizeIndustryId } from "@/lib/industryTaxonomy";
-import { writeJobsFailoverSnapshot, readJobsFailoverSnapshot, isQuotaOrUpstreamFailure, getSupabaseLaneMode, isSupabaseReadEnabled } from "@/lib/jobsFailoverLane";
+import { writeJobsFailoverSnapshot, readJobsFailoverSnapshot, isQuotaOrUpstreamFailure, getSupabaseLaneMode, isSupabaseReadEnabled, resolveEffectiveSupabaseLaneMode } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
   const expiredOnly = req.nextUrl.searchParams.get("expiredOnly") === "1";
   const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
-  const limitParam = Math.min(3000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
+  const limitParam = Math.min(10000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
   const countryFilter = (req.nextUrl.searchParams.get("country") || "").trim().toUpperCase();
   const industryFilter = normalizeIndustryId(req.nextUrl.searchParams.get("industry"));
 
@@ -54,8 +54,8 @@ export async function GET(req: NextRequest) {
   });
 
   const from = pageParam * limitParam;
-  const laneMode = getSupabaseLaneMode();
-  if (laneMode !== "primary" && pageParam === 0 && !expiredOnly) {
+  const laneMode = await resolveEffectiveSupabaseLaneMode();
+  if (laneMode !== "primary" && !expiredOnly) {
     const snapFirst = await readJobsFailoverSnapshot();
     if (snapFirst && snapFirst.jobs.length > 0) {
       const filteredSnap = snapFirst.jobs.filter((row: any) => {
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
         if (industryFilter !== "ALL" && row.industry !== industryFilter) return false;
         return true;
       });
-      const slicedSnap = filteredSnap.slice(0, limitParam);
+      const slicedSnap = filteredSnap.slice(from, from + limitParam);
       return NextResponse.json(slicedSnap, {
         headers: {
           "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
         },
       });
     }
-    if (!isSupabaseReadEnabled()) {
+    if (laneMode === "off") {
       return NextResponse.json([], {
         headers: {
           "Cache-Control": "public, s-maxage=60, stale-while-revalidate=180",

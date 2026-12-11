@@ -937,27 +937,30 @@ function formatAddedEasternTime(iso?: string | null): string | null {
 }
 
 export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
-  const [activeIndustry, setActiveIndustry] = useState<IndustryId>(() => {
-    if (typeof window === "undefined") return "ALL";
-    return normalizeIndustryId(localStorage.getItem("careerai_industry") || "ALL");
-  });
-  const [selectedIndustries, setSelectedIndustries] = useState<Exclude<IndustryId, "ALL">[]>(() => {
-    if (typeof window === "undefined") return [];
+  const [hasMounted, setHasMounted] = useState(false);
+  React.useEffect(() => { setHasMounted(true); }, []);
+  const [activeIndustry, setActiveIndustry] = useState<IndustryId>("ALL");
+  const [selectedIndustries, setSelectedIndustries] = useState<Exclude<IndustryId, "ALL">[]>([]);
+
+  React.useEffect(() => {
     try {
+      const savedInd = normalizeIndustryId(localStorage.getItem("careerai_industry") || "ALL");
+      if (savedInd !== "ALL") setActiveIndustry(savedInd);
       const raw = localStorage.getItem("careerai_industries");
       const parsed = raw ? JSON.parse(raw) : [];
       if (Array.isArray(parsed)) {
-        return Array.from(
+        const cleaned = Array.from(
           new Set(
             parsed
               .map((x: any) => normalizeIndustryId(String(x)))
               .filter((id: IndustryId): id is Exclude<IndustryId, "ALL"> => id !== "ALL")
           )
         );
+        if (cleaned.length > 0) setSelectedIndustries(cleaned);
       }
     } catch {}
-    return [];
-  });
+  }, []);
+
   const [sidebarIndustryOpen, setSidebarIndustryOpen] = useState(false);
   const [allRolesMode, setAllRolesMode] = useState(false);
   const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(false);
@@ -991,36 +994,19 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           return [];
         }
       };
-      const prefCountry = typeof window !== "undefined" ? (localStorage.getItem("careerai_country") || "") : "";
-      const prefIndustry = typeof window !== "undefined" ? (localStorage.getItem("careerai_industry") || "ALL") : "ALL";
-      const qs = new URLSearchParams({ page: "0", limit: "300" });
-      if (prefCountry) qs.set("country", prefCountry);
-      if (prefIndustry && prefIndustry !== "ALL") qs.set("industry", prefIndustry);
-      const wave1 = await Promise.all([
-        fetch(`/api/jobs/verified?${qs.toString()}`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      ]);
-      for (const batch of wave1) {
+      for (let page = 0; page < 10; page++) {
+        if (cancelled) break;
+        const batch = await fetchPage(page);
+        if (!Array.isArray(batch) || batch.length === 0) break;
         for (const item of batch) {
           if (item?.id && !/ukraine/i.test(String(item.location || ""))) {
             mergedMap.set(item.id, item);
           }
         }
-      }
-      if (!cancelled && mergedMap.size > (initialJobs?.length || 0)) {
-        setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
-      }
-      if ((wave1 as any[])[4]?.length > 0 && !cancelled) {
-        const wave2 = await Promise.all([5, 6, 7, 8, 9].map(fetchPage));
-        for (const batch of wave2) {
-          for (const item of batch) {
-            if (item?.id && !/ukraine/i.test(String(item.location || ""))) {
-              mergedMap.set(item.id, item);
-            }
-          }
-        }
-        if (!cancelled) {
+        if (!cancelled && (page === 0 || page % 2 === 1 || batch.length < 1000)) {
           setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
         }
+        if (batch.length < 1000) break;
       }
     };
     void hydrateAllPages();
@@ -1924,6 +1910,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
 
   const isFreshNew = (job: JobRecord): boolean => {
+    if (!hasMounted) return false;
     if (!job || (job as any)?.is_active === false || (job as any)?.applied === true) {
       return false;
     }

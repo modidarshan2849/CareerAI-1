@@ -3,9 +3,10 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { AdSlot } from "@/components/AdSlot";
 import { HubJobList } from "@/components/HubJobList";
+import { absoluteUrl, cleanPageTitle } from "@/lib/seo";
+import { formatSalaryDisplay, normalizeLocationDisplay } from "@/lib/displayFormat";
 
 export const revalidate = 3600;
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
 function formatLocationLabel(slug: string): string {
   return decodeURIComponent(slug).replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -20,10 +21,22 @@ export async function generateMetadata({ params }: { params: Promise<{ location:
   const q = supabase.from("verified_jobs").select("id", { count: "exact", head: true }).neq("is_active", false);
   const { count } = isRemoteSlug ? await q.eq("work_mode", "Remote") : await q.ilike("location", `%${term}%`);
 
+  const title = cleanPageTitle(`Verified ${label} Jobs & Direct ATS Openings (2026)`);
+  const description = `Explore active verified job openings in ${label} with compensation details, work mode, and visa sponsorship signals.`;
+  const canonical = absoluteUrl(`/locations/${location}`);
+
   return {
-    title: `Verified ${label} Jobs & Direct ATS Openings (2026) | CareerAI`,
-    description: `Explore active verified job openings in ${label} with compensation details, work mode, and visa sponsorship signals.`,
-    alternates: { canonical: `${siteUrl}/locations/${location}` },
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title: `${title} | CareerAI`,
+      description,
+      url: canonical,
+      siteName: "CareerAI",
+      locale: "en_US",
+      type: "website",
+    },
     ...((count ?? 0) < 3 ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -46,7 +59,11 @@ export default async function LocationHubPage({ params }: { params: Promise<{ lo
     ? await query.eq("work_mode", "Remote")
     : await query.ilike("location", `%${term}%`);
 
-  const list = jobs || [];
+  const list = (jobs || []).map((job) => ({
+    ...job,
+    location: normalizeLocationDisplay(job.location),
+    salary_range: formatSalaryDisplay(job.salary_range, { employmentType: job.job_type }),
+  }));
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">

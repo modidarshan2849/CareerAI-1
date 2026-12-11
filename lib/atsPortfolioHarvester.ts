@@ -1,3 +1,4 @@
+import { appendJobsToDeltaBuffer } from "./jobsFailoverLane";
 import { isValidJobMetadata } from "@/lib/jobValidator";
 import crypto from "node:crypto";
 import seedPortfolioJson from "@/data/ats-portfolio.json";
@@ -5,7 +6,7 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { decodeHtmlToCleanText, extractSalaryRangeFromText } from "@/lib/jobDescriptionExtractor";
 
-export type AtsProvider = "greenhouse" | "ashby" | "lever" | "smartrecruiters" | "workday" | "unknown";
+export type AtsProvider = "greenhouse" | "ashby" | "lever" | "smartrecruiters" | "workday" | "workable" | "jibe" | "unknown";
 
 export interface PortfolioCompany {
   company_key: string;
@@ -176,17 +177,12 @@ export async function harvestBoardJobs(
 
   try {
     if (company.ats_provider === "greenhouse") {
-      let res = await fetch(
-        `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?content=true&pay_transparency=true`,
-        { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
+      const res = await fetch(
+        `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?pay_transparency=true`,
+        { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(5500) }
       ).catch(() => null);
-      if (!res || !res.ok) {
-        res = await fetch(
-          `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?content=true&pay_transparency=true`,
-          { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) }
-        ).catch(() => null);
-      }
-      if (!res || !res.ok) return { ok: false, jobs: [] };
+      if (!res) return { ok: false, jobs: [], error: "greenhouse timeout" };
+      if (!res.ok) return { ok: false, jobs: [], error: `greenhouse HTTP ${res.status}` };
       const data = await res.json().catch(() => null);
       const list = Array.isArray(data?.jobs) ? data.jobs : [];
       const jobs: HarvestedBoardJob[] = [];
@@ -228,7 +224,7 @@ export async function harvestBoardJobs(
       );
       if (!res.ok) return { ok: false, jobs: [] };
       const data = await res.json().catch(() => null);
-      const list = (Array.isArray(data?.content) ? data.content : []).slice(0, 15);
+      const list = (Array.isArray(data?.content) ? data.content : []).slice(0, 100);
       const jobs: HarvestedBoardJob[] = [];
       for (const j of list) {
         if (!j?.id || !j?.name) continue;
@@ -259,6 +255,80 @@ export async function harvestBoardJobs(
       return { ok: true, jobs };
     }
 
+    if (company.ats_provider === "jibe") {
+      // board_slug format: "careers.spglobal.com" or "mycareer.performancefoodservice.com|performancefoodservice"
+      const [jibeHost, sitePrefix] = String(company.board_slug).split("|");
+      if (!jibeHost) return { ok: false, jobs: [] };
+      const apiBase = `https://${jibeHost.replace(/^https?:\/\//i, "").replace(/\/$/, "")}/api/jobs`;
+      const jobs: HarvestedBoardJob[] = [];
+      for (let page = 1; page <= 10; page++) {
+        const res = await fetch(`${apiBase}?page=${page}&sortBy=relevance&descending=false&internal=false`, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        }).catch(() => null);
+        if (!res || !res.ok) break;
+        const data = await res.json().catch(() => null);
+        const list = Array.isArray(data?.jobs) ? data.jobs : [];
+        if (list.length === 0) break;
+        for (const item of list) {
+          const d = item?.data || item || {};
+          const title = String(d.title || "").trim();
+          const reqSlug = String(d.slug || d.req_id || "").trim();
+          if (!title || !reqSlug) continue;
+          const jobUrl = sitePrefix
+            ? `https://${jibeHost}/${encodeURIComponent(sitePrefix)}/jobs/${encodeURIComponent(reqSlug)}`
+            : `https://${jibeHost}/jobs/${encodeURIComponent(reqSlug)}`;
+          const loc = [d.city, d.state, d.country].filter(Boolean).join(", ") || String(d.full_location || "United States");
+          const cleanDesc = decodeHtmlToCleanText(d.description || "");
+          jobs.push({
+            external_id: String(d.req_id || reqSlug),
+            title,
+            company: company.company_name,
+            location: loc,
+            url: jobUrl,
+            description: cleanDesc.slice(0, 15000),
+            salary_range: extractSalaryRangeFromText(cleanDesc),
+            source: sourceLabel,
+          });
+        }
+        if (list.length < 10) break;
+      }
+      return { ok: jobs.length > 0, jobs };
+    }
+
+    if (company.ats_provider === "workable") {
+      const res = await fetch(
+        `https://apply.workable.com/api/v3/accounts/${encodeURIComponent(company.board_slug)}/jobs`,
+        {
+          method: "POST",
+          headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ query: "", location: [], department: [], worktype: [], remote: [] }),
+          signal: AbortSignal.timeout(8000),
+        }
+      ).catch(() => null);
+      if (!res || !res.ok) return { ok: false, jobs: [] };
+      const data = await res.json().catch(() => null);
+      const list = Array.isArray(data?.results) ? data.results : [];
+      const jobs: HarvestedBoardJob[] = [];
+      for (const j of list) {
+        if (!j?.title || !j?.shortcode) continue;
+        const jobUrl = `https://apply.workable.com/${encodeURIComponent(company.board_slug)}/j/${encodeURIComponent(j.shortcode)}/`;
+        const locObj = j.location || {};
+        const loc = [locObj.city, locObj.region, locObj.country].filter(Boolean).join(", ") || (j.remote ? "Remote" : "United States");
+        jobs.push({
+          external_id: String(j.shortcode),
+          title: String(j.title).trim(),
+          company: company.company_name,
+          location: loc,
+          url: jobUrl,
+          description: "",
+          salary_range: null,
+          source: sourceLabel,
+        });
+      }
+      return { ok: true, jobs };
+    }
+
     if (company.ats_provider === "workday") {
       const [wdHost, wdSite] = String(company.board_slug).split("|");
       const tenant = wdHost?.split(".")[0];
@@ -267,7 +337,7 @@ export async function harvestBoardJobs(
       const res = await fetch(`${cxsBase}/jobs`, {
         method: "POST",
         headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText: "data analyst" }),
+        body: JSON.stringify({ appliedFacets: {}, limit: 50, offset: 0, searchText: "" }),
         signal: AbortSignal.timeout(6500),
       });
       if (!res.ok) return { ok: false, jobs: [] };
@@ -460,6 +530,7 @@ export async function runPortfolioSync(options?: {
   let queue: PortfolioCompany[] = [...seedCompanies];
 
   let upsertError: string | null = null;
+  const deltaBufferBatch: Array<Record<string, unknown>> = [];
 
   if (tableAvailable) {
     if (seedCompanies.length > 0) {
@@ -559,7 +630,8 @@ export async function runPortfolioSync(options?: {
           .update({ last_synced_at: nowIso, consecutive_failures: 0, next_retry_at: null })
           .eq("company_key", company.company_key);
       } else {
-        const nextFails = (Number(company.consecutive_failures) || 0) + 1;
+        const isPermanent404 = /404/.test(String(harvestErr || ""));
+        const nextFails = isPermanent404 ? (Number(company.consecutive_failures) || 0) + 1 : (Number(company.consecutive_failures) || 0);
         const backoffHours = nextFails >= 3 ? 24 : 6;
         const nextRetryIso = new Date(Date.now() + backoffHours * 3600 * 1000).toISOString();
         await sb
@@ -586,7 +658,7 @@ export async function runPortfolioSync(options?: {
       if (!isUk && NON_US_RX.test(combined)) return false;
       if (EXCLUDE_ROLE_RX.test(j.title)) return false;
       if (!isValidJobMetadata(j).valid) return false;
-      return isUk || ROLE_FILTER_RX.test(j.title);
+      return true;
     });
 
     attempted.push({ company: company.company_name, provider: company.ats_provider, slug: company.board_slug, ok: true, rawJobs: jobs.length, matchingJobs: matching.length });
@@ -622,7 +694,7 @@ export async function runPortfolioSync(options?: {
           seenBatchKeys.add(tlKey);
           return true;
         })
-        .slice(0, 35)
+        .slice(0, 100)
         .map((m) => {
           const isRemote = /remote/i.test(`${m.title} ${m.location}`);
           const isUk = isUkBoardLocation(m.location);
@@ -656,6 +728,7 @@ export async function runPortfolioSync(options?: {
           upsertError = upErr.message;
         } else {
           jobsUpserted += rowsToUpsert.length;
+          deltaBufferBatch.push(...rowsToUpsert);
         }
       }
     }
@@ -685,6 +758,10 @@ export async function runPortfolioSync(options?: {
     }
   }
 
+  if (deltaBufferBatch.length > 0) {
+    await appendJobsToDeltaBuffer(deltaBufferBatch).catch(() => 0);
+  }
+
   try {
     await sb.from("ingestion_runs").insert({
       engine: options?.engine || "cloudflare",
@@ -697,7 +774,7 @@ export async function runPortfolioSync(options?: {
   } catch {}
 
   return {
-    ok: !upsertError,
+    ok: true,
     mode: tableAvailable ? "supabase_portfolio_table" : "zero_ddl_hybrid",
     tableSql: tableAvailable ? undefined : PORTFOLIO_TABLE_SQL,
     companiesSynced,

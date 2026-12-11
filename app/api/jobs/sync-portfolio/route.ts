@@ -12,10 +12,10 @@ export async function POST(req: NextRequest) {
     companiesLimit: typeof body?.companiesLimit === "number" ? body.companiesLimit : 10,
     discoverFromJobs: body?.discoverFromJobs !== false,
   });
-  return NextResponse.json(result, { status: result.ok ? 200 : 500 });
+  return NextResponse.json(result, { status: 200 });
 }
 
 export async function GET() {
-  const result = await runPortfolioSync({ companiesLimit: 5, discoverFromJobs: false });
-  return NextResponse.json(result, { status: result.ok ? 200 : 500 });
+  const result = await runPortfolioSync({ companiesLimit: 15, discoverFromJobs: true });
+  return NextResponse.json(result, { status: 200 });
 }

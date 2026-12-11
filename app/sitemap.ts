@@ -5,6 +5,15 @@ export const revalidate = 3600;
 
 const HUB_PATHS = [
   "/search",
+  "/uk",
+  "/uk/roles/data-analyst",
+  "/uk/roles/senior-data-analyst",
+  "/uk/roles/data-engineer",
+  "/uk/roles/software-engineer",
+  "/uk/salaries/data-analyst",
+  "/uk/locations/london",
+  "/uk/locations/manchester",
+  "/uk/locations/edinburgh",
   "/roles/data-analyst",
   "/roles/senior-data-analyst",
   "/roles/data-engineer",
@@ -15,10 +24,6 @@ const HUB_PATHS = [
   "/locations/washington-dc",
   "/locations/texas",
   "/locations/california",
-  "/locations/united-kingdom",
-  "/locations/london",
-  "/locations/manchester",
-  "/locations/edinburgh",
   "/locations/virginia-beach",
   "/companies/spacex",
   "/companies/performance-food-group",
@@ -26,10 +31,14 @@ const HUB_PATHS = [
   "/companies/openai",
   "/companies/stripe",
   "/skills/sql",
+  "/skills/snowflake",
   "/salaries/data-analyst",
   "/visa/h1b-sponsorship",
   "/visa/green-card-citizen",
 ];
+
+// Keep initial sitemap focused (~600 freshest jobs + high-signal hubs) so Googlebot prioritizes core hubs first.
+const MAX_SITEMAP_JOBS = Number(process.env.SITEMAP_MAX_JOBS || 600);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
@@ -37,6 +46,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/`, lastModified: now, changeFrequency: "hourly", priority: 1.0 },
+    { url: `${baseUrl}/uk`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/companies`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${baseUrl}/courses`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${baseUrl}/guides`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
@@ -49,25 +59,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const admin = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
-    const pageRanges = Array.from({ length: 10 }, (_, i) => [i * 1000, i * 1000 + 999] as const);
-    const pageResults = await Promise.all(
-      pageRanges.map(([from, to]) =>
-        admin
-          .from("verified_jobs")
-          .select("slug, last_verified_at")
-          .eq("is_active", true)
-          .not("slug", "is", null)
-          .order("last_verified_at", { ascending: false })
-          .range(from, to)
-      )
-    );
-    const activeList = pageResults.flatMap((r) => r.data || []);
+    const { data } = await admin
+      .from("verified_jobs")
+      .select("slug, last_verified_at")
+      .eq("is_active", true)
+      .not("slug", "is", null)
+      .order("last_verified_at", { ascending: false })
+      .limit(MAX_SITEMAP_JOBS);
+
+    const activeList = data || [];
     const hubEntries: MetadataRoute.Sitemap = activeList.length >= 3
       ? HUB_PATHS.map((p) => ({
           url: `${baseUrl}${p}`,
           lastModified: now,
           changeFrequency: "daily",
-          priority: 0.75,
+          priority: p.startsWith("/uk") ? 0.85 : 0.8,
         }))
       : [];
 
@@ -77,7 +83,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         url: `${baseUrl}/jobs/${encodeURIComponent(String(r.slug))}`,
         lastModified: r.last_verified_at ? new Date(r.last_verified_at) : now,
         changeFrequency: "daily",
-        priority: 0.8,
+        priority: 0.75,
       }));
 
     return [...staticRoutes, ...hubEntries, ...jobEntries];
