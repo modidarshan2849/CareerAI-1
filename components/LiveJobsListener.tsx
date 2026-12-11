@@ -13,7 +13,7 @@ export function LiveJobsListener({ onRefresh }: { onRefresh?: () => void }) {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "verified_jobs" },
-        (payload) => {
+        (payload: { new?: { is_active?: boolean | null } | null }) => {
           if (payload.new && payload.new.is_active !== false) {
             setNewCount((c) => c + 1);
           }
