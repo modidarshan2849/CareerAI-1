@@ -156,7 +156,16 @@ export async function appendJobsToDeltaBuffer(
   }
 }
 
+const SNAPSHOT_TTL_MS = 15000;
+let cachedSnapshot: { jobs: Array<Record<string, unknown>>; lane: string; savedAt: string | null } | null = null;
+let cachedSnapshotExpiry = 0;
+
 export async function readJobsFailoverSnapshot(explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null): Promise<{ jobs: Array<Record<string, unknown>>; lane: string; savedAt: string | null } | null> {
+  const useCache = !explicitKv;
+  if (useCache && cachedSnapshot && Date.now() < cachedSnapshotExpiry) {
+    return cachedSnapshot;
+  }
+
   const kv = explicitKv || (await getKvBinding());
   if (kv) {
     try {
@@ -181,7 +190,7 @@ export async function readJobsFailoverSnapshot(explicitKv?: { get: (...args: any
         merged.push(row);
       }
       if (merged.length > 0) {
-        return { jobs: merged, lane: "kv-snapshot", savedAt: s0?.savedAt || null };
+        const kvResult = { jobs: merged, lane: "kv-snapshot", savedAt: s0?.savedAt || null }; if (useCache) { cachedSnapshot = kvResult; cachedSnapshotExpiry = Date.now() + SNAPSHOT_TTL_MS; } return kvResult;
       }
     } catch {}
   }
@@ -192,7 +201,7 @@ export async function readJobsFailoverSnapshot(explicitKv?: { get: (...args: any
       if (hit) {
         const parsed = (await hit.json()) as FailoverSnapshotPayload;
         if (Array.isArray(parsed?.jobs) && parsed.jobs.length > 0) {
-          return { jobs: parsed.jobs, lane: "edge-cache-snapshot", savedAt: parsed.savedAt || null };
+          const cacheResult = { jobs: parsed.jobs, lane: "edge-cache-snapshot", savedAt: parsed.savedAt || null }; if (useCache) { cachedSnapshot = cacheResult; cachedSnapshotExpiry = Date.now() + SNAPSHOT_TTL_MS; } return cacheResult;
         }
       }
     } catch {}

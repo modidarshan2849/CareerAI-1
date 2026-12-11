@@ -34,6 +34,9 @@ const LIST_COLUMNS = [
 ].join(",");
 
 export async function GET(req: NextRequest) {
+  // VERIFIED_TOP_GUARD
+  try {
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   const supabaseKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -178,4 +181,22 @@ export async function GET(req: NextRequest) {
       "x-careerai-total": String(safeRows.length),
     },
   });
+  } catch (err) {
+    const snap = await readJobsFailoverSnapshot().catch(() => null);
+    if (snap && Array.isArray(snap.jobs) && snap.jobs.length > 0) {
+      const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
+      const limitParam = Math.min(10000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
+      const from = pageParam * limitParam;
+      const sliced = snap.jobs.slice(from, from + limitParam);
+      return NextResponse.json(sliced, {
+        headers: {
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          "x-careerai-failover-lane": String(snap.lane || "kv") + "-guard-fallback",
+          "x-careerai-total": String(snap.jobs.length),
+        },
+      });
+    }
+    const message = err instanceof Error ? err.message : "Transient upstream error";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
 }
