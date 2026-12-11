@@ -812,7 +812,7 @@ async function filterAndDedupeAgainstDb<T extends {
 
   // Verify incoming candidates within Cloudflare 50-subrequest budget (Sweep-Active audits the full catalog continuously)
   const verifiedLive: T[] = [];
-  const candidatesToProbe = (requestedRole || bulkItSweep) ? out.slice(0, 10) : out.slice(0, 4);
+  const candidatesToProbe = out.slice(0, 8);
   const CONCURRENCY = 10;
   for (let i = 0; i < candidatesToProbe.length; i += CONCURRENCY) {
     const batch = candidatesToProbe.slice(i, i + CONCURRENCY);
