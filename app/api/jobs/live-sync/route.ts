@@ -1212,7 +1212,8 @@ export async function POST(req: NextRequest) {
     const key = cUrl || compKey || normalizePair(job.company, job.title);
     if (!deduped.has(key)) deduped.set(key, job);
   }
-  const candidates = Array.from(deduped.values());
+  const allDeduped = Array.from(deduped.values());
+  const candidates = (requestedRole || bulkItSweep) ? allDeduped : allDeduped.slice(0, 120);
 
   const canonicalToDbUrl = new Map<string, string>();
   const existingCompositeSet = new Set<string>();
