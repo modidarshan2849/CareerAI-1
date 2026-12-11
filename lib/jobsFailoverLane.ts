@@ -284,3 +284,113 @@ export function isQuotaOrUpstreamFailure(errOrMsg: unknown): boolean {
     : String((errOrMsg as any)?.message || (errOrMsg as any)?.code || (errOrMsg as any)?.status || errOrMsg || "");
   return /\b402\b|payment required|quota|egress|limit exceeded|rate limit|timeout|fetch failed|econnrefused|enotfound|502|503|504/i.test(text);
 }
+
+import {
+  evaluateCatalogOveruse,
+  KV_CATALOG_USAGE_PREFIX,
+  SUPABASE_DAILY_EGRESS_BUDGET_BYTES,
+  SUPABASE_FREE_MONTHLY_EGRESS_BYTES,
+  SupabaseCatalogDailyUsage,
+  SupabaseCatalogUsageSummary,
+  utcDateKey,
+} from "./architectureConfig";
+
+export async function recordSupabaseCatalogRead(params: {
+  lane: string;
+  rowsReturned?: number;
+  approxBytes?: number;
+}): Promise<void> {
+  try {
+    const kv = await getKvBinding();
+    if (!kv || typeof kv.put !== "function") return;
+    const now = new Date();
+    const dayKey = utcDateKey(now);
+    const kvKey = KV_CATALOG_USAGE_PREFIX + dayKey;
+    const existingRaw = await kv.get(kvKey).catch(() => null);
+    let bucket: SupabaseCatalogDailyUsage = {
+      dateUtc: dayKey,
+      reads: 0,
+      rowsReturned: 0,
+      approxBytes: 0,
+      byLane: {},
+      updatedAt: now.toISOString(),
+    };
+    if (existingRaw) {
+      try {
+        bucket = { ...bucket, ...JSON.parse(existingRaw), dateUtc: dayKey };
+      } catch {}
+    }
+    const addReads = 1;
+    const addRows = Math.max(0, Number(params.rowsReturned || 0));
+    const addBytes = Math.max(0, Number(params.approxBytes || 0));
+    const laneName = String(params.lane || "catalog").trim() || "catalog";
+    const prevLane = bucket.byLane[laneName] || { reads: 0, rowsReturned: 0, approxBytes: 0 };
+
+    bucket.reads += addReads;
+    bucket.rowsReturned += addRows;
+    bucket.approxBytes += addBytes;
+    bucket.byLane[laneName] = {
+      reads: prevLane.reads + addReads,
+      rowsReturned: prevLane.rowsReturned + addRows,
+      approxBytes: prevLane.approxBytes + addBytes,
+    };
+    bucket.updatedAt = now.toISOString();
+
+    await kv.put(kvKey, JSON.stringify(bucket), { expirationTtl: 60 * 60 * 24 * 35 }).catch(() => {});
+  } catch {}
+}
+
+export async function getSupabaseCatalogUsageSummary(days = 7): Promise<SupabaseCatalogUsageSummary> {
+  const now = new Date();
+  const safeDays = Math.min(14, Math.max(1, Math.round(days)));
+  const dates: string[] = [];
+  for (let i = 0; i < safeDays; i++) {
+    dates.push(utcDateKey(new Date(now.getTime() - i * 86400000)));
+  }
+
+  const kv = await getKvBinding();
+  const history: SupabaseCatalogDailyUsage[] = [];
+
+  for (const d of dates) {
+    let item: SupabaseCatalogDailyUsage = {
+      dateUtc: d,
+      reads: 0,
+      rowsReturned: 0,
+      approxBytes: 0,
+      byLane: {},
+      updatedAt: now.toISOString(),
+    };
+    if (kv) {
+      try {
+        const raw = await kv.get(KV_CATALOG_USAGE_PREFIX + d).catch(() => null);
+        if (raw) item = { ...item, ...JSON.parse(raw), dateUtc: d };
+      } catch {}
+    }
+    history.push(item);
+  }
+
+  const today = history[0] || {
+    dateUtc: utcDateKey(now),
+    reads: 0,
+    rowsReturned: 0,
+    approxBytes: 0,
+    byLane: {},
+    updatedAt: now.toISOString(),
+  };
+
+  const evalRes = evaluateCatalogOveruse(today, now);
+  return {
+    fromTodayUtc: today.dateUtc + "T00:00:00Z",
+    todayReads: today.reads,
+    todayRows: today.rowsReturned,
+    todayBytes: today.approxBytes,
+    todayMb: Number((today.approxBytes / (1024 * 1024)).toFixed(2)),
+    dailyBudgetMb: Number((SUPABASE_DAILY_EGRESS_BUDGET_BYTES / (1024 * 1024)).toFixed(1)),
+    todayUsagePct: evalRes.todayUsagePct,
+    projectedMonthlyGb: evalRes.projectedMonthlyGb,
+    monthlyLimitGb: Number((SUPABASE_FREE_MONTHLY_EGRESS_BYTES / (1024 * 1024 * 1024)).toFixed(1)),
+    isOveruse: evalRes.isOveruse,
+    overuseReasons: evalRes.overuseReasons,
+    dailyHistory: history,
+  };
+}

@@ -138,3 +138,64 @@ export function buildConfigRecommendation(
     suggestedConfig: suggested,
   };
 }
+
+export const SUPABASE_FREE_MONTHLY_EGRESS_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB Free tier
+export const SUPABASE_DAILY_EGRESS_BUDGET_BYTES = Math.round(SUPABASE_FREE_MONTHLY_EGRESS_BYTES / 30); // ~170.67 MB/day
+export const KV_CATALOG_USAGE_PREFIX = "ops:catalog:usage:";
+
+export interface SupabaseCatalogDailyUsage {
+  dateUtc: string;
+  reads: number;
+  rowsReturned: number;
+  approxBytes: number;
+  byLane: Record<string, { reads: number; rowsReturned: number; approxBytes: number }>;
+  updatedAt: string;
+}
+
+export interface SupabaseCatalogUsageSummary {
+  fromTodayUtc: string;
+  todayReads: number;
+  todayRows: number;
+  todayBytes: number;
+  todayMb: number;
+  dailyBudgetMb: number;
+  todayUsagePct: number;
+  projectedMonthlyGb: number;
+  monthlyLimitGb: number;
+  isOveruse: boolean;
+  overuseReasons: string[];
+  dailyHistory: SupabaseCatalogDailyUsage[];
+}
+
+export function evaluateCatalogOveruse(
+  today: SupabaseCatalogDailyUsage,
+  now = new Date()
+): { isOveruse: boolean; todayUsagePct: number; projectedMonthlyGb: number; overuseReasons: string[] } {
+  const todayBytes = Math.max(0, Number(today.approxBytes || 0));
+  const todayUsagePct = Number(((todayBytes / SUPABASE_DAILY_EGRESS_BUDGET_BYTES) * 100).toFixed(1));
+  const utcHour = Math.max(1, now.getUTCHours() + now.getUTCMinutes() / 60);
+  const projectedDailyBytes = (todayBytes / utcHour) * 24;
+  const projectedMonthlyGb = Number(((projectedDailyBytes * 30) / (1024 * 1024 * 1024)).toFixed(2));
+  const monthlyLimitGb = Number((SUPABASE_FREE_MONTHLY_EGRESS_BYTES / (1024 * 1024 * 1024)).toFixed(1));
+
+  const overuseReasons: string[] = [];
+  if (todayBytes > SUPABASE_DAILY_EGRESS_BUDGET_BYTES) {
+    overuseReasons.push(
+      "Today's egress (" + (todayBytes / (1024 * 1024)).toFixed(2) + " MB) exceeded the ~" +
+      (SUPABASE_DAILY_EGRESS_BUDGET_BYTES / (1024 * 1024)).toFixed(1) + " MB daily 5 GB/mo baseline."
+    );
+  }
+  if (projectedMonthlyGb > monthlyLimitGb) {
+    overuseReasons.push(
+      "Projected monthly egress from today (" + projectedMonthlyGb.toFixed(2) + " GB) exceeds Supabase's " +
+      monthlyLimitGb.toFixed(1) + " GB Free limit."
+    );
+  }
+
+  return {
+    isOveruse: overuseReasons.length > 0,
+    todayUsagePct,
+    projectedMonthlyGb,
+    overuseReasons,
+  };
+}

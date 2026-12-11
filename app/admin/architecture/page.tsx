@@ -345,6 +345,115 @@ export default function AdminArchitecturePage() {
         </div>
       )}
 
+      {/* Daily Catalog Usage & "From Today" Aggregated Overuse View */}
+      {draft && (
+        <div className="p-4 sm:p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-base sm:text-lg">Daily Supabase Catalog Usage &amp; From-Today View</h2>
+              <p className="text-xs text-slate-400">
+                Aggregated from today (<code>{(data as any)?.catalogUsage?.fromTodayUtc || new Date().toISOString().slice(0, 10) + "T00:00:00Z"}</code>) against Supabase&apos;s 5 GB Free monthly egress limit.
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                (data as any)?.catalogUsage?.isOveruse
+                  ? "bg-rose-950 text-rose-300 border border-rose-500/40"
+                  : "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
+              }`}
+            >
+              {(data as any)?.catalogUsage?.isOveruse ? "Overuse Alert (From Today)" : "Within Daily Budget"}
+            </span>
+          </div>
+
+          {(data as any)?.catalogUsage?.isOveruse && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 p-3.5 space-y-2">
+              <div className="text-xs sm:text-sm font-bold text-rose-200">
+                From Today Aggregated View — Overuse Detected
+              </div>
+              <ul className="list-disc pl-5 text-xs text-rose-100/90 space-y-1">
+                {((data as any)?.catalogUsage?.overuseReasons || []).map((r: string, idx: number) => (
+                  <li key={idx}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">From Today Egress</div>
+              <div className="mt-1 text-xl font-extrabold tabular-nums text-white">
+                {Number((data as any)?.catalogUsage?.todayMb ?? 0).toFixed(2)} MB
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-400">
+                {Number((data as any)?.catalogUsage?.todayUsagePct ?? 0).toFixed(1)}% of ~{Number((data as any)?.catalogUsage?.dailyBudgetMb ?? 170.7).toFixed(1)} MB/day
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Catalog Reads Today</div>
+              <div className="mt-1 text-xl font-extrabold tabular-nums text-indigo-300">
+                {Number((data as any)?.catalogUsage?.todayReads ?? 0).toLocaleString()}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-400">
+                {Number((data as any)?.catalogUsage?.todayRows ?? 0).toLocaleString()} rows returned
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Projected Monthly</div>
+              <div
+                className={`mt-1 text-xl font-extrabold tabular-nums ${
+                  (data as any)?.catalogUsage?.isOveruse ? "text-rose-300" : "text-emerald-300"
+                }`}
+              >
+                {Number((data as any)?.catalogUsage?.projectedMonthlyGb ?? 0).toFixed(2)} GB
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-400">
+                vs. {Number((data as any)?.catalogUsage?.monthlyLimitGb ?? 5).toFixed(1)} GB Free tier
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Read Lane</div>
+              <div className="mt-1 text-base font-extrabold text-slate-100">
+                {(draft.supabaseReadMode || "lane-x") === "off"
+                  ? "KV-Only Failover"
+                  : (draft.supabaseReadMode || "lane-x") === "primary"
+                  ? "Supabase Primary"
+                  : "Lane-X (SSR + KV)"}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-400">
+                {(data as any)?.catalogUsage?.isOveruse ? "Consider switching to KV-Only" : "KV shard + delta buffer protected"}
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-800">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider">
+                <tr>
+                  <th className="px-3 py-2">UTC Date</th>
+                  <th className="px-3 py-2">Reads</th>
+                  <th className="px-3 py-2">Rows</th>
+                  <th className="px-3 py-2">Egress (MB)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                {(((data as any)?.catalogUsage?.dailyHistory as any[]) || []).map((day: any, i: number) => (
+                  <tr key={day.dateUtc || i} className={i === 0 ? "bg-indigo-950/20 font-medium" : ""}>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono">{day.dateUtc}{i === 0 ? " (Today)" : ""}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono">{Number(day.reads || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono">{Number(day.rowsReturned || 0).toLocaleString()}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono">{(Number(day.approxBytes || 0) / (1024 * 1024)).toFixed(2)} MB</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Editable Schedule Configuration */}
       {draft && (
         <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">

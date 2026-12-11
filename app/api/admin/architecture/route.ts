@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseCatalogUsageSummary } from "@/lib/jobsFailoverLane";
 import {
   ArchitectureScheduleConfig,
   buildConfigRecommendation,
@@ -61,12 +62,14 @@ export async function GET() {
     }
 
     const recommendation = buildConfigRecommendation(config, stats);
+    const catalogUsage = await getSupabaseCatalogUsageSummary(7).catch(() => null);
     return NextResponse.json({
       ok: true,
       kvBound: Boolean(kv),
       config,
       stats,
       recommendation,
+      catalogUsage,
       laneSnapshots,
       utcNow: new Date().toISOString(),
     });
