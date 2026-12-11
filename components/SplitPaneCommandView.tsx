@@ -362,9 +362,9 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 const salaryText = formatJobSalary(job.salary_range || fit.salaryLabel, job);
 
                 return (
-                  <button key={job.id} type="button" onClick={() => { onSelectJob({ job, fit }); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className={(job.is_active === false ? "opacity-55 grayscale bg-slate-100/80 " : "") + (isSelected ? "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75" : "w-full text-left px-4 py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50")}>
+                  <button key={job.id} type="button" onClick={() => { onSelectJob({ job, fit }); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className={(job.is_active === false ? "opacity-55 grayscale bg-slate-100/80 " : "") + (isSelected ? "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75 active:bg-indigo-100/60" : "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50 active:bg-slate-100/80")}>
                     <div className="flex items-start gap-3">
-                      <div className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
+                      <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-lg sm:rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center text-[11px] sm:text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           <span className="font-bold text-slate-900 truncate">{job.company}</span>
@@ -380,7 +380,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                           {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString()} views</span>}
                         </div>
                       </div>
-                      <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold text-indigo-700"}>{fit.score}%</span>
+                      <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-indigo-700"}>{fit.score}%</span>
                     </div>
                   </button>
                 );
@@ -614,9 +614,16 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 setMobileDetailOpen(false);
                 onOpenResumeModal();
               }}
-              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-3 text-xs font-bold text-indigo-700"
+              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-3 text-xs font-bold text-indigo-700"
             >
-              Tailor Resume
+              Tailor
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)}
+              className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-slate-900 px-3 py-3 text-xs font-semibold text-white" : "rounded-xl border border-slate-300 bg-white px-3 py-3 text-xs font-semibold text-slate-700"}
+            >
+              {appliedMap[currentDetail.job.id] ? "Applied" : "Save"}
             </button>
           </div>
         </div>

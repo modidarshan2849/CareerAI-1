@@ -2747,7 +2747,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
               <article className="lg:col-span-8 bg-white rounded-xl border border-slate-300 p-8 shadow-sm space-y-4">
                 <div className="border-b-2 border-indigo-600 pb-3">
-                  <h2 className="text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 tracking-tight">{candidateName}</h2>
+                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 tracking-tight">{candidateName}</h2>
                   <div className="text-xs font-bold text-indigo-700 mt-0.5">{candidateHeadline}</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">{candidateContact}</div>
                 </div>
@@ -2838,7 +2838,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               setMinScore(0);
               setActiveKpiFilter("ALL");
             }}
-            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-indigo-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-l-4 border-l-indigo-600 transition cursor-pointer hover:shadow-md ${
               zone === "ALL" && minScore === 0 && activeKpiFilter === "ALL"
                 ? "border-indigo-400 ring-2 ring-indigo-500/20"
                 : "border-slate-200"
@@ -2850,7 +2850,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 {roleScopedJobs.length} Total
               </span>
             </div>
-            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 mt-1">{kpis.total}</div>
+            <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 mt-1">{kpis.total}</div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-indigo-600 rounded-full"
@@ -2862,7 +2862,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           <button
             type="button"
             onClick={() => setZone((prev) => (prev === "VA_DMV" ? "ALL" : "VA_DMV"))}
-            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-blue-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-l-4 border-l-blue-600 transition cursor-pointer hover:shadow-md ${
               zone === "VA_DMV" ? "border-blue-500 ring-2 ring-blue-500/25 bg-blue-50/20" : "border-slate-200"
             }`}
           >
@@ -2872,7 +2872,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 Target Corridor
               </span>
             </div>
-            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-blue-600 mt-1">{kpis.vaCount}</div>
+            <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-blue-600 mt-1">{kpis.vaCount}</div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-blue-600 rounded-full"
@@ -2884,7 +2884,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           <button
             type="button"
             onClick={() => setZone((prev) => (prev === "REMOTE" ? "ALL" : "REMOTE"))}
-            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-emerald-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-l-4 border-l-emerald-600 transition cursor-pointer hover:shadow-md ${
               zone === "REMOTE" ? "border-emerald-500 ring-2 ring-emerald-500/25 bg-emerald-50/20" : "border-slate-200"
             }`}
           >
@@ -2894,7 +2894,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 Remote Eligible
               </span>
             </div>
-            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-emerald-600 mt-1">{kpis.remoteCount}</div>
+            <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-emerald-600 mt-1">{kpis.remoteCount}</div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-emerald-600 rounded-full"
@@ -2906,7 +2906,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           <button
             type="button"
             onClick={() => setMinScore((prev) => (prev === 90 ? 0 : 90))}
-            className={`text-left bg-white rounded-xl border px-3.5 py-2.5 border-l-4 border-l-violet-600 transition cursor-pointer hover:shadow-md ${
+            className={`text-left bg-white rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-2.5 border-l-4 border-l-violet-600 transition cursor-pointer hover:shadow-md ${
               minScore === 90 ? "border-violet-500 ring-2 ring-violet-500/25 bg-violet-50/20" : "border-slate-200"
             }`}
           >
@@ -2916,7 +2916,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 Avg {kpis.avgScore}%
               </span>
             </div>
-            <div className="text-2xl font-extrabold tracking-tight tabular-nums text-violet-600 mt-1">{kpis.topTierCount}</div>
+            <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-violet-600 mt-1">{kpis.topTierCount}</div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
                 className="h-full bg-violet-600 rounded-full"
