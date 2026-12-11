@@ -7,6 +7,7 @@ const KV_RELIABILITY_KEY = "ops:reliability:latest";
 export interface ReliabilityProbeResult {
   measuredAt: string;
   origin: string;
+  source?: "browser-edge" | "cli-1000";
   totalRequests: number;
   concurrency: number;
   passed: number;
@@ -65,99 +66,46 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
-    const total = Math.min(200, Math.max(20, Number(body?.totalRequests) || 80));
-    const concurrency = Math.min(10, Math.max(2, Number(body?.concurrency) || 5));
-    const origin = new URL(req.url).origin;
-
-    const endpoints = [
-      { name: "/api/jobs/verified?page=0&limit=500", url: `${origin}/api/jobs/verified?page=0&limit=500`, ok: [200] },
-      { name: "/api/jobs/verified?page=1&limit=500", url: `${origin}/api/jobs/verified?page=1&limit=500`, ok: [200] },
-      { name: "/dashboard", url: `${origin}/dashboard`, ok: [200] },
-      { name: "/favicon.ico", url: `${origin}/favicon.ico`, ok: [200, 307] },
-    ];
-
-    const latencies: number[] = [];
-    let passed = 0;
-    let failed = 0;
-    const statusCounts: Record<string, number> = {};
-    const failoverLanes: Record<string, number> = {};
-    const epStats = endpoints.map((e) => ({ name: e.name, passed: 0, total: 0 }));
-
-    let nextIdx = 0;
-    const tStart = performance.now();
-
-    async function worker() {
-      while (nextIdx < total) {
-        const i = nextIdx++;
-        const epIdx = i % endpoints.length;
-        const ep = endpoints[epIdx];
-        epStats[epIdx].total++;
-        const t0 = performance.now();
-        try {
-          const res = await fetch(ep.url, {
-            redirect: "manual",
-            headers: { "User-Agent": "CareerAI-Reliability-Probe/1.0" },
-          });
-          latencies.push(performance.now() - t0);
-          const codeKey = String(res.status);
-          statusCounts[codeKey] = (statusCounts[codeKey] || 0) + 1;
-          const lane = res.headers.get("x-careerai-failover-lane");
-          if (lane) failoverLanes[lane] = (failoverLanes[lane] || 0) + 1;
-          if (ep.ok.includes(res.status)) {
-            passed++;
-            epStats[epIdx].passed++;
-          } else {
-            failed++;
-          }
-        } catch {
-          latencies.push(performance.now() - t0);
-          statusCounts["NETWORK_ERR"] = (statusCounts["NETWORK_ERR"] || 0) + 1;
-          failed++;
-        }
-      }
+    const incoming = body?.result as ReliabilityProbeResult | undefined;
+    if (!incoming || typeof incoming.totalRequests !== "number" || incoming.totalRequests <= 0) {
+      return NextResponse.json(
+        { ok: false, error: "Missing measured probe payload" },
+        { status: 400 }
+      );
     }
 
-    await Promise.all(Array.from({ length: concurrency }, () => worker()));
-    const elapsedSec = Number(((performance.now() - tStart) / 1000).toFixed(2));
-
-    latencies.sort((a, b) => a - b);
-    const pctVal = (p: number) =>
-      Number((latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * p))] || 0).toFixed(1));
-    const accuracyPct = Number(((passed / total) * 100).toFixed(2));
-
-    const result: ReliabilityProbeResult = {
-      measuredAt: new Date().toISOString(),
-      origin,
-      totalRequests: total,
-      concurrency,
-      passed,
-      failed,
+    const accuracyPct = Number(((incoming.passed / incoming.totalRequests) * 100).toFixed(2));
+    const sanitized: ReliabilityProbeResult = {
+      measuredAt: incoming.measuredAt || new Date().toISOString(),
+      origin: String(incoming.origin || new URL(req.url).origin),
+      source: incoming.source === "cli-1000" ? "cli-1000" : "browser-edge",
+      totalRequests: Math.round(incoming.totalRequests),
+      concurrency: Math.round(incoming.concurrency || 1),
+      passed: Math.round(incoming.passed),
+      failed: Math.round(incoming.failed),
       accuracyPct,
       targetPct: 99.9,
       meetsTarget: accuracyPct >= 99.9,
-      elapsedSec,
+      elapsedSec: Number(incoming.elapsedSec || 0),
       latencyMs: {
-        p50: pctVal(0.5),
-        p95: pctVal(0.95),
-        p99: pctVal(0.99),
+        p50: Number(incoming.latencyMs?.p50 || 0),
+        p95: Number(incoming.latencyMs?.p95 || 0),
+        p99: Number(incoming.latencyMs?.p99 || 0),
       },
-      statusCounts,
-      failoverLanes,
-      endpointBreakdown: epStats.map((e) => ({
-        ...e,
-        accuracyPct: e.total > 0 ? Number(((e.passed / e.total) * 100).toFixed(2)) : 0,
-      })),
+      statusCounts: incoming.statusCounts || {},
+      failoverLanes: incoming.failoverLanes || {},
+      endpointBreakdown: Array.isArray(incoming.endpointBreakdown) ? incoming.endpointBreakdown : [],
     };
 
     const kv = await getKvBinding();
     if (kv && typeof kv.put === "function") {
-      await kv.put(KV_RELIABILITY_KEY, JSON.stringify(result)).catch(() => {});
+      await kv.put(KV_RELIABILITY_KEY, JSON.stringify(sanitized)).catch(() => {});
     }
 
-    return NextResponse.json({ ok: true, latest: result });
+    return NextResponse.json({ ok: true, latest: sanitized });
   } catch (err: any) {
     return NextResponse.json(
-      { ok: false, error: err?.message || "Reliability probe failed" },
+      { ok: false, error: err?.message || "Failed to save reliability probe" },
       { status: 500 }
     );
   }

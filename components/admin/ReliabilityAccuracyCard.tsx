@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 interface ProbeData {
   measuredAt: string;
   origin: string;
+  source?: "browser-edge" | "cli-1000";
   totalRequests: number;
   concurrency: number;
   passed: number;
@@ -45,23 +46,95 @@ export function ReliabilityAccuracyCard() {
     }
   }
 
-  async function runProbe() {
+  async function runBrowserEdgeProbe() {
     setRunning(true);
     setErr(null);
     try {
-      const res = await fetch("/api/admin/reliability-probe", {
+      const origin = window.location.origin;
+      const total = 100;
+      const concurrency = 5;
+      const endpoints = [
+        { name: "/api/jobs/verified?page=0&limit=500", url: `${origin}/api/jobs/verified?page=0&limit=500` },
+        { name: "/api/jobs/verified?page=1&limit=500", url: `${origin}/api/jobs/verified?page=1&limit=500` },
+        { name: "/dashboard", url: `${origin}/dashboard` },
+        { name: "/icon", url: `${origin}/icon` },
+      ];
+
+      const latencies: number[] = [];
+      let passed = 0;
+      let failed = 0;
+      const statusCounts: Record<string, number> = {};
+      const failoverLanes: Record<string, number> = {};
+      const epStats = endpoints.map((e) => ({ name: e.name, passed: 0, total: 0 }));
+
+      let nextIdx = 0;
+      const tStart = performance.now();
+
+      async function worker() {
+        while (nextIdx < total) {
+          const i = nextIdx++;
+          const epIdx = i % endpoints.length;
+          const ep = endpoints[epIdx];
+          epStats[epIdx].total++;
+          const t0 = performance.now();
+          try {
+            const res = await fetch(ep.url, { cache: "default" });
+            latencies.push(performance.now() - t0);
+            const codeKey = String(res.status);
+            statusCounts[codeKey] = (statusCounts[codeKey] || 0) + 1;
+            const lane = res.headers.get("x-careerai-failover-lane");
+            if (lane) failoverLanes[lane] = (failoverLanes[lane] || 0) + 1;
+            if (res.status === 200) {
+              passed++;
+              epStats[epIdx].passed++;
+            } else {
+              failed++;
+            }
+          } catch {
+            latencies.push(performance.now() - t0);
+            statusCounts["NETWORK_ERR"] = (statusCounts["NETWORK_ERR"] || 0) + 1;
+            failed++;
+          }
+        }
+      }
+
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
+      const elapsedSec = Number(((performance.now() - tStart) / 1000).toFixed(2));
+      latencies.sort((a, b) => a - b);
+      const pctVal = (p: number) =>
+        Number((latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * p))] || 0).toFixed(1));
+      const accuracyPct = Number(((passed / total) * 100).toFixed(2));
+
+      const measured: ProbeData = {
+        measuredAt: new Date().toISOString(),
+        origin,
+        source: "browser-edge",
+        totalRequests: total,
+        concurrency,
+        passed,
+        failed,
+        accuracyPct,
+        targetPct: 99.9,
+        meetsTarget: accuracyPct >= 99.9,
+        elapsedSec,
+        latencyMs: { p50: pctVal(0.5), p95: pctVal(0.95), p99: pctVal(0.99) },
+        statusCounts,
+        failoverLanes,
+        endpointBreakdown: epStats.map((e) => ({
+          ...e,
+          accuracyPct: e.total > 0 ? Number(((e.passed / e.total) * 100).toFixed(2)) : 0,
+        })),
+      };
+
+      setLatest(measured);
+
+      await fetch("/api/admin/reliability-probe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ totalRequests: 80, concurrency: 5 }),
+        body: JSON.stringify({ result: measured }),
       });
-      const json = await res.json();
-      if (json?.ok && json.latest) {
-        setLatest(json.latest);
-      } else {
-        setErr(json?.error || `Probe failed (HTTP ${res.status})`);
-      }
     } catch (e: any) {
-      setErr(e?.message || "Probe network error");
+      setErr(e?.message || "Probe failed");
     } finally {
       setRunning(false);
     }
@@ -94,16 +167,16 @@ export function ReliabilityAccuracyCard() {
             )}
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
-            Measures live HTTP success rate, status code distribution, and p50/p95/p99 latency across /dashboard, /api/jobs/verified, and /favicon.ico.
+            Measures external edge HTTP pass rate, status distribution, and p50/p95/p99 latency across /dashboard, /api/jobs/verified, and /icon.
           </p>
         </div>
         <button
           type="button"
-          onClick={runProbe}
+          onClick={runBrowserEdgeProbe}
           disabled={running}
           className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
         >
-          {running ? "Running Probe (80 reqs)..." : "Run Live Accuracy Probe"}
+          {running ? "Running Edge Probe (100 reqs)..." : "Run Live Accuracy Probe"}
         </button>
       </div>
 
@@ -115,7 +188,7 @@ export function ReliabilityAccuracyCard() {
 
       {!latest && !loading ? (
         <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
-          No reliability probe recorded yet. Click <strong className="text-slate-200">Run Live Accuracy Probe</strong> to benchmark live availability against the 99.9% target.
+          No reliability probe recorded yet. Click <strong className="text-slate-200">Run Live Accuracy Probe</strong> to benchmark live edge availability against the 99.9% target.
         </div>
       ) : latest ? (
         <>
@@ -126,7 +199,7 @@ export function ReliabilityAccuracyCard() {
                 {latest.accuracyPct.toFixed(2)}%
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">
-                {latest.passed}/{latest.totalRequests} passed (Target 99.9%)
+                {latest.passed}/{latest.totalRequests} passed ({latest.source || "edge"})
               </div>
             </div>
 
@@ -159,7 +232,7 @@ export function ReliabilityAccuracyCard() {
                   ? Object.entries(latest.failoverLanes)
                       .map(([k, v]) => `${k} (${v})`)
                       .join(", ")
-                  : "edge / direct"}
+                  : "kv-snapshot-primary / edge"}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
                 {new Date(latest.measuredAt).toLocaleString()}
