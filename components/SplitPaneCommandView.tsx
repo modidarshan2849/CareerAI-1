@@ -562,6 +562,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             </button>
             <span className="font-mono text-xs font-bold text-emerald-300">{currentDetail.fit.score}% Match</span>
           </div>
+          <div className="flex-1 overflow-y-auto px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-4">
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <div className="space-y-1.5 border-b border-slate-200 pb-4">
