@@ -764,11 +764,11 @@ async function filterAndDedupeAgainstDb<T extends {
   try {
     const candidateUrls = Array.from(new Set(rows.map((r) => normalizeJobUrl(r.url || "")).filter(Boolean)));
     const candidateCompanies = Array.from(new Set(rows.map((r) => String(r.company || "").trim()).filter(Boolean)));
-    for (let i = 0; i < candidateUrls.length; i += 150) {
+    for (let i = 0; i < candidateUrls.length; i += 400) {
       const { data: byUrl } = await client
         .from("verified_jobs")
         .select("url, company, title")
-        .in("url", candidateUrls.slice(i, i + 150));
+        .in("url", candidateUrls.slice(i, i + 400));
       for (const r of byUrl || []) {
         const u = normalizeJobUrl(r.url || "");
         if (u) existingUrls.add(u);
@@ -1002,7 +1002,7 @@ export async function GET(req: NextRequest) {
   const syntheticReq = new NextRequest(req.url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ validateBatchSize: 8 }),
+    body: JSON.stringify({ validateBatchSize: 4 }),
   });
   return POST(syntheticReq);
 }
@@ -1030,7 +1030,7 @@ export async function POST(req: NextRequest) {
   const validateBatchSize =
     typeof body?.validateBatchSize === "number" && body.validateBatchSize > 0
       ? Math.min(500, Math.floor(body.validateBatchSize))
-      : 10;
+      : 4;
 
   const supabase = createServiceClient();
   const nowIso = new Date().toISOString();
@@ -1184,7 +1184,6 @@ export async function POST(req: NextRequest) {
     ? [requestedRole]
     : [
         linkedInQueries[trackIndex % linkedInQueries.length],
-        linkedInQueries[(trackIndex + 3) % linkedInQueries.length],
       ];
 
   const [synDirect, ghDirect, leverDirect, ashbyDirect, serperResults, liResults, usaResults] = await Promise.all([
@@ -1193,11 +1192,13 @@ export async function POST(req: NextRequest) {
     fetchLeverBoardsDirect(leverBoardsToQuery, requestedRole || undefined),
     fetchAshbyBoardsDirect(ashbyBoardsToQuery, requestedRole || undefined),
     Promise.all(
-      activeTrack.map((t) => fetchSerperBatch(t.label, t.fallback, t.q, t.rx, serperPage))
+      (bulkItSweep || requestedRole ? activeTrack : activeTrack.slice(0, 3)).map((t) =>
+        fetchSerperBatch(t.label, t.fallback, t.q, t.rx, serperPage)
+      )
     ).then((arr) => arr.flat()),
     Promise.all(
       liQueriesToRun.map((q) =>
-        fetchLinkedInGuest(q, requestedLocation, bulkItSweep ? 4 : 3, bulkItSweep ? 2592000 : 604800)
+        fetchLinkedInGuest(q, requestedLocation, bulkItSweep ? 4 : 2, bulkItSweep ? 2592000 : 604800)
       )
     ).then((arr) => arr.flat()),
     fetchUsajobsLive(requestedRole || usajobsKeywords[trackIndex], !requestedRole),
@@ -1216,11 +1217,11 @@ export async function POST(req: NextRequest) {
   const existingCompositeSet = new Set<string>();
   const candidateRawUrls = Array.from(new Set(candidates.map((c) => String(c.url || "").trim()).filter(Boolean)));
   const candidateCompanies = Array.from(new Set(candidates.map((c) => String(c.company || "").trim()).filter(Boolean)));
-  for (let i = 0; i < candidateRawUrls.length; i += 150) {
+  for (let i = 0; i < candidateRawUrls.length; i += 400) {
     const { data: urlBatch } = await supabase
       .from("verified_jobs")
       .select("url, company, title, location, req_id")
-      .in("url", candidateRawUrls.slice(i, i + 150));
+      .in("url", candidateRawUrls.slice(i, i + 400));
     for (const r of urlBatch || []) {
       const cUrl = canonicalizeJobUrl(r.url);
       if (cUrl && r.url && !canonicalToDbUrl.has(cUrl)) canonicalToDbUrl.set(cUrl, r.url);
@@ -1300,8 +1301,8 @@ export async function POST(req: NextRequest) {
   let insertedRows: any[] = [];
   let insertError: string | null = null;
   if (newRows.length > 0) {
-    for (let i = 0; i < newRows.length; i += 200) {
-      const chunk = newRows.slice(i, i + 200);
+    for (let i = 0; i < newRows.length; i += 400) {
+      const chunk = newRows.slice(i, i + 400);
       const { data: upserted, error } = await supabase
         .from("verified_jobs")
         .upsert(await filterAndDedupeAgainstDb(supabase, chunk), { onConflict: "url", ignoreDuplicates: true })
@@ -1325,11 +1326,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (matchedExistingUrls.length > 0) {
-    for (let i = 0; i < matchedExistingUrls.length; i += 200) {
+    for (let i = 0; i < matchedExistingUrls.length; i += 400) {
       await supabase
         .from("verified_jobs")
         .update({ last_verified_at: nowIso }).eq("is_active", true)
-        .in("url", matchedExistingUrls.slice(i, i + 200));
+        .in("url", matchedExistingUrls.slice(i, i + 400));
     }
   }
 
@@ -1363,20 +1364,20 @@ export async function POST(req: NextRequest) {
   }
 
   if (removedIds.length > 0) {
-    for (let i = 0; i < removedIds.length; i += 200) {
+    for (let i = 0; i < removedIds.length; i += 400) {
       await supabase
         .from("verified_jobs")
         .update({ is_active: false, last_verified_at: nowIso })
-        .in("id", removedIds.slice(i, i + 200));
+        .in("id", removedIds.slice(i, i + 400));
     }
   }
 
   if (verifiedIds.length > 0) {
-    for (let i = 0; i < verifiedIds.length; i += 200) {
+    for (let i = 0; i < verifiedIds.length; i += 400) {
       await supabase
         .from("verified_jobs")
         .update({ last_verified_at: nowIso })
-        .in("id", verifiedIds.slice(i, i + 200));
+        .in("id", verifiedIds.slice(i, i + 400));
     }
   }
 
