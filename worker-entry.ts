@@ -92,6 +92,16 @@ export default {
             text: `[CareerAI Cron Alert] Lane ${label} (${path}) failed: ${detail}`,
           }),
         });
+        const rawSweep = await kv.get("cron:lane:Sweep-Active").catch(() => null);
+        if (rawSweep) {
+          const parsedSweep = JSON.parse(rawSweep);
+          const lastMs = parsedSweep?.lastRunAt ? new Date(parsedSweep.lastRunAt).getTime() : 0;
+          const sweepStepMs = Math.max(5, Math.round((archConfig.sweepIntervalMin || 30) / 5) * 5) * 60_000;
+          if (!lastMs || Date.now() - lastMs > sweepStepMs + 5 * 60_000) {
+            console.log("[Auto-Heal] Triggering overdue recovery run for Sweep-Active lane...");
+            await runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m (Overdue-Heal)`);
+          }
+        }
       } catch {}
     };
 
