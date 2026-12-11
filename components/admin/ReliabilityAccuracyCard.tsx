@@ -1,0 +1,210 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+
+interface ProbeData {
+  measuredAt: string;
+  origin: string;
+  totalRequests: number;
+  concurrency: number;
+  passed: number;
+  failed: number;
+  accuracyPct: number;
+  targetPct: number;
+  meetsTarget: boolean;
+  elapsedSec: number;
+  latencyMs: { p50: number; p95: number; p99: number };
+  statusCounts: Record<string, number>;
+  failoverLanes: Record<string, number>;
+  endpointBreakdown: Array<{
+    name: string;
+    passed: number;
+    total: number;
+    accuracyPct: number;
+  }>;
+}
+
+export function ReliabilityAccuracyCard() {
+  const [latest, setLatest] = useState<ProbeData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function loadLatest() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/reliability-probe", { cache: "no-store" });
+      const json = await res.json();
+      if (json?.ok && json.latest) {
+        setLatest(json.latest);
+      }
+    } catch (e: any) {
+      setErr(e?.message || "Failed to load reliability telemetry");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function runProbe() {
+    setRunning(true);
+    setErr(null);
+    try {
+      const res = await fetch("/api/admin/reliability-probe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totalRequests: 80, concurrency: 5 }),
+      });
+      const json = await res.json();
+      if (json?.ok && json.latest) {
+        setLatest(json.latest);
+      } else {
+        setErr(json?.error || `Probe failed (HTTP ${res.status})`);
+      }
+    } catch (e: any) {
+      setErr(e?.message || "Probe network error");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  useEffect(() => {
+    loadLatest();
+  }, []);
+
+  const badgeOk = latest?.meetsTarget;
+
+  return (
+    <section className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-bold text-white">
+              Endpoint Availability &amp; Accuracy Benchmark (99.9% Target)
+            </h2>
+            {latest && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                  badgeOk
+                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+                    : "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                }`}
+              >
+                {badgeOk ? "MEETS >= 99.9% TARGET" : `BELOW 99.9% (${latest.accuracyPct.toFixed(2)}%)`}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Measures live HTTP success rate, status code distribution, and p50/p95/p99 latency across /dashboard, /api/jobs/verified, and /favicon.ico.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={runProbe}
+          disabled={running}
+          className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+        >
+          {running ? "Running Probe (80 reqs)..." : "Run Live Accuracy Probe"}
+        </button>
+      </div>
+
+      {err && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+          {err}
+        </div>
+      )}
+
+      {!latest && !loading ? (
+        <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
+          No reliability probe recorded yet. Click <strong className="text-slate-200">Run Live Accuracy Probe</strong> to benchmark live availability against the 99.9% target.
+        </div>
+      ) : latest ? (
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+              <div className="text-[11px] uppercase tracking-wide text-slate-400">Measured Accuracy</div>
+              <div className={`text-xl font-extrabold mt-1 ${badgeOk ? "text-emerald-400" : "text-amber-300"}`}>
+                {latest.accuracyPct.toFixed(2)}%
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                {latest.passed}/{latest.totalRequests} passed (Target 99.9%)
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+              <div className="text-[11px] uppercase tracking-wide text-slate-400">Latency (p50 / p95 / p99)</div>
+              <div className="text-sm font-bold text-white mt-1.5">
+                {latest.latencyMs.p50}ms / {latest.latencyMs.p95}ms / {latest.latencyMs.p99}ms
+              </div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                {latest.elapsedSec}s total (concurrency={latest.concurrency})
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+              <div className="text-[11px] uppercase tracking-wide text-slate-400">HTTP Status Counts</div>
+              <div className="text-xs font-mono text-slate-200 mt-1.5">
+                {Object.entries(latest.statusCounts)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(" • ")}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                Failed: {latest.failed}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+              <div className="text-[11px] uppercase tracking-wide text-slate-400">Active Failover Lane</div>
+              <div className="text-xs font-mono text-indigo-300 mt-1.5">
+                {Object.keys(latest.failoverLanes).length > 0
+                  ? Object.entries(latest.failoverLanes)
+                      .map(([k, v]) => `${k} (${v})`)
+                      .join(", ")
+                  : "edge / direct"}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                {new Date(latest.measuredAt).toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          {Array.isArray(latest.endpointBreakdown) && latest.endpointBreakdown.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-400">
+                    <th className="py-2 pr-4 font-semibold">Endpoint</th>
+                    <th className="py-2 pr-4 font-semibold">Passed</th>
+                    <th className="py-2 pr-4 font-semibold">Accuracy</th>
+                    <th className="py-2 font-semibold">SLA Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {latest.endpointBreakdown.map((ep) => (
+                    <tr key={ep.name}>
+                      <td className="py-2 pr-4 font-mono text-slate-200">{ep.name}</td>
+                      <td className="py-2 pr-4 text-slate-300">
+                        {ep.passed}/{ep.total}
+                      </td>
+                      <td className="py-2 pr-4 font-semibold text-white">{ep.accuracyPct.toFixed(2)}%</td>
+                      <td className="py-2">
+                        <span
+                          className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                            ep.accuracyPct >= 99.9
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "bg-amber-500/15 text-amber-300"
+                          }`}
+                        >
+                          {ep.accuracyPct >= 99.9 ? "PASS" : "WARN"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}

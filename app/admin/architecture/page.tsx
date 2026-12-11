@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { ReliabilityAccuracyCard } from "@/components/admin/ReliabilityAccuracyCard";
 import type {
   ArchitectureScheduleConfig,
   ConfigRecommendation,
@@ -203,6 +204,8 @@ export default function AdminArchitecturePage() {
           </button>
         </div>
       </div>
+
+      <ReliabilityAccuracyCard />
 
       {banner && (
         <div className="p-3 rounded-lg bg-slate-900 border border-indigo-500/40 text-sm text-indigo-200">

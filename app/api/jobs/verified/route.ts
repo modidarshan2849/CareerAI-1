@@ -77,7 +77,8 @@ export async function GET(req: NextRequest) {
       const slicedSnap = filteredSnap.slice(from, from + limitParam);
       return NextResponse.json(slicedSnap, {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
+        "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
           "x-careerai-failover-lane": `${snapFirst.lane}-primary`,
           "x-careerai-supabase-lane": laneMode,
           "x-careerai-total": String(filteredSnap.length),
@@ -176,7 +177,8 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json(safeRows, {
     headers: {
-      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+      "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
+        "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
       "x-careerai-failover-lane": laneMode === "lane-x" ? "supabase-lane-x" : "supabase-primary",
       "x-careerai-total": String(safeRows.length),
     },
@@ -190,7 +192,8 @@ export async function GET(req: NextRequest) {
       const sliced = snap.jobs.slice(from, from + limitParam);
       return NextResponse.json(sliced, {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
+        "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
           "x-careerai-failover-lane": String(snap.lane || "kv") + "-guard-fallback",
           "x-careerai-total": String(snap.jobs.length),
         },

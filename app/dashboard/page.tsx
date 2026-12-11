@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import EnterpriseJobsDashboard, { JobRecord } from "@/components/EnterpriseJobsDashboard";
 import { isSupabaseReadEnabled, resolveEffectiveSupabaseLaneMode, readJobsFailoverSnapshot, recordSupabaseCatalogRead } from "@/lib/jobsFailoverLane";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 const FAST_COLUMNS = [
   "id",
