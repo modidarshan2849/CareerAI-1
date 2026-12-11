@@ -1,7 +1,7 @@
 import React from "react";
 import { createClient } from "@supabase/supabase-js";
 import EnterpriseJobsDashboard, { JobRecord } from "@/components/EnterpriseJobsDashboard";
-import { isSupabaseReadEnabled, readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
+import { isSupabaseReadEnabled, resolveEffectiveSupabaseLaneMode, readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 
@@ -45,10 +45,11 @@ export default async function DashboardPage() {
 
   let initialJobs: JobRecord[] = [];
 
-  if (!isSupabaseReadEnabled()) {
+  const effectiveLaneMode = await resolveEffectiveSupabaseLaneMode();
+  if (effectiveLaneMode === "off") {
     const snap = await readJobsFailoverSnapshot();
     const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 3000);
+    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 600);
   } else if (supabaseUrl && supabaseKey) {
     try {
       const supabase = createClient(supabaseUrl, supabaseKey, {
@@ -88,13 +89,13 @@ export default async function DashboardPage() {
       } else {
         const snap = await readJobsFailoverSnapshot();
         const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 3000);
+        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 600);
       }
     } catch (err) {
       console.error("Dashboard SSR query failed:", err);
       const snap = await readJobsFailoverSnapshot();
       const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 3000);
+      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 600);
     }
   }
 

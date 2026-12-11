@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 const SNAPSHOT_CACHE_URL = "https://careerai.internal/__internal_jobs_snapshot_v1";
 const KV_SNAPSHOT_KEY = "careerai:jobs_snapshot_v1";
+export const KV_DELTA_BUFFER_KEY = "careerai:jobs_delta_buffer_v1";
 const KV_WRITE_COOLDOWN_MS = 5000;
 let lastKvWriteAtMs = 0;
 
@@ -39,6 +40,27 @@ export function isSupabaseReadEnabled(): boolean {
   return getSupabaseLaneMode() !== "off";
 }
 
+export async function resolveEffectiveSupabaseLaneMode(): Promise<SupabaseLaneMode> {
+  const disabledFlag = String(process.env.DISABLE_SUPABASE_READS || "").trim().toLowerCase();
+  if (disabledFlag === "true" || disabledFlag === "1" || disabledFlag === "yes") {
+    return "off";
+  }
+  try {
+    const kv = await getKvBinding();
+    if (kv) {
+      const rawCfg = await kv.get("ops:architecture:config_v1").catch(() => null);
+      if (rawCfg) {
+        const parsed = JSON.parse(rawCfg);
+        const mode = String(parsed?.supabaseReadMode || "").trim().toLowerCase();
+        if (mode === "off" || mode === "disabled" || mode === "none") return "off";
+        if (mode === "primary" || mode === "lane-1") return "primary";
+        if (mode === "lane-x") return "lane-x";
+      }
+    }
+  } catch {}
+  return getSupabaseLaneMode();
+}
+
 function getDefaultCache(): Cache | null {
   try {
     const c = (globalThis as any)?.caches?.default;
@@ -66,9 +88,9 @@ async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise
   return null;
 }
 
-export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unknown>>, explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null): Promise<void> {
-  if (!Array.isArray(jobs) || jobs.length === 0) return;
-  const capped = jobs.slice(0, 3000);
+export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unknown>>, explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null): Promise<number> {
+  if (!Array.isArray(jobs) || jobs.length === 0) return 0;
+  const capped = jobs.slice(0, 20000);
   const savedAt = new Date().toISOString();
   const payload: FailoverSnapshotPayload = { savedAt, jobs: capped };
   const serialized = JSON.stringify(payload);
@@ -84,13 +106,13 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
     } catch {}
   }
   const nowMs = Date.now();
-  if (nowMs - lastKvWriteAtMs < KV_WRITE_COOLDOWN_MS) return;
+  if (nowMs - lastKvWriteAtMs < KV_WRITE_COOLDOWN_MS) return 0;
   const kv = explicitKv || (await getKvBinding());
   if (kv) {
     try {
       lastKvWriteAtMs = nowMs;
-      const shardSize = 1000;
-      const shardCount = Math.min(3, Math.ceil(capped.length / shardSize));
+      const shardSize = 2500;
+      const shardCount = Math.min(10, Math.ceil(capped.length / shardSize));
       const writes: Promise<void>[] = [];
       for (let i = 0; i < shardCount; i++) {
         const slice = capped.slice(i * shardSize, (i + 1) * shardSize);
@@ -98,7 +120,39 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
         writes.push(kv.put(key, JSON.stringify({ savedAt, jobs: slice }), { expirationTtl: 86400 * 7 }));
       }
       await Promise.all(writes);
+      return writes.length;
     } catch {}
+  }
+  return 0;
+}
+
+export async function appendJobsToDeltaBuffer(
+  newJobs: Array<Record<string, unknown>>,
+  explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null
+): Promise<number> {
+  if (!Array.isArray(newJobs) || newJobs.length === 0) return 0;
+  const kv = explicitKv || (await getKvBinding());
+  if (!kv) return 0;
+  try {
+    const existing = await kv.get(KV_DELTA_BUFFER_KEY, "json").catch(() => null);
+    const prevJobs: Array<Record<string, unknown>> = Array.isArray(existing?.jobs) ? existing.jobs : [];
+    const seen = new Set<string>();
+    const merged: Array<Record<string, unknown>> = [];
+    for (const row of [...newJobs, ...prevJobs]) {
+      const k = String(row?.id ?? row?.url ?? row?.req_id ?? "").trim();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      merged.push(row);
+      if (merged.length >= 1500) break;
+    }
+    await kv.put(
+      KV_DELTA_BUFFER_KEY,
+      JSON.stringify({ savedAt: new Date().toISOString(), jobs: merged }),
+      { expirationTtl: 86400 * 2 }
+    );
+    return 1;
+  } catch {
+    return 0;
   }
 }
 
@@ -106,16 +160,26 @@ export async function readJobsFailoverSnapshot(explicitKv?: { get: (...args: any
   const kv = explicitKv || (await getKvBinding());
   if (kv) {
     try {
-      const [s0, s1, s2] = await Promise.all([
-        kv.get(KV_SNAPSHOT_KEY, "json"),
-        kv.get(`${KV_SNAPSHOT_KEY}:shard_1`, "json").catch(() => null),
-        kv.get(`${KV_SNAPSHOT_KEY}:shard_2`, "json").catch(() => null),
-      ]);
-      const merged = [
-        ...(Array.isArray(s0?.jobs) ? s0.jobs : []),
-        ...(Array.isArray(s1?.jobs) ? s1.jobs : []),
-        ...(Array.isArray(s2?.jobs) ? s2.jobs : []),
+      const shardKeys = [
+        KV_DELTA_BUFFER_KEY,
+        KV_SNAPSHOT_KEY,
+        ...Array.from({ length: 9 }, (_, i) => `${KV_SNAPSHOT_KEY}:shard_${i + 1}`),
       ];
+      const shards = await Promise.all(
+        shardKeys.map((k, idx) =>
+          idx === 1 ? kv.get(k, "json") : kv.get(k, "json").catch(() => null)
+        )
+      );
+      const s0 = shards[1] || shards[0];
+      const rawMerged = shards.flatMap((s: any) => (Array.isArray(s?.jobs) ? s.jobs : []));
+      const seenKeys = new Set<string>();
+      const merged: Array<Record<string, unknown>> = [];
+      for (const row of rawMerged) {
+        const k = String(row?.id ?? row?.url ?? row?.req_id ?? "").trim();
+        if (k && seenKeys.has(k)) continue;
+        if (k) seenKeys.add(k);
+        merged.push(row);
+      }
       if (merged.length > 0) {
         return { jobs: merged, lane: "kv-snapshot", savedAt: s0?.savedAt || null };
       }

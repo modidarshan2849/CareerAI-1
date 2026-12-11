@@ -1,0 +1,501 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import type {
+  ArchitectureScheduleConfig,
+  ConfigRecommendation,
+  KvDailyUsageStats,
+} from "@/lib/architectureConfig";
+
+interface ArchResponse {
+  ok: boolean;
+  kvBound: boolean;
+  config: ArchitectureScheduleConfig;
+  stats: KvDailyUsageStats;
+  recommendation: ConfigRecommendation;
+  laneSnapshots: Record<string, any>;
+  utcNow: string;
+}
+
+const FAILOVER_MATRIX = [
+  {
+    subsystem: "Job Catalog Read (/api/jobs/verified)",
+    primary: "Cloudflare Workers KV (JOBS_FAILOVER_KV shards 0..4)",
+    fallback: "Supabase Postgres (verified_jobs via service role)",
+    emergency: "Browser localStorage + SSR initialJobs",
+    laneKey: "Snapshot-Refresh",
+  },
+  {
+    subsystem: "Job Discovery & Ingestion",
+    primary: "ATS-Portfolio (/api/jobs/sync-portfolio — Greenhouse/Lever/Ashby)",
+    fallback: "Live-Discovery (/api/jobs/live-sync — Serper web tracks)",
+    emergency: "Manual Refresh & Sync Jobs on /dashboard",
+    laneKey: "ATS-Portfolio",
+  },
+  {
+    subsystem: "Description & Salary Hydration",
+    primary: "Known ATS JSON APIs (hydrateFromKnownApis)",
+    fallback: "HTML Posting Scraper (/api/jobs/hydrate-descriptions)",
+    emergency: "On-Click Single-Job Hydration",
+    laneKey: "Hydrate-Descriptions",
+  },
+  {
+    subsystem: "Link & Expiry Hygiene",
+    primary: "Sweep-Active (/api/jobs/sweep-active)",
+    fallback: "Auto-Heal-26-Gates (/api/admin/heal-gates)",
+    emergency: "Hygiene-Alerts (/api/cron/sync-jobs)",
+    laneKey: "Auto-Heal-26-Gates",
+  },
+  {
+    subsystem: "Telemetry & Schedule Config",
+    primary: "Consolidated KV Key (ops:architecture:* + cron:lane:*)",
+    fallback: "Supabase api_usage_logs",
+    emergency: "In-memory defaults (graceful 429 skip)",
+    laneKey: "Hygiene-Alerts",
+  },
+];
+
+const PLATFORM_QUOTAS = [
+  {
+    platform: "Cloudflare Workers (Requests)",
+    freeLimit: "100,000 / day",
+    paidRate: "$5/mo (10M/mo, +$0.30/M)",
+    freeCapacity: "~15,000–25,000 visits/day",
+    cost5kDau: "$5.00 / mo (bundle)",
+  },
+  {
+    platform: "Cloudflare Workers (CPU Time)",
+    freeLimit: "10 ms CPU / request",
+    paidRate: "Included in $5/mo (30M CPU-ms, +$0.02/M)",
+    freeCapacity: "~2,000–5,000 DAU (pre-built KV)",
+    cost5kDau: "Included",
+  },
+  {
+    platform: "Cloudflare KV (Writes / put)",
+    freeLimit: "1,000 / day (resets 00:00 UTC)",
+    paidRate: "Included in $5/mo (1M/mo, +$5.00/M)",
+    freeCapacity: "Cron-driven (~250 puts/day throttled)",
+    cost5kDau: "Included",
+  },
+  {
+    platform: "Cloudflare KV (Reads / get)",
+    freeLimit: "100,000 / day; 1 GB storage",
+    paidRate: "Included in $5/mo (10M/mo, +$0.50/M)",
+    freeCapacity: "~20,000–30,000 DAU",
+    cost5kDau: "Included",
+  },
+  {
+    platform: "Supabase (Postgres + Auth)",
+    freeLimit: "50K MAU; 500 MB DB; 5 GB egress",
+    paidRate: "$25/mo Pro (100K MAU, 8 GB DB, 250 GB egress)",
+    freeCapacity: "~2,500–5,000 MAU",
+    cost5kDau: "$25.00 / mo",
+  },
+  {
+    platform: "GitHub (Actions & Repo)",
+    freeLimit: "2,000 min/mo (private)",
+    paidRate: "$4/user/mo Team (3,000 min/mo)",
+    freeCapacity: "CI/CD only (0 min on local wrangler deploy)",
+    cost5kDau: "$0.00 – $4.00 / mo",
+  },
+];
+
+function estimateLocalPuts(cfg: ArchitectureScheduleConfig): number {
+  const perDay = (m: number) => Math.floor(1440 / Math.max(5, m));
+  return (
+    perDay(cfg.snapshotIntervalMin) * 6 +
+    perDay(cfg.autoHealIntervalMin) +
+    perDay(cfg.liveDiscoveryIntervalMin) +
+    perDay(cfg.atsPortfolioIntervalMin) +
+    perDay(cfg.hydrateIntervalMin) +
+    perDay(cfg.hygieneIntervalMin) +
+    perDay(cfg.sweepIntervalMin) +
+    2
+  );
+}
+
+export default function AdminArchitecturePage() {
+  const [data, setData] = useState<ArchResponse | null>(null);
+  const [draft, setDraft] = useState<ArchitectureScheduleConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/architecture", { cache: "no-store" });
+      const json = await res.json();
+      if (json?.ok) {
+        setData(json);
+        setDraft(json.config);
+      } else {
+        setBanner(`Error loading architecture data: ${json?.error || res.status}`);
+      }
+    } catch (e: any) {
+      setBanner(`Network error: ${e?.message || e}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const saveConfig = async (cfgToSave: ArchitectureScheduleConfig) => {
+    setSaving(true);
+    setBanner(null);
+    try {
+      const res = await fetch("/api/admin/architecture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cfgToSave),
+      });
+      const json = await res.json();
+      if (json?.ok) {
+        setBanner("Schedule configuration saved to KV. Active on next 5-minute cron tick.");
+        await loadData();
+      } else {
+        setBanner(`Save failed: ${json?.error || res.status}`);
+      }
+    } catch (e: any) {
+      setBanner(`Save error: ${e?.message || e}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading && !data) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 p-8">
+        <p className="text-slate-400">Loading CareerAI Architecture & Quota Command Center...</p>
+      </div>
+    );
+  }
+
+  const stats = data?.stats;
+  const rec = data?.recommendation;
+  const limit = draft?.dailyKvPutLimit || 1000;
+  const todayPct = Math.min(100, Math.round(((stats?.todayPuts || 0) / limit) * 100));
+  const yestPct = Math.min(100, Math.round(((stats?.yesterdayPuts || 0) / limit) * 100));
+  const draftProjected = draft ? estimateLocalPuts(draft) : 0;
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">CareerAI Architecture &amp; Quota Command Center</h1>
+          <p className="text-sm text-slate-400">
+            Multi-lane failover visibility, Today vs. Yesterday (UTC) KV write tracking, and live schedule controls.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <Link href="/admin" className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700">Admin Home</Link>
+          <Link href="/admin/telemetry" className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700">Telemetry</Link>
+          <Link href="/admin/tasks" className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700">Ops Tasks</Link>
+          <button
+            onClick={loadData}
+            className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 font-medium"
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {banner && (
+        <div className="p-3 rounded-lg bg-slate-900 border border-indigo-500/40 text-sm text-indigo-200">
+          {banner}
+        </div>
+      )}
+
+      {/* Auto-Advisor Banner */}
+      {rec && (
+        <div
+          className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-4 ${
+            rec.status === "critical"
+              ? "bg-red-950/40 border-red-500/50"
+              : rec.status === "warning"
+              ? "bg-amber-950/40 border-amber-500/50"
+              : "bg-emerald-950/30 border-emerald-500/40"
+          }`}
+        >
+          <div>
+            <div className="text-xs uppercase tracking-wider font-semibold opacity-80">
+              Auto-Advisor Status: {rec.status.toUpperCase()}
+            </div>
+            <p className="text-sm mt-1">{rec.reason}</p>
+          </div>
+          {rec.suggestedConfig && (
+            <button
+              disabled={saving}
+              onClick={() => saveConfig(rec.suggestedConfig!)}
+              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-sm font-semibold"
+            >
+              {saving ? "Applying..." : `Apply Suggested Config (~${rec.suggestedDailyPuts} puts/day)`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Today vs Yesterday KV Usage */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
+          <div className="flex justify-between items-center">
+            <h2 className="font-semibold">Today&apos;s KV Writes ({stats?.todayDateUtc || "UTC"})</h2>
+            <span className="text-sm font-mono">
+              {stats?.todayPuts || 0} / {limit} ({todayPct}%)
+            </span>
+          </div>
+          <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className={`h-full ${todayPct >= 85 ? "bg-red-500" : todayPct >= 65 ? "bg-amber-500" : "bg-emerald-500"}`}
+              style={{ width: `${todayPct}%` }}
+            />
+          </div>
+          <div className="text-xs text-slate-400 flex flex-wrap gap-2">
+            {Object.entries(stats?.todayByLane || {}).length === 0 ? (
+              <span>No tracked KV writes yet today (resets 00:00 UTC).</span>
+            ) : (
+              Object.entries(stats?.todayByLane || {}).map(([lane, count]) => (
+                <span key={lane} className="px-2 py-0.5 rounded bg-slate-800 font-mono">
+                  {lane}: {count}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
+          <div className="flex justify-between items-center">
+            <h2 className="font-semibold">Yesterday&apos;s KV Writes ({stats?.yesterdayDateUtc || "UTC"})</h2>
+            <span className="text-sm font-mono">
+              {stats?.yesterdayPuts || 0} / {limit} ({yestPct}%)
+            </span>
+          </div>
+          <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className={`h-full ${yestPct >= 85 ? "bg-red-500" : yestPct >= 65 ? "bg-amber-500" : "bg-sky-500"}`}
+              style={{ width: `${yestPct}%` }}
+            />
+          </div>
+          <div className="text-xs text-slate-400 flex flex-wrap gap-2">
+            {Object.entries(stats?.yesterdayByLane || {}).length === 0 ? (
+              <span>No recorded writes for previous UTC day.</span>
+            ) : (
+              Object.entries(stats?.yesterdayByLane || {}).map(([lane, count]) => (
+                <span key={lane} className="px-2 py-0.5 rounded bg-slate-800 font-mono">
+                  {lane}: {count}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Live Supabase Catalog Reads Toggle (Lane-X vs KV-Only) */}
+      {draft && (
+        <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1 max-w-2xl">
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-semibold text-base">Supabase Catalog Reads</h2>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                  (draft.supabaseReadMode || "lane-x") !== "off"
+                    ? "bg-emerald-950 text-emerald-300 border border-emerald-500/40"
+                    : "bg-slate-800 text-slate-300 border border-slate-700"
+                }`}
+              >
+                {(draft.supabaseReadMode || "lane-x") === "off"
+                  ? "OFF (KV-Only Failover)"
+                  : (draft.supabaseReadMode || "lane-x") === "primary"
+                  ? "ON (Primary)"
+                  : "ON (Lane-X Recommended)"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400">
+              In <strong>Lane-X</strong> mode, <code>/dashboard</code> SSR queries Supabase Postgres directly for the newest jobs while <code>/api/jobs/verified</code> serves KV shards + delta buffer first to stay safely within Supabase&apos;s 5 GB Free egress limit. Toggle anytime without redeploying.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                const currentlyOn = (draft.supabaseReadMode || "lane-x") !== "off";
+                const nextMode = currentlyOn ? "off" : "lane-x";
+                const updated = { ...draft, supabaseReadMode: nextMode as "lane-x" | "off" };
+                setDraft(updated);
+                saveConfig(updated);
+              }}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-50 ${
+                (draft.supabaseReadMode || "lane-x") !== "off"
+                  ? "bg-amber-600 hover:bg-amber-500 text-white"
+                  : "bg-emerald-600 hover:bg-emerald-500 text-white"
+              }`}
+            >
+              {saving
+                ? "Updating..."
+                : (draft.supabaseReadMode || "lane-x") !== "off"
+                ? "Turn Off (Switch to KV-Only)"
+                : "Turn On (Enable Lane-X)"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Editable Schedule Configuration */}
+      {draft && (
+        <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-lg">Live Cron Schedule &amp; Quota Guard Configuration</h2>
+              <p className="text-xs text-slate-400">
+                Projected daily KV writes with current settings:{" "}
+                <strong className={draftProjected > draft.dailyKvPutSoftCap ? "text-red-400" : "text-emerald-400"}>
+                  ~{draftProjected} puts/day
+                </strong>{" "}
+                (Soft cap: {draft.dailyKvPutSoftCap} / Limit: {draft.dailyKvPutLimit})
+              </p>
+            </div>
+            <button
+              disabled={saving}
+              onClick={() => saveConfig(draft)}
+              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-semibold"
+            >
+              {saving ? "Saving..." : "Save Schedule"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <label className="space-y-1">
+              <span className="text-slate-400 block">Cloudflare Plan Tier</span>
+              <select
+                value={draft.planTier}
+                onChange={(e) => {
+                  const tier = e.target.value === "paid" ? "paid" : "free";
+                  setDraft({
+                    ...draft,
+                    planTier: tier,
+                    dailyKvPutLimit: tier === "paid" ? 33000 : 1000,
+                    dailyKvPutSoftCap: tier === "paid" ? 30000 : 850,
+                  });
+                }}
+                className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2"
+              >
+                <option value="free">Free ($0/mo — 1,000 puts/day)</option>
+                <option value="paid">Workers Paid ($5/mo — ~33k puts/day)</option>
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-slate-400 block">Daily KV Put Soft Cap</span>
+              <input
+                type="number"
+                value={draft.dailyKvPutSoftCap}
+                onChange={(e) => setDraft({ ...draft, dailyKvPutSoftCap: Number(e.target.value) || 850 })}
+                className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2"
+              />
+            </label>
+
+            {(
+              [
+                ["snapshotIntervalMin", "Snapshot-Refresh (min)"],
+                ["autoHealIntervalMin", "Auto-Heal-26-Gates (min)"],
+                ["liveDiscoveryIntervalMin", "Live-Discovery (min)"],
+                ["atsPortfolioIntervalMin", "ATS-Portfolio (min)"],
+                ["hydrateIntervalMin", "Hydrate-Descriptions (min)"],
+                ["hygieneIntervalMin", "Hygiene-Alerts (min)"],
+                ["sweepIntervalMin", "Sweep-Active (min)"],
+              ] as Array<[keyof ArchitectureScheduleConfig, string]>
+            ).map(([key, label]) => (
+              <label key={key} className="space-y-1">
+                <span className="text-slate-400 block">{label}</span>
+                <select
+                  value={Number(draft[key])}
+                  onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
+                  className="w-full rounded bg-slate-950 border border-slate-700 px-3 py-2"
+                >
+                  {[5, 10, 15, 30, 60, 120, 180].map((m) => (
+                    <option key={m} value={m}>Every {m}m</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Lane Failover Matrix */}
+      <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-3 overflow-x-auto">
+        <h2 className="font-semibold text-lg">Multi-Lane Failover Architecture</h2>
+        <table className="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-slate-400">
+              <th className="py-2 pr-4">Subsystem</th>
+              <th className="py-2 pr-4">Lane 1 (Primary)</th>
+              <th className="py-2 pr-4">Lane 2 (Fallback)</th>
+              <th className="py-2 pr-4">Lane 3 (Emergency)</th>
+              <th className="py-2">Live Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {FAILOVER_MATRIX.map((row) => {
+              const snap = data?.laneSnapshots?.[row.laneKey];
+              const ok = snap ? snap.ok !== false : null;
+              return (
+                <tr key={row.subsystem}>
+                  <td className="py-2.5 pr-4 font-medium">{row.subsystem}</td>
+                  <td className="py-2.5 pr-4 text-slate-300">{row.primary}</td>
+                  <td className="py-2.5 pr-4 text-slate-300">{row.fallback}</td>
+                  <td className="py-2.5 pr-4 text-slate-400">{row.emergency}</td>
+                  <td className="py-2.5">
+                    {ok === null ? (
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-xs">No data</span>
+                    ) : ok ? (
+                      <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 text-xs">
+                        Healthy ({snap?.status || 200})
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded bg-red-950 text-red-300 text-xs">
+                        Error ({snap?.status || 500})
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Platform Quotas & 5,000 DAU Cost Table */}
+      <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-3 overflow-x-auto">
+        <h2 className="font-semibold text-lg">Platform Free Limits, Overages &amp; 5,000 DAU Sustainability</h2>
+        <table className="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-slate-400">
+              <th className="py-2 pr-4">Platform / Resource</th>
+              <th className="py-2 pr-4">Free Allowance</th>
+              <th className="py-2 pr-4">Paid Tier &amp; Overage Rate</th>
+              <th className="py-2 pr-4">Sustainable on Free</th>
+              <th className="py-2">Est. Cost at 5,000 DAU</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {PLATFORM_QUOTAS.map((q) => (
+              <tr key={q.platform}>
+                <td className="py-2.5 pr-4 font-medium">{q.platform}</td>
+                <td className="py-2.5 pr-4 text-slate-300">{q.freeLimit}</td>
+                <td className="py-2.5 pr-4 text-slate-300">{q.paidRate}</td>
+                <td className="py-2.5 pr-4 text-slate-400">{q.freeCapacity}</td>
+                <td className="py-2.5 font-mono text-emerald-300">{q.cost5kDau}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

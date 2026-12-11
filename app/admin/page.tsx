@@ -20,6 +20,7 @@ async function parseJsonSafe(res: Response): Promise<any> {
 export default function AdminCommandCenterPage() {
   const [autoGatingArmed, setAutoGatingArmed] = React.useState<boolean>(true);
   const [healingAllGates, setHealingAllGates] = useState<boolean>(false);
+  const [opsRedCount, setOpsRedCount] = useState<number>(0);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +122,21 @@ export default function AdminCommandCenterPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
+
+        {opsRedCount > 0 && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/50 bg-rose-950/80 px-4 py-3 text-rose-100 shadow-sm">
+            <div className="text-xs sm:text-sm font-medium">
+              <strong className="font-bold text-rose-300">{opsRedCount} Red Gate{opsRedCount > 1 ? "s" : ""}</strong> detected — immediate review needed.
+            </div>
+            <a
+              href="/admin/tasks"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-white hover:bg-rose-500"
+            >
+              Action Required → Review /admin/tasks
+            </a>
+          </div>
+        )}
+
       <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div>
@@ -139,6 +155,18 @@ export default function AdminCommandCenterPage() {
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:bg-slate-800"
             >
               ← Dashboard
+            </Link>
+            <Link
+              href="/admin/architecture"
+              className="rounded-lg border border-indigo-500/40 bg-indigo-950/60 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-900/70"
+            >
+              Architecture &amp; Quotas
+            </Link>
+            <Link
+              href="/admin/tasks"
+              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:bg-slate-800"
+            >
+              Ops Tasks
             </Link>
             <button
               type="button"

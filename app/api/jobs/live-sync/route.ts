@@ -1,3 +1,4 @@
+import { appendJobsToDeltaBuffer } from "@/lib/jobsFailoverLane";
 import { checkCronEgressBudget } from "@/lib/egressGuard";
 import { verifyJobLiveness } from "@/lib/livenessVerifier";
 import { isDirectJobLandingUrl, findDirectJobUrl } from "@/lib/jobValidator";
@@ -262,7 +263,7 @@ async function fetchGreenhouseBoardsDirect(
   await Promise.all(
     boards.map(async ({ slug, name }) => {
       try {
-        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`, {
+        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?pay_transparency=true`, {
           headers: { "User-Agent": UA, Accept: "application/json" },
           signal: AbortSignal.timeout(6500),
         });
@@ -1020,13 +1021,12 @@ export async function POST(req: NextRequest) {
   const supabase = createServiceClient();
   const nowIso = new Date().toISOString();
 
-  // v3.8.2: Harvest bounded batch from Company ATS Portfolio (LinkedIn-discovered + direct ATS boards)
-  try { await runPortfolioSync({ companiesLimit: 5, discoverFromJobs: true }); } catch {}
+  // Portfolio sync runs on its dedicated ATS-Portfolio cron lane to preserve Serper budget here
 
   const cycle = Math.floor(Date.now() / (10 * 60 * 1000));
   const trackIndex = cycle % 8;
   const serperPage =
-    typeof body?.page === "number" && body.page >= 1 ? Math.min(5, body.page) : (Math.floor(cycle / 8) % 4) + 1;
+    typeof body?.page === "number" && body.page >= 1 ? Math.min(5, body.page) : (Math.floor(cycle / 8) % 2) + 1;
 
   const titleTracks = [
     [
@@ -1284,6 +1284,16 @@ export async function POST(req: NextRequest) {
       }
       if (upserted) insertedRows.push(...upserted);
     }
+  }
+
+  if (insertedRows.length > 0) {
+    const byUrl = new Map(newRows.map((r: any) => [String(r?.url || "").trim(), r]));
+    const enrichedInserted = insertedRows.map((ins: any) => ({
+      ...(byUrl.get(String(ins?.url || "").trim()) || {}),
+      id: ins.id,
+      url: ins.url,
+    }));
+    await appendJobsToDeltaBuffer(enrichedInserted).catch(() => 0);
   }
 
   if (matchedExistingUrls.length > 0) {

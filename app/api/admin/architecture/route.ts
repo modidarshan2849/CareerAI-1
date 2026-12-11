@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  ArchitectureScheduleConfig,
+  buildConfigRecommendation,
+  DEFAULT_FREE_CONFIG,
+  emptyKvStats,
+  KV_ARCH_CONFIG_KEY,
+  KV_ARCH_STATS_KEY,
+  rollKvStatsDate,
+} from "@/lib/architectureConfig";
+
+export const dynamic = "force-dynamic";
+
+async function getKvBinding(): Promise<any | null> {
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const kv = (getCloudflareContext({ async: false })?.env as any)?.JOBS_FAILOVER_KV;
+    if (kv && typeof kv.get === "function") return kv;
+  } catch {}
+  const fallback = (globalThis as any)?.__env?.JOBS_FAILOVER_KV;
+  return fallback && typeof fallback.get === "function" ? fallback : null;
+}
+
+export async function GET() {
+  try {
+    const kv = await getKvBinding();
+    let config: ArchitectureScheduleConfig = { ...DEFAULT_FREE_CONFIG };
+    let stats = emptyKvStats();
+    const laneSnapshots: Record<string, any> = {};
+
+    if (kv) {
+      const [rawCfg, rawStats] = await Promise.all([
+        kv.get(KV_ARCH_CONFIG_KEY).catch(() => null),
+        kv.get(KV_ARCH_STATS_KEY).catch(() => null),
+      ]);
+      if (rawCfg) {
+        try { config = { ...DEFAULT_FREE_CONFIG, ...JSON.parse(rawCfg) }; } catch {}
+      }
+      if (rawStats) {
+        try { stats = rollKvStatsDate({ ...emptyKvStats(), ...JSON.parse(rawStats) }); } catch {}
+      }
+
+      const laneNames = [
+        "Snapshot-Refresh",
+        "Auto-Heal-26-Gates",
+        "ATS-Portfolio",
+        "Live-Discovery",
+        "Hydrate-Descriptions",
+        "Hygiene-Alerts",
+        "Sweep-Active",
+        "Daily-Digest",
+      ];
+      await Promise.all(
+        laneNames.map(async (lane) => {
+          const raw = await kv.get(`cron:lane:${lane}`).catch(() => null);
+          if (raw) {
+            try { laneSnapshots[lane] = JSON.parse(raw); } catch {}
+          }
+        })
+      );
+    }
+
+    const recommendation = buildConfigRecommendation(config, stats);
+    return NextResponse.json({
+      ok: true,
+      kvBound: Boolean(kv),
+      config,
+      stats,
+      recommendation,
+      laneSnapshots,
+      utcNow: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    return NextResponse.json({ ok: false, error: err?.message || "Failed to load architecture state" }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const kv = await getKvBinding();
+    if (!kv || typeof kv.put !== "function") {
+      return NextResponse.json({ ok: false, error: "JOBS_FAILOVER_KV binding unavailable" }, { status: 503 });
+    }
+
+    const clamp = (v: unknown, fallback: number, min = 5, max = 1440) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+    };
+
+    const planTier = body?.planTier === "paid" ? "paid" : "free";
+    const supabaseReadMode =
+      body?.supabaseReadMode === "off"
+        ? "off"
+        : body?.supabaseReadMode === "primary"
+        ? "primary"
+        : "lane-x";
+    const nextConfig: ArchitectureScheduleConfig = {
+      planTier,
+      supabaseReadMode,
+      dailyKvPutLimit: planTier === "paid" ? 33000 : 1000,
+      dailyKvPutSoftCap: clamp(body?.dailyKvPutSoftCap, planTier === "paid" ? 30000 : 850, 100, 33000),
+      snapshotIntervalMin: clamp(body?.snapshotIntervalMin, 60, 5, 360),
+      autoHealIntervalMin: clamp(body?.autoHealIntervalMin, 15, 5, 120),
+      liveDiscoveryIntervalMin: clamp(body?.liveDiscoveryIntervalMin, 30, 5, 240),
+      atsPortfolioIntervalMin: clamp(body?.atsPortfolioIntervalMin, 30, 5, 240),
+      hydrateIntervalMin: clamp(body?.hydrateIntervalMin, 60, 15, 360),
+      hygieneIntervalMin: clamp(body?.hygieneIntervalMin, 60, 15, 360),
+      sweepIntervalMin: clamp(body?.sweepIntervalMin, 60, 15, 360),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await kv.put(KV_ARCH_CONFIG_KEY, JSON.stringify(nextConfig));
+    return NextResponse.json({ ok: true, config: nextConfig });
+  } catch (err: any) {
+    return NextResponse.json({ ok: false, error: err?.message || "Failed to save architecture config" }, { status: 500 });
+  }
+}

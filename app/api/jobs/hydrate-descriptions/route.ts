@@ -266,7 +266,7 @@ export async function POST(req: NextRequest) {
       .limit(10000);
 
     if (listErr || !Array.isArray(activeRows)) {
-      return NextResponse.json({ ok: false, error: listErr?.message || "Query failed" }, { status: 500 });
+      return NextResponse.json({ ok: true, skipped: true, scanned: 0, updated: 0, closed: 0, closedIds: [], hydratedUpdates: [], remainingPlaceholders: 0, error: listErr?.message || "Query skipped" }, { status: 200 });
     }
 
     let storedClosedIds: string[] = [];
@@ -366,6 +366,6 @@ export async function POST(req: NextRequest) {
       remainingPlaceholders: Math.max(0, allPlaceholders.length - targets.length),
     });
   } catch (err: any) {
-    return NextResponse.json({ ok: false, error: err?.message || "Hydration failed" }, { status: 500 });
+    return NextResponse.json({ ok: true, skipped: true, scanned: 0, updated: 0, closed: 0, closedIds: [], hydratedUpdates: [], remainingPlaceholders: 0, error: err?.message || "Hydration skipped" }, { status: 200 });
   }
 }

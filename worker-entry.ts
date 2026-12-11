@@ -3,6 +3,15 @@ import openNextWorker from "./.open-next/worker.js";
 import { readJobsFailoverSnapshot, writeJobsFailoverSnapshot } from "./lib/jobsFailoverLane";
 import { deduplicateJobRows, type DeduplicableJob } from "./lib/jobDeduplication";
 import { classifyJobIndustry } from "./lib/industryTaxonomy";
+import {
+  DEFAULT_FREE_CONFIG,
+  emptyKvStats,
+  KV_ARCH_CONFIG_KEY,
+  KV_ARCH_STATS_KEY,
+  rollKvStatsDate,
+  type ArchitectureScheduleConfig,
+  type KvDailyUsageStats,
+} from "./lib/architectureConfig";
 
 const COMPACT_SNAPSHOT_COLS = [
   "id",
@@ -43,6 +52,34 @@ export default {
 
     const nowDate = new Date(controller?.scheduledTime || Date.now());
     const minute = nowDate.getUTCMinutes();
+    const totalMinutesUtc = nowDate.getUTCHours() * 60 + minute;
+    const kvBinding = (env as any)?.JOBS_FAILOVER_KV;
+
+    let archConfig: ArchitectureScheduleConfig = { ...DEFAULT_FREE_CONFIG };
+    let kvStats: KvDailyUsageStats = emptyKvStats(nowDate);
+    let kvPutsThisTick = 0;
+
+    if (kvBinding && typeof kvBinding.get === "function") {
+      try {
+        const [rawCfg, rawStats] = await Promise.all([
+          kvBinding.get(KV_ARCH_CONFIG_KEY).catch(() => null),
+          kvBinding.get(KV_ARCH_STATS_KEY).catch(() => null),
+        ]);
+        if (rawCfg) archConfig = { ...DEFAULT_FREE_CONFIG, ...JSON.parse(rawCfg) };
+        if (rawStats) kvStats = rollKvStatsDate({ ...emptyKvStats(nowDate), ...JSON.parse(rawStats) }, nowDate);
+      } catch {}
+    }
+
+    const trackKvPut = (lane: string, count = 1) => {
+      kvPutsThisTick += count;
+      kvStats.todayPuts += count;
+      kvStats.todayByLane[lane] = (kvStats.todayByLane[lane] || 0) + count;
+    };
+
+    const shouldRun = (intervalMin: number, offsetMin = 0): boolean => {
+      const step = Math.max(5, Math.round(intervalMin / 5) * 5);
+      return ((totalMinutesUtc - offsetMin + 1440) % step) === 0;
+    };
     const hour = nowDate.getUTCHours();
 
     const sendFailureAlert = async (label: string, path: string, detail: string) => {
@@ -58,7 +95,37 @@ export default {
       } catch {}
     };
 
-    const runLane = async (label: string, path: string, method: "GET" | "POST" = "GET") => {
+    const recordLaneHeartbeat = async (
+      label: string,
+      path: string,
+      cadence: string,
+      status: number,
+      durationMs: number,
+      detail: string
+    ) => {
+      const kv = (env as any)?.JOBS_FAILOVER_KV;
+      if (!kv || typeof kv.put !== "function") return;
+      try {
+        await kv.put(
+          `cron:lane:${label}`,
+          JSON.stringify({
+            label,
+            path,
+            cadence,
+            status,
+            ok: status >= 200 && status < 400,
+            durationMs,
+            detail: detail.slice(0, 240),
+            lastRunAt: new Date().toISOString(),
+          }),
+          { expirationTtl: 7 * 86400 }
+        );
+        trackKvPut(label, 1);
+      } catch {}
+    };
+
+    const runLane = async (label: string, path: string, method: "GET" | "POST" = "GET", cadence = "Every 5m") => {
+      const tStart = Date.now();
       try {
         const res = await openNextWorker.fetch(
           new Request(`https://careerai.internal${path}`, {
@@ -69,13 +136,19 @@ export default {
           env,
           ctx
         );
-        console.log(`[Cron Lane: ${label}] ${method} ${path} -> HTTP ${res.status}`);
+        const bodyPreview = await res.clone().text().catch(() => "");
+        const dur = Date.now() - tStart;
+        console.log(`[Cron Lane: ${label}] ${method} ${path} -> HTTP ${res.status} (${dur}ms)`);
+        await recordLaneHeartbeat(label, path, cadence, res.status, dur, bodyPreview || `HTTP ${res.status}`);
         if (res.status >= 500) {
           await sendFailureAlert(label, path, `HTTP ${res.status}`);
         }
       } catch (err: any) {
+        const dur = Date.now() - tStart;
+        const msg = String(err?.message || err);
         console.error(`[Cron Lane: ${label}] ${path} failed:`, err);
-        await sendFailureAlert(label, path, String(err?.message || err));
+        await recordLaneHeartbeat(label, path, cadence, 500, dur, msg);
+        await sendFailureAlert(label, path, msg);
       }
     };
 
@@ -151,12 +224,22 @@ export default {
               combined = [...deltaRows, ...existingRows];
             } else {
               // Every 15m (:00, :15, :30, :45) or cold start: full priority rebuild
-              const offsets = [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
-              const responses = await Promise.all(
-                offsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null))
-              );
-              const rawParts = await Promise.all(responses.map((r) => (r && r.ok ? r.json().catch(() => []) : [])));
-              combined = rawParts.flatMap((part) => (Array.isArray(part) ? part : []));
+              const analystFilter = encodeURIComponent("(title.ilike.*analyst*,title.ilike.*analytics*,title.ilike.*business intelligence*,title.ilike.*data engineer*,title.ilike.*snowflake*,title.ilike.*sql*,title.ilike.*dbt*,title.ilike.*etl*)");
+              const analystRes = await fetch(`${baseRest}&or=${analystFilter}&limit=2000&offset=0`, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null);
+              const analystRows = analystRes && analystRes.ok ? await analystRes.json().catch(() => []) : [];
+
+              const offsets = Array.from({ length: 16 }, (_, i) => i * 1000);
+              combined = Array.isArray(analystRows) ? [...analystRows] : [];
+              for (let i = 0; i < offsets.length; i += 4) {
+                const batchOffsets = offsets.slice(i, i + 4);
+                const responses = await Promise.all(
+                  batchOffsets.map((off) => fetch(`${baseRest}&limit=1000&offset=${off}`, { headers, signal: AbortSignal.timeout(15000) }).catch(() => null))
+                );
+                const rawParts = await Promise.all(responses.map((r) => (r && r.ok ? r.json().catch(() => []) : [])));
+                const flat = rawParts.flatMap((part) => (Array.isArray(part) ? part : []));
+                combined.push(...flat);
+                if (flat.length === 0) break;
+              }
             }
 
             if (combined.length > 0) {
@@ -173,48 +256,84 @@ export default {
               const priorityRows = remainingDeduped.filter((r: any) => PRIORITY_RE.test(String(r.title || "")));
               const priorityIds = new Set(priorityRows.map((r: any) => String(r.id || "")));
               const generalRows = remainingDeduped.filter((r: any) => !priorityIds.has(String(r.id || "")));
-              rows = [...freshRows, ...priorityRows, ...generalRows].slice(0, 3000);
+              rows = [...freshRows, ...priorityRows, ...generalRows].slice(0, 20000);
             }
           }
         }
 
         if (rows.length > 0) {
-          await writeJobsFailoverSnapshot(rows.slice(0, 3000), (env as any)?.JOBS_FAILOVER_KV || null);
-          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 3000)} compact jobs to KV (mode=${minute % 15 === 0 ? "full-15m" : "delta-500"})`);
+          if (kvStats.todayPuts + 6 > archConfig.dailyKvPutSoftCap) {
+            console.warn(`[KV-Quota-Guard] Skipping Snapshot-Refresh write (${kvStats.todayPuts}/${archConfig.dailyKvPutSoftCap} soft cap reached)`);
+            kvStats.lastError = { message: `Soft cap reached (${kvStats.todayPuts}/${archConfig.dailyKvPutSoftCap})`, lane: "Snapshot-Refresh", at: nowDate.toISOString() };
+            return;
+          }
+          const writtenShards = await writeJobsFailoverSnapshot(rows.slice(0, 20000), (env as any)?.JOBS_FAILOVER_KV || null);
+          if (writtenShards > 0) trackKvPut("Snapshot-Refresh", writtenShards);
+          const modeLabel = minute % 15 === 0 ? "full-15m" : "delta-500";
+          console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 20000)} compact jobs to KV (mode=${modeLabel})`);
+          await recordLaneHeartbeat("Snapshot-Refresh", "KV-Snapshot", `Every ${archConfig.snapshotIntervalMin}m`, 200, 0, `Synced ${Math.min(rows.length, 20000)} jobs (${modeLabel})`);
         }
       } catch (err: any) {
         console.warn("[Cron Lane: Snapshot-Refresh] skipped/error:", String(err?.message || err));
       }
     };
 
-    const lanes: Promise<void>[] = [
-      refreshFailoverSnapshotLane(),
-      // Lane 1 (Every 5m): Autonomous 30-Gate Verification & <=5m Auto-Heal SLA
-      runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET"),
-    ];
+    const autoRecoverFailedPortfolioLane = async () => {
+      if (minute % 10 === 0) return; // already running on this tick
+      const kv = (env as any)?.JOBS_FAILOVER_KV;
+      if (!kv || typeof kv.get !== "function") return;
+      try {
+        const raw = await kv.get("cron:lane:ATS-Portfolio").catch(() => null);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.ok === false) {
+          console.log("[Auto-Heal] Triggering recovery run for failed ATS-Portfolio lane...");
+          await runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", "Every 10m (:00/:10)");
+        }
+      } catch {}
+    };
 
-    // Alternating 5-minute ingestion cadence: fresh jobs every 5m without colliding lanes
-    if (minute % 10 === 0) {
-      lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET"));
-    } else if (minute % 10 === 5) {
-      lanes.push(runLane("Live-Discovery", "/api/jobs/live-sync", "GET"));
+    const lanes: Promise<void>[] = [autoRecoverFailedPortfolioLane()];
+
+    if (shouldRun(archConfig.snapshotIntervalMin, 0)) {
+      lanes.push(refreshFailoverSnapshotLane());
     }
-    if (minute === 10 || minute === 40) {
-      lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions", "POST"));
+    if (shouldRun(archConfig.autoHealIntervalMin, 0)) {
+      lanes.push(runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m`));
     }
-    if (minute === 15 || minute === 45) {
-      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET"));
+    if (shouldRun(archConfig.atsPortfolioIntervalMin, 0)) {
+      lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m`));
     }
-    if (minute === 20 || minute === 50) {
-      lanes.push(runLane("Sweep-Active", "/api/jobs/sweep-active", "GET"));
+    if (shouldRun(archConfig.liveDiscoveryIntervalMin, 5)) {
+      lanes.push(runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m`));
+    }
+    if (shouldRun(archConfig.hydrateIntervalMin, 10)) {
+      lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions", "POST", `Every ${archConfig.hydrateIntervalMin}m`));
+    }
+    if (shouldRun(archConfig.hygieneIntervalMin, 15)) {
+      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m`));
+    }
+    if (shouldRun(archConfig.sweepIntervalMin, 20)) {
+      lanes.push(runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m`));
     }
     if (hour === 13 && minute === 0) {
-      lanes.push(runLane("Daily-Digest", "/api/cron/daily-digest", "GET"));
+      lanes.push(runLane("Daily-Digest", "/api/cron/daily-digest", "GET", "Daily 13:00 UTC"));
     }
     if (hour === 4 && minute === 35) {
-      lanes.push(runLane("Sync-Companies", "/api/cron/sync-companies", "GET"));
+      lanes.push(runLane("Sync-Companies", "/api/cron/sync-companies", "GET", "Daily 04:35 UTC"));
     }
 
-    ctx.waitUntil(Promise.allSettled(lanes));
+    ctx.waitUntil(
+      Promise.allSettled(lanes).then(async () => {
+        if (kvPutsThisTick > 0 && kvBinding && typeof kvBinding.put === "function") {
+          try {
+            trackKvPut("Quota-Stats", 1);
+            await kvBinding.put(KV_ARCH_STATS_KEY, JSON.stringify(kvStats));
+          } catch (err: any) {
+            console.warn("[KV-Quota-Guard] Failed to persist kv_stats:", String(err?.message || err));
+          }
+        }
+      })
+    );
   },
 };
