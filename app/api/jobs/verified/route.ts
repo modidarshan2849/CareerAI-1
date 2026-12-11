@@ -118,6 +118,32 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await q;
   if (error) {
+    const fallbackSnap = await readJobsFailoverSnapshot().catch(() => null);
+    if (fallbackSnap && Array.isArray(fallbackSnap.jobs) && fallbackSnap.jobs.length > 0) {
+      const filteredFallback = fallbackSnap.jobs.filter((row: any) => {
+        if (!row || typeof row !== "object") return false;
+        if (countryFilter === "UK" || countryFilter === "GB") {
+          const cc = String(row.country_code || row.country || "").toUpperCase();
+          const loc = String(row.location || "").toLowerCase();
+          const isUkLoc = loc.includes("united kingdom") || loc.includes("london") || loc.includes("england") || loc.includes("scotland") || loc.includes("wales") || loc.includes("manchester") || loc.includes("birmingham") || loc.includes("edinburgh") || loc.includes("glasgow") || loc.includes("bristol") || loc.includes("leeds");
+          if (cc !== "GB" && cc !== "UK" && !isUkLoc) return false;
+        } else if (countryFilter === "US") {
+          const cc = String(row.country_code || row.country || "").toUpperCase();
+          if (cc === "GB" || cc === "UK") return false;
+        }
+        if (industryFilter !== "ALL" && row.industry !== industryFilter) return false;
+        return true;
+      });
+      const slicedFallback = filteredFallback.slice(from, from + limitParam);
+      return NextResponse.json(slicedFallback, {
+        headers: {
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=180",
+          "x-careerai-failover-lane": String(fallbackSnap.lane || "kv") + "-error-fallback",
+          "x-careerai-supabase-lane": laneMode,
+          "x-careerai-total": String(filteredFallback.length),
+        },
+      });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

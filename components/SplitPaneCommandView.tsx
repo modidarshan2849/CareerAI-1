@@ -136,9 +136,9 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   } = props;
 
   const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => (typeof window === "undefined" ? true : window.innerWidth >= 1024));
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(false);
-  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() => (typeof window === "undefined" ? true : window.innerWidth >= 1024));
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(true);
   React.useEffect(() => {
     const syncViewport = () => setIsDesktopViewport(window.innerWidth >= 1024);
     syncViewport();
