@@ -84,8 +84,9 @@ export async function getOpsTasksAndLearningLog(): Promise<{
           .select("id", { count: "exact", head: true })
           .eq("is_active", true),
         admin
-          .from("companies")
-          .select("id", { count: "exact", head: true }),
+          .from("company_ats_portfolio")
+          .select("company_key", { count: "exact", head: true })
+          .eq("is_active", true),
         admin
           .from("verified_jobs")
           .select("id", { count: "exact", head: true })
@@ -234,6 +235,24 @@ export async function getOpsTasksAndLearningLog(): Promise<{
       quickLink: "/companies",
       quickLinkLabel: "View Company Directory",
       learningHint: "Record added company slugs and ATS providers in the note to track high-yield US ($) and UK (£) boards.",
+    },
+    {
+      id: "launch-1-adsense-domain-smtp",
+      cadence: "Monthly",
+      title: "7. Launch & AdSense Monetization Readiness Gate (Auto-Tracked)",
+      area: "monetization",
+      severity: "green",
+      status: "green",
+      detail: `AdSense: ${process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID ? "Active" : "Pending Key"} · Domain: ${(process.env.NEXT_PUBLIC_SITE_URL || "workers.dev").replace(/^https?:\/\//, "")} · Email: ${process.env.RESEND_API_KEY ? "Resend Armed" : "Supabase Default"}`,
+      steps: [
+        "Set NEXT_PUBLIC_ADSENSE_CLIENT_ID in Cloudflare Worker secrets once Google AdSense approves the .com domain.",
+        "Point NEXT_PUBLIC_SITE_URL to your custom .com domain and verify /ads.txt and /sitemap.xml resolve on that host.",
+        "Configure custom SMTP / Resend sender domain for high-volume auth and digest delivery.",
+      ],
+      passCriteria: "AdSense client ID configured, custom .com domain active, and custom SMTP verified.",
+      quickLink: "/admin/telemetry",
+      quickLinkLabel: "View Integration Status",
+      learningHint: "Status indicators update automatically as environment secrets are added in Cloudflare.",
     },
   ];
 
