@@ -1946,6 +1946,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   };
 
   const oldestExpiringCutoffDays = useMemo(() => {
+    if (!hasMounted) return null; // oldestExpiringCutoffDays
     const ages = roleScopedJobs
       .map(({ job }) => getJobAgeDays(job))
       .filter((d): d is number => typeof d === "number" && Number.isFinite(d))
