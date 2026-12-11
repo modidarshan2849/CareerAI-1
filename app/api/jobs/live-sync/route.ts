@@ -812,7 +812,7 @@ async function filterAndDedupeAgainstDb<T extends {
 
   // Verify incoming candidates within Cloudflare 50-subrequest budget (Sweep-Active audits the full catalog continuously)
   const verifiedLive: T[] = [];
-  const candidatesToProbe = out.slice(0, 10);
+  const candidatesToProbe = (requestedRole || bulkItSweep) ? out.slice(0, 10) : out.slice(0, 4);
   const CONCURRENCY = 10;
   for (let i = 0; i < candidatesToProbe.length; i += CONCURRENCY) {
     const batch = candidatesToProbe.slice(i, i + CONCURRENCY);
@@ -1167,17 +1167,17 @@ export async function POST(req: NextRequest) {
   const ghBoardsToQuery =
     bulkItSweep || requestedRole
       ? GREENHOUSE_BOARDS
-      : GREENHOUSE_BOARDS.slice((trackIndex * 4) % GREENHOUSE_BOARDS.length, ((trackIndex * 4) % GREENHOUSE_BOARDS.length) + 4);
+      : GREENHOUSE_BOARDS.slice((trackIndex * 2) % GREENHOUSE_BOARDS.length, ((trackIndex * 2) % GREENHOUSE_BOARDS.length) + 2);
 
   const leverBoardsToQuery =
     bulkItSweep || requestedRole
       ? LEVER_BOARDS
-      : LEVER_BOARDS.slice((trackIndex * 2) % LEVER_BOARDS.length, ((trackIndex * 2) % LEVER_BOARDS.length) + 2);
+      : LEVER_BOARDS.slice(trackIndex % LEVER_BOARDS.length, (trackIndex % LEVER_BOARDS.length) + 1);
 
   const ashbyBoardsToQuery =
     bulkItSweep || requestedRole
       ? ASHBY_BOARDS
-      : ASHBY_BOARDS.slice((trackIndex * 2) % ASHBY_BOARDS.length, ((trackIndex * 2) % ASHBY_BOARDS.length) + 2);
+      : ASHBY_BOARDS.slice(trackIndex % ASHBY_BOARDS.length, (trackIndex % ASHBY_BOARDS.length) + 1);
 
   const liQueriesToRun = bulkItSweep
     ? linkedInQueries
