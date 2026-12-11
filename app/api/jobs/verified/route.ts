@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
   const includeExpired = req.nextUrl.searchParams.get("includeExpired") === "1";
   const expiredOnly = req.nextUrl.searchParams.get("expiredOnly") === "1";
   const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
-  const limitParam = Math.min(10000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
+  const limitParam = Math.min(500, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
   const countryFilter = (req.nextUrl.searchParams.get("country") || "").trim().toUpperCase();
   const industryFilter = normalizeIndustryId(req.nextUrl.searchParams.get("industry"));
 
