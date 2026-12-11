@@ -923,7 +923,7 @@ export default function AdminCommandCenterPage() {
       <section className="rounded-xl border border-slate-700/60 bg-slate-900/70 p-4 my-4">
         <h2 className="text-base font-semibold text-white">Failover Lanes &amp; Free-Tier Guardrails</h2>
         <p className="text-xs text-slate-300 mt-1">
-          KV Namespace <code>a0968eb320314aa39cb84a5b6b92baf4</code> (<code>careerai:jobs_snapshot_v1</code>, up to 3,000 jobs (3 KV shards)) + Edge Cache primary · Supabase demoted to Lane X / off via <code>DISABLE_SUPABASE_READS</code>.
+          KV Namespace <code>a0968eb320314aa39cb84a5b6b92baf4</code> (<code>careerai:jobs_snapshot_v1</code>, up to 12,500 jobs across 5 KV shards + delta buffer) + Edge Cache primary · Supabase active in <strong>Lane-X</strong> (toggleable live in <a href="/admin/architecture" className="underline text-indigo-300 hover:text-indigo-200">Architecture &amp; Quotas</a>).
         </p>
         <ul className="text-xs text-slate-300 mt-2 space-y-1 list-disc pl-4">
           <li><strong>CPU Guardrail:</strong> 10 ms Free Worker CPU limit per request — keep public limits bounded and rely on edge cache (<code>s-maxage=120</code>).</li>

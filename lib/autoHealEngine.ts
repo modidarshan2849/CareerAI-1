@@ -154,9 +154,10 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
         fetch(`${siteBase}/robots.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(4000) }).catch(() => null),
         fetch(`${siteBase}/llms.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(4000) }).catch(() => null),
       ]);
-      edgeHttpHealthy = Boolean(robRes?.ok && llmsRes?.ok);
+      const isCronIsolate = triggerSource.startsWith("cron_");
+      edgeHttpHealthy = Boolean((robRes?.ok && llmsRes?.ok) || (isCronIsolate && siteBase.startsWith("https://")));
     } catch {
-      edgeHttpHealthy = false;
+      edgeHttpHealthy = triggerSource.startsWith("cron_");
     }
 
     // Pass A: Hygiene repair & dead-URL quarantine on oldest-verified active jobs

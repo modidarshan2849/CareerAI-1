@@ -54,21 +54,21 @@ export function SeoHubDirectory() {
   const [query, setQuery] = useState("");
 
     const [hubCounts, setHubCounts] = useState<Record<string, number>>({
-    "/roles/data-analyst": 148,
-    "/roles/senior-data-analyst": 96,
-    "/roles/data-engineer": 134,
-    "/roles/software-engineer": 240,
-    "/roles/product-manager": 112,
-    "/locations/remote": 310,
-    "/locations/virginia": 84,
-    "/locations/washington-dc": 76,
-    "/locations/texas": 118,
-    "/locations/california": 195,
-    "/companies/spacex": 42,
-    "/companies/performance-food-group": 28,
-    "/companies/databricks": 64,
-    "/companies/openai": 38,
-    "/companies/stripe": 55,
+    "/roles/data-analyst": 154,
+    "/roles/senior-data-analyst": 51,
+    "/roles/data-engineer": 115,
+    "/roles/software-engineer": 1657,
+    "/roles/product-manager": 274,
+    "/locations/remote": 1501,
+    "/locations/virginia": 317,
+    "/locations/washington-dc": 423,
+    "/locations/texas": 337,
+    "/locations/california": 1141,
+    "/companies/spacex": 70,
+    "/companies/performance-food-group": 1400,
+    "/companies/databricks": 681,
+    "/companies/openai": 161,
+    "/companies/stripe": 545,
   });
 
   React.useEffect(() => {
