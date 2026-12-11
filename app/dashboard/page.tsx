@@ -46,11 +46,12 @@ export default async function DashboardPage() {
   let initialJobs: JobRecord[] = [];
 
   const effectiveLaneMode = await resolveEffectiveSupabaseLaneMode();
-  if (effectiveLaneMode === "off") {
+  if (effectiveLaneMode !== "primary") {
     const snap = await readJobsFailoverSnapshot();
     const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 600);
-  } else if (supabaseUrl && supabaseKey) {
+    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 250);
+  }
+  if (initialJobs.length === 0 && effectiveLaneMode !== "off" && supabaseUrl && supabaseKey) {
     try {
       const supabase = createClient(supabaseUrl, supabaseKey, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -64,14 +65,14 @@ export default async function DashboardPage() {
           .eq("is_active", true)
           .or("country_code.eq.US,country_code.eq.USA,country_code.is.null")
           .order("first_seen_at", { ascending: false, nullsFirst: false })
-          .range(0, 999),
+          .range(0, 249),
         supabase
           .from("verified_jobs")
           .select(FAST_COLUMNS)
           .eq("is_active", true)
           .eq("country_code", "GB")
           .order("first_seen_at", { ascending: false, nullsFirst: false })
-          .range(0, 299),
+          .range(0, 99),
       ]);
       if (usRes.error) console.error("Dashboard US fetch error:", usRes.error.message);
       if (gbRes.error) console.error("Dashboard GB fetch error:", gbRes.error.message);
@@ -89,13 +90,13 @@ export default async function DashboardPage() {
       } else {
         const snap = await readJobsFailoverSnapshot();
         const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 600);
+        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 250);
       }
     } catch (err) {
       console.error("Dashboard SSR query failed:", err);
       const snap = await readJobsFailoverSnapshot();
       const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 600);
+      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 250);
     }
   }
 

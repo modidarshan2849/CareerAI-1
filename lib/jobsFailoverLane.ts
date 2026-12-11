@@ -156,6 +156,14 @@ export async function appendJobsToDeltaBuffer(
   }
 }
 
+function compactSnapshotJobRow(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === "description" || k === "raw_payload" || k === "html") continue;
+    if (v !== null && v !== undefined) out[k] = v;
+  }
+  return out;
+}
 const SNAPSHOT_TTL_MS = 15000;
 let cachedSnapshot: { jobs: Array<Record<string, unknown>>; lane: string; savedAt: string | null } | null = null;
 let cachedSnapshotExpiry = 0;
@@ -187,7 +195,7 @@ export async function readJobsFailoverSnapshot(explicitKv?: { get: (...args: any
         const k = String(row?.id ?? row?.url ?? row?.req_id ?? "").trim();
         if (k && seenKeys.has(k)) continue;
         if (k) seenKeys.add(k);
-        merged.push(row);
+        merged.push(compactSnapshotJobRow(row));
       }
       if (merged.length > 0) {
         const kvResult = { jobs: merged, lane: "kv-snapshot", savedAt: s0?.savedAt || null }; if (useCache) { cachedSnapshot = kvResult; cachedSnapshotExpiry = Date.now() + SNAPSHOT_TTL_MS; } return kvResult;
