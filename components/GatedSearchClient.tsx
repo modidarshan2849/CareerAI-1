@@ -3,7 +3,7 @@ import GoogleAdBanner from "@/components/GoogleAdBanner";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/client";
 import { buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { extractJobSkillsAndCourses } from "@/lib/courseRecommendations";
 import { AdSlot } from "@/components/AdSlot";
@@ -73,7 +73,7 @@ export function GatedSearchClient({
   totalActiveCount
 }: GatedSearchClientProps) {
   const supabase = useMemo(
-    () => (supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null),
+    () => { try { return createClient(); } catch { return null; } },
     []
   );
 

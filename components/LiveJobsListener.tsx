@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+import { createClient } from "@/lib/supabase/client";
 
 export function LiveJobsListener({ onRefresh }: { onRefresh?: () => void }) {
-  const supabase = useMemo(() => createClient(supabaseUrl, supabaseAnonKey), []);
+  const supabase = useMemo(() => createClient(), []);
   const [newCount, setNewCount] = useState(0);
 
   useEffect(() => {

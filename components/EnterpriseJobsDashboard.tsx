@@ -1207,6 +1207,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, [dashCountryFilter]);
 
   const [dashStateFilter, setDashStateFilter] = useState<string>("ALL");
+  const [prefCountrySelect, setPrefCountrySelect] = useState<"US" | "GB">("US");
   const [dashCityFilter, setDashCityFilter] = useState<string>("");
   const [titleDropdownSearch, setTitleDropdownSearch] = useState<string>("");
   const [cityDropdownSearch, setCityDropdownSearch] = useState<string>("");
@@ -1228,6 +1229,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {
+      try { if (localStorage.getItem("careerai_country") === "GB") setPrefCountrySelect("GB"); } catch {}
       const params = new URLSearchParams(window.location.search);
       if (params.get("trial_started") === "1") {
         setIsPro(true);
@@ -1278,11 +1280,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         const { data: authData } = await supabase.auth.getUser();
         const uid = authData?.user?.id;
         if (!uid || cancelled) return;
-        const { data: prefs } = await supabase
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session?.access_token || cancelled) return;
+        const { data: prefs, error: prefsError } = await supabase
           .from("user_preferences")
           .select("*")
           .eq("user_id", uid)
           .maybeSingle();
+        if (prefsError && (prefsError.code === "42501" || String(prefsError.message || "").includes("403"))) {
+          return;
+        }
         if (!cancelled && prefs) {
           setIsPro(Boolean(prefs.is_pro));
           setSubscriptionPlan(prefs.subscription_plan || null);
@@ -3039,9 +3046,10 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5">Target Country &amp; Currency</label>
                 <select
-                  value={typeof window !== "undefined" && localStorage.getItem("careerai_country") === "GB" ? "GB" : "US"}
+                  value={prefCountrySelect}
                   onChange={(e) => {
                     const next = e.target.value === "GB" ? "GB" : "US";
+                    setPrefCountrySelect(next);
                     try {
                       localStorage.setItem("careerai_country", next);
                       const raw = localStorage.getItem("careerai_full_prefs_v1");
