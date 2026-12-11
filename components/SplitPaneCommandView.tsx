@@ -203,10 +203,25 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     <div className="mx-auto max-w-[1540px] px-1 sm:px-4 lg:px-6 pb-20 md:pb-12 space-y-3 sm:space-y-4">
       
 
-      <div className="lg:sticky lg:top-[168px] z-20 flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-xs px-2 sm:px-4 py-1.5 sm:py-2 shadow-xs">
+      <div className="lg:sticky lg:top-[168px] z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-xs px-2.5 sm:px-4 py-2 shadow-xs">
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="whitespace-nowrap rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
-            {sidebarOpen ? "Hide Filters" : "Filters"}
+          <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
+            <span>{sidebarOpen ? "Hide Filters" : "Filters"}</span>
+            {(() => {
+              const activeCount = [
+                Boolean(sidebarTitleFilter.trim()),
+                Boolean(sidebarLocationFilter.trim()),
+                sidebarMinSalary > 0,
+                zone !== "ALL",
+                workMode !== "ALL",
+                minScore > 0,
+              ].filter(Boolean).length;
+              return activeCount > 0 ? (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 font-mono text-[10px] font-bold text-white">
+                  {activeCount}
+                </span>
+              ) : null;
+            })()}
           </button>
           <span className="hidden md:inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
             {feedSort === "NEW" ? "Sorted by Newest First" : feedSort === "POPULAR" ? "Sorted by Most Popular" : "Synced with Saved Preferences"} &middot; {sortedItems.length.toLocaleString()} Active Roles
