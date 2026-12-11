@@ -345,6 +345,17 @@ export default function AdminArchitecturePage() {
         </div>
       )}
 
+      {(data as any)?.stats?.lastError && (
+        <div className="p-3.5 sm:p-4 rounded-xl bg-amber-950/50 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <span className="font-bold text-amber-300">Latest Guard / Lane Event: </span>
+            <span className="font-mono text-amber-200">{(data as any).stats.lastError.lane}</span>
+            <span className="text-amber-100/90"> — {(data as any).stats.lastError.message}</span>
+          </div>
+          <span className="font-mono text-[11px] text-amber-300/80">{(data as any).stats.lastError.at}</span>
+        </div>
+      )}
+
       {/* Daily Catalog Usage & "From Today" Aggregated Overuse View */}
       {draft && (
         <div className="p-4 sm:p-5 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
