@@ -110,11 +110,16 @@ export function GatedSearchClient({
         setUserId(uid);
 
         if (uid) {
-          const { data: prefs } = await supabase
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (!sessionData?.session?.access_token || !mounted) return;
+          const { data: prefs, error: prefsError } = await supabase
             .from("user_preferences")
             .select("is_pro, subscription_status, trial_ends_at")
             .eq("user_id", uid)
             .maybeSingle();
+          if (prefsError && (prefsError.code === "42501" || String(prefsError.message || "").includes("403"))) {
+            return;
+          }
 
           if (mounted && prefs) {
             const activeTrial =
