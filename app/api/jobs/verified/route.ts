@@ -34,7 +34,33 @@ const LIST_COLUMNS = [
 ].join(",");
 
 export async function GET(req: NextRequest) {
+  const res = await executeVerifiedGet(req);
+  try {
+    const cacheable = req.nextUrl.searchParams.get("nocache") !== "1";
+    const edgeCache = cacheable ? (globalThis as any)?.caches?.default : null;
+    if (edgeCache && res.status === 200) {
+      await edgeCache.put(new Request(req.url, { method: "GET" }), res.clone());
+    }
+  } catch {}
+  return res;
+}
+
+async function executeVerifiedGet(req: NextRequest) {
   // VERIFIED_TOP_GUARD
+  // VERIFIED_WORKER_CACHE
+  const cacheable = req.nextUrl.searchParams.get("nocache") !== "1";
+  const edgeCache = cacheable ? (globalThis as any)?.caches?.default : null;
+  const cacheReq = edgeCache ? new Request(req.url, { method: "GET" }) : null;
+  if (edgeCache && cacheReq) {
+    try {
+      const hit = await edgeCache.match(cacheReq);
+      if (hit) {
+        const cloned = new Response(hit.body, hit);
+        cloned.headers.set("x-careerai-edge-cache", "HIT");
+        return cloned;
+      }
+    } catch {}
+  }
   try {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
