@@ -16,6 +16,6 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
-  const result = await runPortfolioSync({ companiesLimit: 15, discoverFromJobs: true });
+  const result = await runPortfolioSync({ companiesLimit: 7, discoverFromJobs: false });
   return NextResponse.json(result, { status: 200 });
 }

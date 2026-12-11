@@ -757,24 +757,38 @@ async function filterAndDedupeAgainstDb<T extends {
   salary_text?: string | null;
 }>(client: any, input: T | T[]): Promise<T[]> {
   const rows = Array.isArray(input) ? input : [input];
+  if (rows.length === 0) return [];
   const existingUrls = new Set<string>();
   const existingRoleKeys = new Set<string>();
 
   try {
-    for (let offset = 0; offset < 50000; offset += 1000) {
-      const { data: activeRows, error } = await client
+    const candidateUrls = Array.from(new Set(rows.map((r) => normalizeJobUrl(r.url || "")).filter(Boolean)));
+    const candidateCompanies = Array.from(new Set(rows.map((r) => String(r.company || "").trim()).filter(Boolean)));
+    for (let i = 0; i < candidateUrls.length; i += 150) {
+      const { data: byUrl } = await client
         .from("verified_jobs")
         .select("url, company, title")
-        .eq("is_active", true)
-        .range(offset, offset + 999);
-      if (error || !activeRows || activeRows.length === 0) break;
-      for (const r of activeRows) {
+        .in("url", candidateUrls.slice(i, i + 150));
+      for (const r of byUrl || []) {
         const u = normalizeJobUrl(r.url || "");
         if (u) existingUrls.add(u);
         const rk = normalizeRoleKey(r.company, r.title);
         if (rk) existingRoleKeys.add(rk);
       }
-      if (activeRows.length < 1000) break;
+    }
+    if (candidateCompanies.length > 0) {
+      const { data: byComp } = await client
+        .from("verified_jobs")
+        .select("url, company, title")
+        .eq("is_active", true)
+        .in("company", candidateCompanies.slice(0, 80))
+        .limit(1000);
+      for (const r of byComp || []) {
+        const u = normalizeJobUrl(r.url || "");
+        if (u) existingUrls.add(u);
+        const rk = normalizeRoleKey(r.company, r.title);
+        if (rk) existingRoleKeys.add(rk);
+      }
     }
   } catch {}
 
@@ -988,7 +1002,7 @@ export async function GET(req: NextRequest) {
   const syntheticReq = new NextRequest(req.url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ validateBatchSize: 25 }),
+    body: JSON.stringify({ validateBatchSize: 8 }),
   });
   return POST(syntheticReq);
 }
@@ -1016,7 +1030,7 @@ export async function POST(req: NextRequest) {
   const validateBatchSize =
     typeof body?.validateBatchSize === "number" && body.validateBatchSize > 0
       ? Math.min(500, Math.floor(body.validateBatchSize))
-      : 40;
+      : 10;
 
   const supabase = createServiceClient();
   const nowIso = new Date().toISOString();
@@ -1200,23 +1214,37 @@ export async function POST(req: NextRequest) {
 
   const canonicalToDbUrl = new Map<string, string>();
   const existingCompositeSet = new Set<string>();
-  for (let offset = 0; offset < 50000; offset += 1000) {
-    const { data: batch, error: readErr } = await supabase
+  const candidateRawUrls = Array.from(new Set(candidates.map((c) => String(c.url || "").trim()).filter(Boolean)));
+  const candidateCompanies = Array.from(new Set(candidates.map((c) => String(c.company || "").trim()).filter(Boolean)));
+  for (let i = 0; i < candidateRawUrls.length; i += 150) {
+    const { data: urlBatch } = await supabase
       .from("verified_jobs")
       .select("url, company, title, location, req_id")
-      .range(offset, offset + 999);
-    if (readErr || !batch || batch.length === 0) break;
-    for (const r of batch) {
+      .in("url", candidateRawUrls.slice(i, i + 150));
+    for (const r of urlBatch || []) {
       const cUrl = canonicalizeJobUrl(r.url);
-      if (cUrl && r.url && !canonicalToDbUrl.has(cUrl)) {
-        canonicalToDbUrl.set(cUrl, r.url);
-      }
+      if (cUrl && r.url && !canonicalToDbUrl.has(cUrl)) canonicalToDbUrl.set(cUrl, r.url);
       if (r.company) {
         existingCompositeSet.add(buildJobDedupeKey(r));
         if (r.title) existingCompositeSet.add(normalizePair(r.company, r.title));
       }
     }
-    if (batch.length < 1000) break;
+  }
+  if (candidateCompanies.length > 0) {
+    const { data: compBatch } = await supabase
+      .from("verified_jobs")
+      .select("url, company, title, location, req_id")
+      .eq("is_active", true)
+      .in("company", candidateCompanies.slice(0, 80))
+      .limit(1000);
+    for (const r of compBatch || []) {
+      const cUrl = canonicalizeJobUrl(r.url);
+      if (cUrl && r.url && !canonicalToDbUrl.has(cUrl)) canonicalToDbUrl.set(cUrl, r.url);
+      if (r.company) {
+        existingCompositeSet.add(buildJobDedupeKey(r));
+        if (r.title) existingCompositeSet.add(normalizePair(r.company, r.title));
+      }
+    }
   }
 
   const matchedExistingUrls: string[] = [];

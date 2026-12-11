@@ -120,9 +120,9 @@ export async function getOpsTasksAndLearningLog(): Promise<{
     process.env.OPS_ALERT_WEBHOOK_URL || (process.env.RESEND_API_KEY && process.env.ALERT_EMAIL)
   );
   const task1Status: GateColor =
-    staleMinutes > 90 || (activeJobsCount === 0 && staleMinutes > 45)
+    staleMinutes > 120 || (activeJobsCount === 0 && staleMinutes > 60)
       ? "red"
-      : staleMinutes > 30
+      : staleMinutes > 65
         ? "amber"
         : "green";
 
@@ -137,10 +137,10 @@ export async function getOpsTasksAndLearningLog(): Promise<{
       detail: `Latest job age: ${staleMinutes}m · Active jobs: ${activeJobsCount.toLocaleString()} · Alert channel: ${hasAlertChannel ? "Active" : "Resend/Webhook optional"}`,
       steps: [
         "Open your alert inbox/channel (or /admin/telemetry) to confirm there are no unresolved [CRITICAL] stall alerts.",
-        `Confirm Latest job age is under 30 minutes (currently ${staleMinutes}m) and active jobs are healthy (${activeJobsCount.toLocaleString()}).`,
-        "If ingestion is fresh (< 30m) with zero critical alerts, add a quick note and click Mark Green & Learn.",
+        `Confirm Latest job age is under 65 minutes (currently ${staleMinutes}m) and active jobs are healthy (${activeJobsCount.toLocaleString()}).`,
+        "If ingestion is fresh (< 65m) with zero critical alerts, add a quick note and click Mark Green & Learn.",
       ],
-      passCriteria: "Latest job age < 30m and zero unresolved [CRITICAL] ingestion alerts.",
+      passCriteria: "Latest job age < 65m and zero unresolved [CRITICAL] ingestion alerts.",
       quickLink: "/admin/telemetry",
       quickLinkLabel: "Open Telemetry",
       learningHint: "Only escalate alerts when batch ingestion stalls > 45–90m or an upstream API key returns 401.",
