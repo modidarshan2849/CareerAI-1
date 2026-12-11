@@ -19,7 +19,7 @@ export default function ResetPasswordPage() {
     // the form. If someone lands here without a valid recovery session
     // (e.g. link already used, or direct navigation), we don't silently
     // show a broken form — we tell them clearly.
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data }: { data: { session: unknown } }) => {
       setHasRecoverySession(!!data.session);
     });
   }, [supabase]);
