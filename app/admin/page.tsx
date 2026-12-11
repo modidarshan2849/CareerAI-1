@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { PredictiveCostTab } from "@/components/admin/PredictiveCostTab";
+import { ReliabilityAccuracyCard } from "@/components/admin/ReliabilityAccuracyCard";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -222,6 +223,7 @@ export default function AdminCommandCenterPage() {
           <div className="py-16 text-center text-sm text-slate-400">Loading telemetry...</div>
         ) : data && tab === "OVERVIEW" ? (
           <div className="space-y-6">
+            <ReliabilityAccuracyCard />
             <div className="rounded-2xl border border-purple-500/40 bg-slate-900/90 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
