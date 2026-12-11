@@ -1276,26 +1276,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         }
       } catch {}
       try {
-        const supabase = createClient();
-        const { data: authData } = await supabase.auth.getUser();
-        const uid = authData?.user?.id;
-        if (!uid || cancelled) return;
-        const { data: sessionData } = await supabase.auth.getSession();
-        if (!sessionData?.session?.access_token || cancelled) return;
-        const { data: prefs, error: prefsError } = await supabase
-          .from("user_preferences")
-          .select("*")
-          .eq("user_id", uid)
-          .maybeSingle();
-        if (prefsError && (prefsError.code === "42501" || String(prefsError.message || "").includes("403"))) {
-          return;
-        }
-        if (!cancelled && prefs) {
-          setIsPro(Boolean(prefs.is_pro));
-          setSubscriptionPlan(prefs.subscription_plan || null);
-          const hasLocalFullPrefs = Boolean(typeof window !== "undefined" && localStorage.getItem(FULL_PREFS_STORAGE_KEY));
-          if (Array.isArray(prefs.target_titles) && prefs.target_titles.length > 0) {
-            setTargetTitlesText(prefs.target_titles.join(", "));
+        const prefRes = await fetch("/api/preferences", { cache: "no-store" });
+        if (prefRes.ok && !cancelled) {
+          const prefJson = await prefRes.json().catch(() => null);
+          const prefs = prefJson?.preferences || null;
+          if (prefs) {
+            setIsPro(Boolean(prefs.is_pro));
+            setSubscriptionPlan(prefs.subscription_plan || null);
+            if (Array.isArray(prefs.target_titles) && prefs.target_titles.length > 0) {
+              setTargetTitlesText(prefs.target_titles.join(", "));
+            }
           }
         }
       } catch {

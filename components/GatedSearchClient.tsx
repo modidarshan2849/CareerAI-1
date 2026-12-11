@@ -110,21 +110,15 @@ export function GatedSearchClient({
         setUserId(uid);
 
         if (uid) {
-          const { data: sessionData } = await supabase.auth.getSession();
-          if (!sessionData?.session?.access_token || !mounted) return;
-          const { data: prefs, error: prefsError } = await supabase
-            .from("user_preferences")
-            .select("is_pro, subscription_status, trial_ends_at")
-            .eq("user_id", uid)
-            .maybeSingle();
-          if (prefsError && (prefsError.code === "42501" || String(prefsError.message || "").includes("403"))) {
-            return;
-          }
-
-          if (mounted && prefs) {
-            const activeTrial =
-              prefs.trial_ends_at && new Date(prefs.trial_ends_at).getTime() > Date.now();
-            setIsPro(Boolean(prefs.is_pro || activeTrial));
+          const prefRes = await fetch("/api/preferences", { cache: "no-store" });
+          if (prefRes.ok && mounted) {
+            const prefJson = await prefRes.json().catch(() => null);
+            const prefs = prefJson?.preferences || null;
+            if (prefs) {
+              const activeTrial =
+                prefs.trial_ends_at && new Date(prefs.trial_ends_at).getTime() > Date.now();
+              setIsPro(Boolean(prefs.is_pro || activeTrial));
+            }
           }
         }
       } catch {
