@@ -565,18 +565,12 @@ export async function GET(request: Request) {
 
   let externalDiscovered24h = 0;
   try {
-    const { data: extRows } = await admin
-      .from("api_usage_logs")
-      .select("endpoint")
-      .eq("provider", "self_improving_loop")
-      .gte("created_at", new Date(twentyFourHoursAgo).toISOString())
-      .limit(50);
-    for (const r of extRows || []) {
-      try {
-        const p = JSON.parse(String(r.endpoint || "{}"));
-        externalDiscovered24h += Number(p.externalDiscovered || 0);
-      } catch {}
-    }
+    const { count: new24hCount } = await admin
+      .from("verified_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true)
+      .gte("first_seen_at", new Date(twentyFourHoursAgo).toISOString());
+    externalDiscovered24h = Number(new24hCount || 0);
   } catch {}
 
   const envConfigured = Boolean(
