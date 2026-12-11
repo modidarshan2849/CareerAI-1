@@ -19,6 +19,9 @@ export async function GET() {
     .maybeSingle();
 
   if (error) {
+    if (error.code === "42501" || String(error.message || "").includes("403")) {
+      return NextResponse.json({ preferences: null });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
