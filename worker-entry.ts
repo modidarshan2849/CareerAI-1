@@ -278,22 +278,36 @@ export default {
       }
     };
 
-    const autoRecoverFailedPortfolioLane = async () => {
-      if (minute % 10 === 0) return; // already running on this tick
+    const autoRecoverFailedIngestionLanes = async () => {
       const kv = (env as any)?.JOBS_FAILOVER_KV;
       if (!kv || typeof kv.get !== "function") return;
       try {
-        const raw = await kv.get("cron:lane:ATS-Portfolio").catch(() => null);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.ok === false) {
-          console.log("[Auto-Heal] Triggering recovery run for failed ATS-Portfolio lane...");
-          await runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", "Every 10m (:00/:10)");
+        if (!shouldRun(archConfig.atsPortfolioIntervalMin, 0)) {
+          const rawPort = await kv.get("cron:lane:ATS-Portfolio").catch(() => null);
+          if (rawPort) {
+            const parsed = JSON.parse(rawPort);
+            const detailStr = String(parsed?.detail || "");
+            if (parsed?.ok === false || detailStr.includes("Too many subrequests")) {
+              console.log("[Auto-Heal] Triggering recovery run for failed ATS-Portfolio lane...");
+              await runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m (Auto-Heal)`);
+            }
+          }
+        }
+        if (!shouldRun(archConfig.liveDiscoveryIntervalMin, 5)) {
+          const rawLive = await kv.get("cron:lane:Live-Discovery").catch(() => null);
+          if (rawLive) {
+            const parsed = JSON.parse(rawLive);
+            const detailStr = String(parsed?.detail || "");
+            if (parsed?.ok === false || detailStr.includes("\"ok\":false") || detailStr.includes("Too many subrequests")) {
+              console.log("[Auto-Heal] Triggering recovery run for failed Live-Discovery lane...");
+              await runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m (Auto-Heal)`);
+            }
+          }
         }
       } catch {}
     };
 
-    const lanes: Promise<void>[] = [autoRecoverFailedPortfolioLane()];
+    const lanes: Promise<void>[] = [autoRecoverFailedIngestionLanes()];
 
     if (shouldRun(archConfig.snapshotIntervalMin, 0)) {
       lanes.push(refreshFailoverSnapshotLane());

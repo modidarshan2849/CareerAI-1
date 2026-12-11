@@ -810,11 +810,12 @@ async function filterAndDedupeAgainstDb<T extends {
     });
   }
 
-  // Verify every new incoming candidate is LIVE before inserting into Supabase
+  // Verify incoming candidates within Cloudflare 50-subrequest budget (Sweep-Active audits the full catalog continuously)
   const verifiedLive: T[] = [];
-  const CONCURRENCY = 15;
-  for (let i = 0; i < out.length; i += CONCURRENCY) {
-    const batch = out.slice(i, i + CONCURRENCY);
+  const candidatesToProbe = out.slice(0, 10);
+  const CONCURRENCY = 10;
+  for (let i = 0; i < candidatesToProbe.length; i += CONCURRENCY) {
+    const batch = candidatesToProbe.slice(i, i + CONCURRENCY);
     const checks = await Promise.all(
       batch.map(async (item) => {
         const res = await verifyJobLiveness(String(item.url || ""));
