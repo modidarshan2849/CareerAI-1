@@ -1120,5 +1120,35 @@
     "board_slug": "veterans",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-11T04:17:56.181Z"
+  },
+  {
+    "company_name": "General Dynamics Ordnance and Tactical Systems",
+    "board_slug": "general",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-12T04:03:05.998Z"
+  },
+  {
+    "company_name": "Rigetti Computing",
+    "board_slug": "rigetti",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-12T04:03:05.998Z"
+  },
+  {
+    "company_name": "Octave",
+    "board_slug": "octave",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-12T04:03:05.998Z"
+  },
+  {
+    "company_name": "Circle",
+    "board_slug": "circle",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-12T04:03:05.998Z"
+  },
+  {
+    "company_name": "Air Force Civilian Career Training",
+    "board_slug": "air",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-12T04:03:06.486Z"
   }
 ]
