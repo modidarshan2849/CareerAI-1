@@ -1150,5 +1150,17 @@
     "board_slug": "air",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-12T04:03:06.486Z"
+  },
+  {
+    "company_name": "Blue Mantis",
+    "board_slug": "blue-mantis",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-13T02:41:02.624Z"
+  },
+  {
+    "company_name": "Blue Mantis",
+    "board_slug": "blue",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-13T02:41:02.624Z"
   }
 ]
