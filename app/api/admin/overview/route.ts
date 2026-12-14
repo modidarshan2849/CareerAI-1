@@ -1112,7 +1112,7 @@ export async function GET(request: Request) {
       try {
         const { data: catalogSample } = await admin
           .from("verified_jobs")
-          .select("title, location, country_code, is_remote, work_mode, min_salary")
+          .select("title, description, location, country_code, is_remote, work_mode, min_salary, zone, is_active, status")
           .eq("is_active", true)
           .limit(8000);
         if (Array.isArray(catalogSample) && catalogSample.length > 0) {

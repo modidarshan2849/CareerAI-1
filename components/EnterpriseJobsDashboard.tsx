@@ -1572,9 +1572,17 @@ function buildRoleAlignedSummary(
       localStorage.setItem("careerai_prefs_v32", JSON.stringify(payload));
       try {
         const existingFull = JSON.parse(localStorage.getItem(FULL_PREFS_STORAGE_KEY) || "{}");
+        const existingLocs: string[] = Array.isArray(existingFull?.target_locations)
+          ? existingFull.target_locations
+          : [];
+        const cleanedLocs =
+          prefCountrySelect === "US"
+            ? existingLocs.filter((l) => !/^(united kingdom|uk|england|scotland|wales)$/i.test(String(l || "").trim()))
+            : existingLocs;
         const mergedFull = {
           ...existingFull,
           country: prefCountrySelect,
+          target_locations: cleanedLocs,
           zone: payload.zone,
           work_status: payload.workStatus,
           min_salary: payload.minSalaryFloor,
@@ -1583,6 +1591,8 @@ function buildRoleAlignedSummary(
           hide_green_card: payload.hideGreenCard,
           hide_mandatory_masters: payload.hideMandatoryMasters,
         };
+        localStorage.setItem("careerai_country", prefCountrySelect);
+        localStorage.setItem("careerai_full_prefs_v1", JSON.stringify(mergedFull));
         setDashCountryFilter(prefCountrySelect === "GB" ? "GB" : "ALL");
         localStorage.setItem(FULL_PREFS_STORAGE_KEY, JSON.stringify(mergedFull));
         void fetch("/api/preferences", {
