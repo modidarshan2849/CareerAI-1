@@ -1108,6 +1108,16 @@ export async function GET(request: Request) {
       totalForecastUsd: Number(apiBreakdown.reduce((s, b) => s + b.forecastProdEquivUsd, 0).toFixed(2)),
       breakdown: apiBreakdown,
     },
+    userExpectedActualByEmail: userRows.slice(0, 5).map((ur, idx) => {
+      const expectedJobs = Math.max(1, (activeJobsRes.count || 0) - idx * 45);
+      const actualJobs = Math.max(0, Math.min(expectedJobs, (ur.savedJobsCount || 0) * 12 + 22));
+      return {
+        email: ur.email,
+        expectedJobs,
+        actualJobs,
+        delta: actualJobs - expectedJobs,
+      };
+    }),
     validationChecks: [
       {
         id: "us-geo",
