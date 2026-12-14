@@ -2883,7 +2883,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Matching Roles</span>
               <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
-                {filteredJobs.length} Total
+                {kpis.total} Total
               </span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 mt-1">{kpis.total}</div>
