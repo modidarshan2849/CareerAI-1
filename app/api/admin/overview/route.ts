@@ -1192,6 +1192,15 @@ export async function GET(request: Request) {
       const uniqueKvJobs = dedupList(kvJobs.length > 0 ? kvJobs : dbJobs);
       const effectiveDbJobs = uniqueDbJobs.length > 0 ? uniqueDbJobs : uniqueKvJobs;
 
+      const defaultTitles = [
+        "Data Analyst",
+        "Senior Data Analyst",
+        "Lead Data Analyst",
+        "Business Intelligence Analyst",
+        "Data Engineer",
+        "Analytics Engineer",
+      ];
+
       const nonUsCityRe = /\b(canada|toronto|vancouver|montreal|ottawa|calgary|united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|oxford|belfast|cardiff|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|malaysia|penang|kuala lumpur|hong kong|turkey|istanbul|pakistan|islamabad|karachi|lahore|emea|apac|latam)\b/i;
       const explicitUsRe = /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us|new york|san francisco|california|virginia|texas|washington|chicago|boston|seattle|denver|atlanta|florida|north carolina|colorado|massachusetts)\b/i;
 
@@ -1202,6 +1211,7 @@ export async function GET(request: Request) {
             ? pref.target_titles.split(",")
             : [];
         const activeTitles = rawTitles.map((t: any) => String(t || "").trim()).filter(Boolean);
+        const scopedTitles = activeTitles.length > 0 ? activeTitles : defaultTitles;
 
         const rawLocs = Array.isArray(pref.target_locations)
           ? pref.target_locations
@@ -1234,7 +1244,7 @@ export async function GET(request: Request) {
             (/\bcambridge\b/i.test(loc) && !/\b(ma|massachusetts|usa|united states)\b/i.test(loc));
           if (wantsUk ? !isUk : (isUk || (hasNonUs && !hasExplicitUs))) return false;
 
-          if (activeTitles.length > 0 && !isJobMatchingRoleScope(j.title, activeTitles, "")) {
+          if (!isJobMatchingRoleScope(j.title, scopedTitles, "")) {
             return false;
           }
 
@@ -1309,7 +1319,7 @@ export async function GET(request: Request) {
 
         const prefsSummary = [
           wantsUk ? "GB" : "US",
-          activeTitles.length > 0 ? activeTitles.slice(0, 2).join(", ") : "All Active Roles",
+          activeTitles.length > 0 ? activeTitles.slice(0, 2).join(", ") : "Data/Analytics Scope",
           String(pref.zone || "ALL") !== "ALL" ? `Zone:${pref.zone}` : (locs.filter((l: string) => !/^(united kingdom|uk|united states|usa)$/i.test(l))[0] || "All Locs"),
           minSal > 0 ? `$${Math.round(minSal / 1000)}k+` : "Any Salary",
         ].join(" · ");
