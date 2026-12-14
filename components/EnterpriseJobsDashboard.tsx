@@ -2495,8 +2495,10 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     setFortune500Only(false);
     setMinSalaryFloor(0);
     setMaxMiles(0);
-    setTargetTitlesText(DEFAULT_TARGET_TITLES);
+    setTargetTitlesText("");
     setPendingRemovalTitles([]);
+    setAllRolesMode(true);
+    setBypassTitleGate(false);
     setHideApplied(false);
     setYearsExpFilter("ALL");
     setHideGreenCard(false);
