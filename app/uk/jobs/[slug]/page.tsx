@@ -1,0 +1,125 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { findJobBySlugResilient } from "@/lib/kvJobLookup";
+import { buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
+
+export const revalidate = 3600;
+
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+
+function parseUkSalaryJsonLd(salaryRange?: string | null) {
+  if (!salaryRange) return null;
+  const matches = [...salaryRange.matchAll(/(?:£|GBP)?\s*(\d{2,3}(?:,\d{3})*|\d+(?:\.\d+)?)\s*(k|K)?/gi)];
+  const nums = matches
+    .map((m) => {
+      const raw = parseFloat(m[1].replace(/,/g, ""));
+      if (Number.isNaN(raw)) return null;
+      return m[2] || raw < 1000 ? Math.round(raw * 1000) : Math.round(raw);
+    })
+    .filter((n): n is number => n !== null && n >= 18000 && n <= 500000);
+  if (nums.length === 0) return null;
+  const minValue = Math.min(...nums);
+  const maxValue = Math.max(...nums);
+  return {
+    "@type": "MonetaryAmount",
+    currency: "GBP",
+    value: {
+      "@type": "QuantitativeValue",
+      ...(minValue === maxValue ? { value: minValue } : { minValue, maxValue }),
+      unitText: "YEAR",
+    },
+  };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const job = await findJobBySlugResilient(slug);
+  if (!job) {
+    return {
+      title: "UK Role Not Found | CareerAI UK",
+      robots: { index: false, follow: true },
+    };
+  }
+  const cleanTitle = sanitizeJobTitle(job.title) || "Verified UK Role";
+  const company = (job.company || "Verified UK Employer").trim();
+  const loc = (job.location || "United Kingdom").trim();
+  const canonicalUrl = `${siteUrl}/uk/jobs/${slug}`;
+  const usUrl = `${siteUrl}/jobs/${slug}`;
+  const fullTitle = `${cleanTitle} at ${company} (UK) | CareerAI`;
+  const description = `${cleanTitle} at ${company} in ${loc}. Direct UK employer listing and tailored CV tools on CareerAI.`;
+
+  return {
+    title: { absolute: fullTitle },
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        "en-GB": canonicalUrl,
+        "en-US": usUrl,
+      },
+    },
+    robots: job.is_active === false ? { index: false, follow: true } : { index: true, follow: true },
+    openGraph: {
+      title: fullTitle,
+      description,
+      url: canonicalUrl,
+      type: "article",
+    },
+  };
+}
+
+export default async function UkJobVariantPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const job = await findJobBySlugResilient(slug);
+  if (!job) notFound();
+
+  const cleanTitle = sanitizeJobTitle(job.title) || "Verified UK Role";
+  const company = job.company || "Verified UK Employer";
+  const location = job.location || "United Kingdom";
+  const canonicalUrl = `${siteUrl}/uk/jobs/${slug}`;
+  const usUrl = `${siteUrl}/jobs/${slug}`;
+  const resolvedSlug = job.slug || buildJobSlug(job);
+  const salaryLd = parseUkSalaryJsonLd(job.salary_range);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: cleanTitle,
+    hiringOrganization: {
+      "@type": "Organization",
+      name: company,
+    },
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: location,
+        addressCountry: "GB",
+      },
+    },
+    ...(salaryLd ? { baseSalary: salaryLd } : {}),
+    url: canonicalUrl,
+  };
+
+  return (
+    <main className="mx-auto max-w-4xl px-6 py-10 text-slate-900">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <div className="mb-6 flex flex-wrap items-center gap-3 text-xs font-semibold text-indigo-700">
+        <Link href="/uk" className="hover:underline">UK Jobs Hub (/uk)</Link>
+        <span>·</span>
+        <Link href="/dashboard?country=GB" className="hover:underline">Open UK Dashboard</Link>
+        <span>·</span>
+        <a href={usUrl} className="text-slate-600 hover:underline">US Variant (/jobs/{resolvedSlug})</a>
+      </div>
+      <h1 className="text-3xl font-bold tracking-tight text-slate-900">{cleanTitle}</h1>
+      <p className="mt-2 text-base font-medium text-slate-700">{company} — {location} (UK Variant)</p>
+      {job.salary_range && (
+        <p className="mt-2 text-sm font-semibold text-emerald-700">Compensation: {job.salary_range}</p>
+      )}
+      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 whitespace-pre-line">
+        {String(job.description || "Direct UK role verified on CareerAI.")}
+      </div>
+    </main>
+  );
+}
