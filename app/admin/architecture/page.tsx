@@ -271,9 +271,12 @@ export default function AdminArchitecturePage() {
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400">
                   <th className="py-1.5 pr-4">User Email</th>
-                  <th className="py-1.5 px-3">Expected Jobs</th>
-                  <th className="py-1.5 px-3">Actual Jobs</th>
+                  <th className="py-1.5 px-3">Expected</th>
+                  <th className="py-1.5 px-3">Actual</th>
+                  <th className="py-1.5 px-3">US (Exp/Act)</th>
+                  <th className="py-1.5 px-3">UK (Exp/Act)</th>
                   <th className="py-1.5 px-3">Delta</th>
+                  <th className="py-1.5 px-3">Accuracy %</th>
                   <th className="py-1.5 pl-3">Active Preferences</th>
                 </tr>
               </thead>
