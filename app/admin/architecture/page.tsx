@@ -118,6 +118,16 @@ function estimateLocalPuts(cfg: ArchitectureScheduleConfig): number {
 
 export default function AdminArchitecturePage() {
   const [data, setData] = useState<ArchResponse | null>(null);
+  const [overviewChecks, setOverviewChecks] = useState<any[]>([]);
+  const [countryValidation, setCountryValidation] = useState<{
+    usPct: string;
+    usValid: number;
+    usTotal: number;
+    gbPct: string;
+    gbValid: number;
+    gbTotal: number;
+  }>({ usPct: "0.0", usValid: 0, usTotal: 0, gbPct: "0.0", gbValid: 0, gbTotal: 0 });
+
   const [draft, setDraft] = useState<ArchitectureScheduleConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -128,6 +138,34 @@ export default function AdminArchitecturePage() {
     try {
       const res = await fetch("/api/admin/architecture", { cache: "no-store" });
       const json = await res.json();
+      fetch("/api/admin/overview")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (Array.isArray(j?.validationChecks)) setOverviewChecks(j.validationChecks);
+        })
+        .catch(() => {});
+      Promise.all([
+        fetch("/api/jobs/verified?country=US&page=0&limit=500").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch("/api/jobs/verified?country=GB&page=0&limit=500").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      ]).then(([usRows, gbRows]) => {
+        const calcCountry = (rows: any[]) => {
+          const list = Array.isArray(rows) ? rows : [];
+          const valid = list.filter((j) => Boolean(j?.title && j?.company && j?.url)).length;
+          const total = list.length;
+          const pct = total > 0 ? ((valid / total) * 100).toFixed(1) : "0.0";
+          return { pct, valid, total };
+        };
+        const us = calcCountry(usRows);
+        const gb = calcCountry(gbRows);
+        setCountryValidation({
+          usPct: us.pct,
+          usValid: us.valid,
+          usTotal: us.total,
+          gbPct: gb.pct,
+          gbValid: gb.valid,
+          gbTotal: gb.total,
+        });
+      });
       if (json?.ok) {
         setData(json);
         setDraft(json.config);
@@ -181,6 +219,10 @@ export default function AdminArchitecturePage() {
   const limit = draft?.dailyKvPutLimit || 1000;
   const todayPct = Math.min(100, Math.round(((stats?.todayPuts || 0) / limit) * 100));
   const yestPct = Math.min(100, Math.round(((stats?.yesterdayPuts || 0) / limit) * 100));
+  const archValidationPassed = overviewChecks.filter((c: any) => Boolean(c?.passed)).length;
+  const archValidationTotal = overviewChecks.length;
+  const validationPassPct =
+    archValidationTotal > 0 ? ((archValidationPassed / archValidationTotal) * 100).toFixed(1) : "0.0";
   const draftProjected = draft ? estimateLocalPuts(draft) : 0;
 
   return (
@@ -205,7 +247,27 @@ export default function AdminArchitecturePage() {
         </div>
       </div>
 
-      <ReliabilityAccuracyCard />
+        <div className="mb-4 grid grid-cols-1 gap-2 rounded-xl border border-slate-700/80 bg-slate-900/70 p-4 text-sm sm:grid-cols-3">
+          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
+            <span className="text-xs uppercase tracking-wider text-slate-400">Overall Validation</span>
+            <span className="font-semibold text-emerald-300">
+              {validationPassPct}% ({archValidationPassed}/{archValidationTotal})
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
+            <span className="text-xs uppercase tracking-wider text-slate-400">US Validation %</span>
+            <span className="font-semibold text-sky-300">
+              {countryValidation.usPct}% ({countryValidation.usValid}/{countryValidation.usTotal})
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
+            <span className="text-xs uppercase tracking-wider text-slate-400">UK (GB) Validation %</span>
+            <span className="font-semibold text-amber-300">
+              {countryValidation.gbPct}% ({countryValidation.gbValid}/{countryValidation.gbTotal})
+            </span>
+          </div>
+        </div>
+<ReliabilityAccuracyCard />
 
       {banner && (
         <div className="p-3 rounded-lg bg-slate-900 border border-indigo-500/40 text-sm text-indigo-200">

@@ -99,6 +99,12 @@ export default function AdminCommandCenterPage() {
     (u: any) => !searchEmail || (u.email || "").toLowerCase().includes(searchEmail.toLowerCase())
   );
 
+  const validationChecks = Array.isArray(data?.validationChecks) ? data.validationChecks : [];
+  const validationPassedCount = validationChecks.filter((c: any) => Boolean(c?.passed)).length;
+  const validationTotalCount = validationChecks.length;
+  const validationPassPct =
+    validationTotalCount > 0 ? ((validationPassedCount / validationTotalCount) * 100).toFixed(1) : "0.0";
+
   const adminApiEndpoints = ["/api/admin/overview","/api/admin/telemetry","/api/admin/usage","/api/cron/ingest","/api/jobs/live-sync","/api/jobs/sweep-active","/api/jobs/hydrate-descriptions","/api/ai/tailor-resume"];
   async function runFullAppHeal() {
     setHealingAllGates(true);
@@ -140,6 +146,9 @@ export default function AdminCommandCenterPage() {
 
       <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+              Validation: {validationPassPct}% ({validationPassedCount}/{validationTotalCount})
+            </span>
           <div>
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
