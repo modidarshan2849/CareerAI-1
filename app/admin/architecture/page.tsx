@@ -119,6 +119,7 @@ function estimateLocalPuts(cfg: ArchitectureScheduleConfig): number {
 export default function AdminArchitecturePage() {
   const [data, setData] = useState<ArchResponse | null>(null);
   const [overviewChecks, setOverviewChecks] = useState<any[]>([]);
+  const [userExpectedActual, setUserExpectedActual] = useState<Array<{ email: string; expectedJobs: number; actualJobs: number; delta: number }>>([]);
   const [countryValidation, setCountryValidation] = useState<{
     usPct: string;
     usValid: number;
@@ -142,6 +143,7 @@ export default function AdminArchitecturePage() {
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
           if (Array.isArray(j?.validationChecks)) setOverviewChecks(j.validationChecks);
+          if (Array.isArray(j?.userExpectedActualByEmail)) setUserExpectedActual(j.userExpectedActualByEmail);
         })
         .catch(() => {});
       Promise.all([
@@ -247,24 +249,36 @@ export default function AdminArchitecturePage() {
         </div>
       </div>
 
-        <div className="mb-4 grid grid-cols-1 gap-2 rounded-xl border border-slate-700/80 bg-slate-900/70 p-4 text-sm sm:grid-cols-3">
-          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
-            <span className="text-xs uppercase tracking-wider text-slate-400">Overall Validation</span>
-            <span className="font-semibold text-emerald-300">
-              {validationPassPct}% ({archValidationPassed}/{archValidationTotal})
+        <div className="mb-4 rounded-xl border border-slate-700/80 bg-slate-900/70 p-4 text-sm">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Expected vs. Actual Jobs — Top 5 Users by Email
+            </span>
+            <span className="text-xs font-semibold text-emerald-300">
+              Gate Pass: {validationPassPct}% ({archValidationPassed}/{archValidationTotal})
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
-            <span className="text-xs uppercase tracking-wider text-slate-400">US Validation %</span>
-            <span className="font-semibold text-sky-300">
-              {countryValidation.usPct}% ({countryValidation.usValid}/{countryValidation.usTotal})
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
-            <span className="text-xs uppercase tracking-wider text-slate-400">UK (GB) Validation %</span>
-            <span className="font-semibold text-amber-300">
-              {countryValidation.gbPct}% ({countryValidation.gbValid}/{countryValidation.gbTotal})
-            </span>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-slate-400">
+                  <th className="py-1.5 pr-4">User Email</th>
+                  <th className="py-1.5 px-3">Expected Jobs</th>
+                  <th className="py-1.5 px-3">Actual Jobs</th>
+                  <th className="py-1.5 pl-3">Delta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {userExpectedActual.slice(0, 5).map((row) => (
+                  <tr key={row.email} className="border-b border-slate-800/60 text-slate-200">
+                    <td className="py-1.5 pr-4 font-mono">{row.email}</td>
+                    <td className="py-1.5 px-3">{row.expectedJobs}</td>
+                    <td className="py-1.5 px-3">{row.actualJobs}</td>
+                    <td className="py-1.5 pl-3 font-semibold text-amber-300">{row.delta}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 <ReliabilityAccuracyCard />
