@@ -120,7 +120,7 @@ function estimateLocalPuts(cfg: ArchitectureScheduleConfig): number {
 export default function AdminArchitecturePage() {
   const [data, setData] = useState<ArchResponse | null>(null);
   const [overviewChecks, setOverviewChecks] = useState<any[]>([]);
-  const [userExpectedActual, setUserExpectedActual] = useState<Array<{ email: string; expectedJobs: number; actualJobs: number; delta: number }>>([]);
+  const [userExpectedActual, setUserExpectedActual] = useState<Array<{ email: string; expectedJobs: number; actualJobs: number; delta: number; usExpected?: number; usActual?: number; ukExpected?: number; ukActual?: number; accuracyPct?: number; preferencesSummary?: string }>>([]);
   const [countryValidation, setCountryValidation] = useState<{
     usPct: string;
     usValid: number;
