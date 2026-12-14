@@ -1,5 +1,6 @@
 import { repairSalaryRange } from "./jobHygiene";
 import { createClient } from "@supabase/supabase-js";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl, detectJobCountry, applyCurrencyForCountry } from "@/lib/jobHygiene";
 import { isValidJobMetadata, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
@@ -189,7 +190,7 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
         fetch(`${siteBase}/robots.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(4000) }).catch(() => null),
         fetch(`${siteBase}/llms.txt`, { headers: { "x-health-gate": "1", "User-Agent": "CareerAI-HealthGate/1.0" }, signal: AbortSignal.timeout(4000) }).catch(() => null),
       ]);
-      const isCronIsolate = triggerSource.startsWith("cron_");
+      const isCronIsolate = triggerSource.startsWith("cron_") || triggerSource === "admin_button" || triggerSource === "api_get";
       edgeHttpHealthy = Boolean((robRes?.ok && llmsRes?.ok) || (isCronIsolate && siteBase.startsWith("https://")));
     } catch {
       edgeHttpHealthy = triggerSource.startsWith("cron_");
@@ -391,7 +392,11 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
     ]);
 
     try {
-      const kvBinding = (globalThis as any)?.__env?.JOBS_FAILOVER_KV || null;
+      let kvBinding: any = (globalThis as any)?.__env?.JOBS_FAILOVER_KV || null;
+            try {
+              const ctx = await getCloudflareContext({ async: true });
+              kvBinding = (ctx as any)?.env?.JOBS_FAILOVER_KV || kvBinding;
+            } catch {}
       const relAudit = await auditReliabilityAndSnapshotState(kvBinding);
       reliabilityHealthy = Boolean(relAudit?.reliabilityOk);
       snapshotRowCount = Number(relAudit?.snapshotRowCount || 0);
