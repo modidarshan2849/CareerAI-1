@@ -1108,88 +1108,100 @@ export async function GET(request: Request) {
       breakdown: apiBreakdown,
     },
     userExpectedActualByEmail: await (async () => {
-      let jobsPool: any[] = [];
+      let dbJobs: any[] = [];
+      let kvJobs: any[] = [];
+
       try {
         const { data: catalogSample } = await admin
           .from("verified_jobs")
-          .select("title, description, location, country_code, is_remote, work_mode, min_salary, zone, is_active, status")
+          .select("id, url, title, company, description, location, country_code, is_remote, work_mode, min_salary, zone, is_active, status")
           .eq("is_active", true)
           .limit(8000);
-        if (Array.isArray(catalogSample) && catalogSample.length > 0) {
-          jobsPool = catalogSample;
-        }
+        if (Array.isArray(catalogSample)) dbJobs = catalogSample;
       } catch {}
 
-      if (jobsPool.length === 0) {
-        try {
-          const cfCtxMod: any = await import("@opennextjs/cloudflare").catch(() => null);
-          const ctx = cfCtxMod?.getCloudflareContext
-            ? await cfCtxMod.getCloudflareContext({ async: true }).catch(() => null)
-            : null;
-          const kvAny: any =
-            ctx?.env?.JOBS_FAILOVER_KV ||
-            (globalThis as any).__env?.JOBS_FAILOVER_KV ||
-            (process as any).env?.JOBS_FAILOVER_KV;
-          if (kvAny && typeof kvAny.get === "function") {
+      try {
+        const cfCtxMod: any = await import("@opennextjs/cloudflare").catch(() => null);
+        const ctx = cfCtxMod?.getCloudflareContext
+          ? await cfCtxMod.getCloudflareContext({ async: true }).catch(() => null)
+          : null;
+        const kvAny: any =
+          ctx?.env?.JOBS_FAILOVER_KV ||
+          (globalThis as any).__env?.JOBS_FAILOVER_KV ||
+          (process as any).env?.JOBS_FAILOVER_KV;
+        if (kvAny && typeof kvAny.get === "function") {
+          for (let s = 0; s < 6; s++) {
+            const shardRaw = await kvAny.get(`careerai:jobs_shard_${s}`);
+            if (shardRaw) {
+              const sp = typeof shardRaw === "string" ? JSON.parse(shardRaw) : shardRaw;
+              const sArr = Array.isArray(sp?.jobs) ? sp.jobs : Array.isArray(sp) ? sp : [];
+              kvJobs.push(...sArr);
+            }
+          }
+          if (kvJobs.length === 0) {
             const snapRaw = await kvAny.get("careerai:jobs_snapshot_v1");
             if (snapRaw) {
               const parsed = typeof snapRaw === "string" ? JSON.parse(snapRaw) : snapRaw;
               const arr = Array.isArray(parsed?.jobs) ? parsed.jobs : Array.isArray(parsed) ? parsed : [];
-              jobsPool.push(...arr);
-            }
-            for (let s = 0; s < 6; s++) {
-              const shardRaw = await kvAny.get(`careerai:jobs_shard_${s}`);
-              if (shardRaw) {
-                const sp = typeof shardRaw === "string" ? JSON.parse(shardRaw) : shardRaw;
-                const sArr = Array.isArray(sp?.jobs) ? sp.jobs : Array.isArray(sp) ? sp : [];
-                jobsPool.push(...sArr);
-              }
+              kvJobs.push(...arr);
             }
           }
-        } catch {}
-      }
+        }
+      } catch {}
 
-      if (jobsPool.length === 0) {
+      if (kvJobs.length === 0) {
         try {
           const baseOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
-          const [usRes, gbRes] = await Promise.all([
-            fetch(`${baseOrigin}/api/jobs/verified?country=US&page=0&limit=500`, { headers: { "x-health-gate": "1" } }),
-            fetch(`${baseOrigin}/api/jobs/verified?country=GB&page=0&limit=500`, { headers: { "x-health-gate": "1" } }),
-          ]);
-          const usArr = usRes.ok ? await usRes.json() : [];
-          const gbArr = gbRes.ok ? await gbRes.json() : [];
-          jobsPool = [
-            ...(Array.isArray(usArr) ? usArr : []),
-            ...(Array.isArray(gbArr) ? gbArr : []),
-          ];
+          const pages = await Promise.all(
+            [0, 1, 2, 3, 4, 5].map((p) =>
+              fetch(`${baseOrigin}/api/jobs/verified?page=${p}&limit=500`, { headers: { "x-health-gate": "1" } })
+                .then((r) => (r.ok ? r.json() : []))
+                .catch(() => [])
+            )
+          );
+          kvJobs = pages.flatMap((a) => (Array.isArray(a) ? a : []));
         } catch {}
       }
 
-      const dedupMap = new Map<string, any>();
-      for (const j of jobsPool) {
-        const key = String(j?.id || `${j?.title || ""}|${j?.company || ""}|${j?.location || ""}`);
-        if (key && !dedupMap.has(key)) dedupMap.set(key, j);
-      }
-      const uniqueJobs = Array.from(dedupMap.values());
+      const dedupList = (list: any[]) => {
+        const seen = new Set<string>();
+        const out: any[] = [];
+        for (const j of list) {
+          if (j?.is_active === false || String(j?.status || "").toLowerCase() === "closed") continue;
+          if (/\bjobs\s*$/i.test(String(j?.title || "").trim())) continue;
+          const normUrl = String(j?.url || "")
+            .trim()
+            .toLowerCase()
+            .replace(/^https?:\/\/(www\.)?/, "")
+            .replace(/[?#].*$/, "")
+            .replace(/\/+$/, "");
+          const normCompany = String(j?.company || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+          const normTitle = String(j?.title || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+          const normLoc = String(j?.location || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+          const primaryKey = normUrl ? `url:${normUrl}` : `${normCompany}|${normTitle}|${normLoc}`;
+          const altKey = `${normCompany}|${normTitle}|${normLoc}`;
+          if (seen.has(primaryKey) || seen.has(altKey)) continue;
+          seen.add(primaryKey);
+          seen.add(altKey);
+          out.push(j);
+        }
+        return out;
+      };
 
-      const defaultTitles = [
-        "Data Analyst",
-        "Senior Data Analyst",
-        "Lead Data Analyst",
-        "Business Intelligence Analyst",
-        "Data Engineer",
-        "Analytics Engineer",
-      ];
+      const uniqueDbJobs = dedupList(dbJobs);
+      const uniqueKvJobs = dedupList(kvJobs.length > 0 ? kvJobs : dbJobs);
+      const effectiveDbJobs = uniqueDbJobs.length > 0 ? uniqueDbJobs : uniqueKvJobs;
 
-      return userRows.slice(0, 5).map((ur) => {
-        const pref: any = prefByUserId.get(ur.id) || {};
+      const nonUsCityRe = /\b(canada|toronto|vancouver|montreal|ottawa|calgary|united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|oxford|belfast|cardiff|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|malaysia|penang|kuala lumpur|hong kong|turkey|istanbul|pakistan|islamabad|karachi|lahore|emea|apac|latam)\b/i;
+      const explicitUsRe = /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us|new york|san francisco|california|virginia|texas|washington|chicago|boston|seattle|denver|atlanta|florida|north carolina|colorado|massachusetts)\b/i;
+
+      const countForPref = (pool: any[], pref: any) => {
         const rawTitles = Array.isArray(pref.target_titles)
           ? pref.target_titles
           : typeof pref.target_titles === "string"
             ? pref.target_titles.split(",")
             : [];
         const activeTitles = rawTitles.map((t: any) => String(t || "").trim()).filter(Boolean);
-        const effectiveTitles = activeTitles.length > 0 ? activeTitles : defaultTitles;
 
         const rawLocs = Array.isArray(pref.target_locations)
           ? pref.target_locations
@@ -1204,14 +1216,13 @@ export async function GET(request: Request) {
 
         const wantsUk =
           String(pref.country || "").toUpperCase() === "GB" ||
-          locs.some((l: string) => /\b(uk|united kingdom|london|england|scotland|wales|manchester|birmingham|edinburgh)\b/i.test(l));
+          locs.some((l: string) => /^(united kingdom|uk)$/i.test(l));
 
-        const nonUsCityRe = /\b(canada|toronto|vancouver|montreal|ottawa|calgary|united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|oxford|belfast|cardiff|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|malaysia|penang|kuala lumpur|hong kong|turkey|istanbul|pakistan|islamabad|karachi|lahore|emea|apac|latam)\b/i;
-        const explicitUsRe = /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us|new york|san francisco|california|virginia|texas|washington|chicago|boston|seattle|denver|atlanta|florida|north carolina|colorado|massachusetts)\b/i;
-        const countryMatched = uniqueJobs.filter((j: any) => {
-          if (j?.is_active === false || String(j?.status || "").toLowerCase() === "closed") {
-            return false;
-          }
+        const specificLocs = locs.filter((l: string) => !/^(united kingdom|uk|united states|usa)$/i.test(l));
+        const hideRestricted = pref.hide_green_card !== false;
+        const zoneVal = String(pref.zone || "ALL").toUpperCase();
+
+        return pool.filter((j: any) => {
           const cc = String(j.country_code || "").toUpperCase();
           const loc = String(j.location || "").toLowerCase();
           const hasExplicitUs = explicitUsRe.test(loc);
@@ -1221,18 +1232,12 @@ export async function GET(request: Request) {
             cc === "UK" ||
             /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|oxford|belfast|cardiff)\b/i.test(loc) ||
             (/\bcambridge\b/i.test(loc) && !/\b(ma|massachusetts|usa|united states)\b/i.test(loc));
-          if (wantsUk) return isUk;
-          if (hasNonUs && !hasExplicitUs) return false;
-          return !isUk;
-        });
+          if (wantsUk ? !isUk : (isUk || (hasNonUs && !hasExplicitUs))) return false;
 
-        const titleMatched = countryMatched.filter((j: any) =>
-          isJobMatchingRoleScope(j.title, effectiveTitles, "")
-        );
+          if (activeTitles.length > 0 && !isJobMatchingRoleScope(j.title, activeTitles, "")) {
+            return false;
+          }
 
-        const specificLocs = locs.filter((l: string) => !/^united kingdom$/i.test(l));
-        const hideRestricted = pref.hide_green_card !== false;
-        const actualMatched = titleMatched.filter((j: any) => {
           if (hideRestricted) {
             const authText = `${j.title || ""} ${j.work_authorization || ""} ${j.visa_sponsorship || ""}`.toLowerCase();
             if (/\b(us citizen|u\.s\. citizen|green card|security clearance|ts\/sci|secret clearance)\b/i.test(authText)) {
@@ -1240,7 +1245,6 @@ export async function GET(request: Request) {
             }
           }
           if (specificLocs.length > 0) {
-            const loc = String(j.location || "").toLowerCase();
             const isRemoteJob = Boolean(j.is_remote) || /remote/i.test(`${loc} ${j.work_mode || ""}`);
             const locOk =
               (isRemoteJob && specificLocs.some((l: string) => l.includes("remote"))) ||
@@ -1254,38 +1258,72 @@ export async function GET(request: Request) {
           if (minSal > 0 && typeof j.min_salary === "number" && j.min_salary > 0 && j.min_salary < minSal) {
             return false;
           }
-          const zoneVal = String(pref.zone || "ALL").toUpperCase();
           if (zoneVal === "REMOTE") {
             const isRem = Boolean(j.is_remote) || /\bremote\b/i.test(`${j.location || ""} ${j.work_mode || ""}`);
             if (!isRem) return false;
           } else if (zoneVal === "VA_DMV") {
-            const locStr = String(j.location || "");
-            if (!/\b(virginia|va|maryland|md|washington\s*,?\s*dc|dc|norfolk|virginia beach|richmond|arlington|mclean|reston|tysons)\b/i.test(locStr)) {
+            if (!/\b(virginia|va|maryland|md|washington\s*,?\s*dc|dc|norfolk|virginia beach|richmond|arlington|mclean|reston|tysons)\b/i.test(String(j.location || ""))) {
               return false;
             }
           }
           if (pref.hide_mandatory_masters === true) {
-            const textBlob = `${j.title || ""} ${j.description || ""}`;
-            if (/\b(master'?s\s+degree\s+(required|mandatory)|ms\s+or\s+phd\s+required)\b/i.test(textBlob)) {
+            if (/\b(master'?s\s+degree\s+(required|mandatory)|ms\s+or\s+phd\s+required)\b/i.test(`${j.title || ""} ${j.description || ""}`)) {
               return false;
             }
           }
           return true;
-        });
+        }).length;
+      };
 
-        const expectedJobs = titleMatched.length;
-        const actualJobs = actualMatched.length;
+      return userRows.slice(0, 5).map((ur) => {
+        const pref: any = prefByUserId.get(ur.id) || {};
+        const rawTitles = Array.isArray(pref.target_titles)
+          ? pref.target_titles
+          : typeof pref.target_titles === "string"
+            ? pref.target_titles.split(",")
+            : [];
+        const activeTitles = rawTitles.map((t: any) => String(t || "").trim()).filter(Boolean);
+        const rawLocs = Array.isArray(pref.target_locations)
+          ? pref.target_locations
+          : typeof pref.target_locations === "string"
+            ? pref.target_locations.split(",")
+            : [];
+        const locs = rawLocs.map((l: any) => String(l || "").trim()).filter(Boolean);
+        const wantsUk =
+          String(pref.country || "").toUpperCase() === "GB" ||
+          locs.some((l: string) => /^(united kingdom|uk)$/i.test(l));
+        const minSal = Number(pref.min_salary) || 0;
+
+        const expectedJobs = countForPref(effectiveDbJobs, pref);
+        const actualJobs = countForPref(uniqueKvJobs, pref);
+
+        const usPref = { ...pref, country: "US", target_locations: locs.filter((l: string) => !/^(united kingdom|uk)$/i.test(l)) };
+        const ukPref = { ...pref, country: "GB", zone: "ALL", target_locations: locs.filter((l: string) => !/^(united states|usa)$/i.test(l)) };
+        const usExpected = countForPref(effectiveDbJobs, usPref);
+        const usActual = countForPref(uniqueKvJobs, usPref);
+        const ukExpected = countForPref(effectiveDbJobs, ukPref);
+        const ukActual = countForPref(uniqueKvJobs, ukPref);
+
+        const denom = Math.max(expectedJobs, actualJobs);
+        const accuracyPct = denom === 0 ? 100 : Number(((Math.min(expectedJobs, actualJobs) / denom) * 100).toFixed(1));
+
         const prefsSummary = [
           wantsUk ? "GB" : "US",
-          activeTitles.length > 0 ? activeTitles.slice(0, 2).join(", ") : "Default Data/AI",
-          String(pref.zone || "ALL") !== "ALL" ? `Zone:${pref.zone}` : (specificLocs[0] || "All Locs"),
-          minSal > 0 ? `$${Math.round(minSal / 1000)}k+` : null,
-        ].filter(Boolean).join(" · ");
+          activeTitles.length > 0 ? activeTitles.slice(0, 2).join(", ") : "All Active Roles",
+          String(pref.zone || "ALL") !== "ALL" ? `Zone:${pref.zone}` : (locs.filter((l: string) => !/^(united kingdom|uk|united states|usa)$/i.test(l))[0] || "All Locs"),
+          minSal > 0 ? `$${Math.round(minSal / 1000)}k+` : "Any Salary",
+        ].join(" · ");
+
         return {
           email: ur.email,
           expectedJobs,
           actualJobs,
           delta: actualJobs - expectedJobs,
+          usExpected,
+          usActual,
+          ukExpected,
+          ukActual,
+          accuracyPct,
           preferencesSummary: prefsSummary,
         };
       });
