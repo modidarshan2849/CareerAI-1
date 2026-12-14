@@ -136,7 +136,9 @@ function resolveRoleHubSlug(title: string): { slug: string; label: string } {
   if (t.includes("data engineer")) return { slug: "data-engineer", label: "Data Engineer Jobs" };
   if (t.includes("data scientist")) return { slug: "data-scientist", label: "Data Scientist Jobs" };
   if (t.includes("software engineer")) return { slug: "software-engineer", label: "Software Engineer Jobs" };
-  if (t.includes("product manager")) return { slug: "product-manager", label: "Product Manager Jobs" };
+  if (t.includes("product manager") || t.includes("product owner")) return { slug: "product-manager", label: "Product Manager Jobs" };
+  if (t.includes("program manager")) return { slug: "program-manager", label: "Program Manager Jobs" };
+  if (t.includes("project manager") || t.includes("delivery manager") || t.includes("scrum master")) return { slug: "project-manager", label: "Project Manager Jobs" };
   if (t.includes("senior data analyst")) return { slug: "senior-data-analyst", label: "Senior Data Analyst Jobs" };
   return { slug: "data-analyst", label: "Data Analyst Jobs" };
 }
