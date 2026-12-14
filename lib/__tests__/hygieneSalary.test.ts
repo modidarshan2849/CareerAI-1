@@ -200,3 +200,16 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(wCode.includes("sendFailureAlert(\"Snapshot-Refresh\""), "worker-entry must fire failure alerts on malformed URL or failed delta fetch");
   console.log("SUPABASE_URL_AND_NO_SILENT_STALE_RESAVE_GATE: PASS");
 })();
+
+// Automated regression lock: 1,000-request UI probe, 250-row SSR slice, and bypassTitleScope label
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const cardCode = fs.readFileSync("components/admin/ReliabilityAccuracyCard.tsx", "utf8");
+  const dashCode = fs.readFileSync("app/dashboard/page.tsx", "utf8");
+  const dashUiCode = fs.readFileSync("components/EnterpriseJobsDashboard.tsx", "utf8");
+  assert(cardCode.includes("const total = 1000;"), "ReliabilityAccuracyCard must run 1,000 requests");
+  assert(!dashCode.includes(".slice(0, 50)"), "app/dashboard/page.tsx must not starve SSR initialJobs to 50 rows");
+  assert(dashUiCode.includes("{bypassTitleScope ? \"Scope: All Industry Roles\" : \"Scope: Title-Matched\"}"), "EnterpriseJobsDashboard scope label must track bypassTitleScope");
+  console.log("RELIABILITY_1000_AND_DASHBOARD_SLICE_GATE: PASS");
+})();
