@@ -106,8 +106,60 @@ export default async function RoleHubPage({ params }: { params: Promise<{ role: 
           <Link href="/skills/sql" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">SQL Jobs</Link>
           <Link href="/skills/snowflake" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">Snowflake Jobs</Link>
           <Link href="/locations/remote" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">Remote US</Link>
+          <Link href="/roles/project-manager" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">Project Manager</Link>
+          <Link href="/roles/product-manager" className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:border-indigo-400">Product Manager</Link>
         </div>
       </header>
+
+      {(() => {
+        const remoteCount = list.filter((j) => /remote/i.test(`${j.location || ""} ${j.work_mode || ""}`)).length;
+        const salaryDisclosedCount = list.filter((j) => j.salary_range && !/not disclosed/i.test(String(j.salary_range))).length;
+        const topEmployers = Array.from(new Set(list.map((j) => String(j.company || "").trim()).filter(Boolean))).slice(0, 5);
+        const remotePct = list.length > 0 ? Math.round((remoteCount / list.length) * 100) : 0;
+        const faqJsonLd = {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: `How many active US ${label} jobs are currently verified on CareerAI?`,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: `CareerAI currently tracks ${list.length} active, direct-ATS US ${label} openings, with ${remotePct}% offering remote flexibility and ${salaryDisclosedCount} listing transparent compensation ranges.`,
+              },
+            },
+            {
+              "@type": "Question",
+              name: `Which companies are actively hiring for US ${label} roles?`,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: topEmployers.length > 0
+                  ? `Active employers hiring US ${label} candidates include ${topEmployers.join(", ")}, with direct links to official company career portals.`
+                  : `CareerAI indexes direct employer ATS boards across US technology, finance, healthcare, and enterprise organizations.`,
+              },
+            },
+          ],
+        };
+        return (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+              <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200">
+                <div className="text-slate-500 font-medium">Remote Availability</div>
+                <div className="mt-1 text-lg font-extrabold text-slate-900">{remotePct}% Remote ({remoteCount})</div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200">
+                <div className="text-slate-500 font-medium">Salary Transparency</div>
+                <div className="mt-1 text-lg font-extrabold text-slate-900">{salaryDisclosedCount} Disclosed Ranges</div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200">
+                <div className="text-slate-500 font-medium">Top Hiring Employers</div>
+                <div className="mt-1 font-semibold text-slate-800 truncate">{topEmployers.slice(0, 3).join(", ") || "Verified Direct ATS"}</div>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       <AdSlot slotId="role-hub-top" format="horizontal" />
       <HubJobList jobs={list} />
