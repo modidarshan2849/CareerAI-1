@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import { ReliabilityAccuracyCard } from "@/components/admin/ReliabilityAccuracyCard";
 import type {
   ArchitectureScheduleConfig,
@@ -139,13 +140,20 @@ export default function AdminArchitecturePage() {
     try {
       const res = await fetch("/api/admin/architecture", { cache: "no-store" });
       const json = await res.json();
-      fetch("/api/admin/overview")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => {
-          if (Array.isArray(j?.validationChecks)) setOverviewChecks(j.validationChecks);
-          if (Array.isArray(j?.userExpectedActualByEmail)) setUserExpectedActual(j.userExpectedActualByEmail);
-        })
-        .catch(() => {});
+      (async () => {
+        try {
+          const supabase = createClient();
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          const headers: Record<string, string> = token ? { Authorization: "Bearer " + token } : {};
+          const ovRes = await fetch("/api/admin/overview", { cache: "no-store", headers });
+          if (ovRes.ok) {
+            const j = await ovRes.json();
+            if (Array.isArray(j?.validationChecks)) setOverviewChecks(j.validationChecks);
+            if (Array.isArray(j?.userExpectedActualByEmail)) setUserExpectedActual(j.userExpectedActualByEmail);
+          }
+        } catch {}
+      })();
       Promise.all([
         fetch("/api/jobs/verified?country=US&page=0&limit=500").then((r) => (r.ok ? r.json() : [])).catch(() => []),
         fetch("/api/jobs/verified?country=GB&page=0&limit=500").then((r) => (r.ok ? r.json() : [])).catch(() => []),
