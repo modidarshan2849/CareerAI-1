@@ -1244,7 +1244,12 @@ export async function GET(request: Request) {
             (/\bcambridge\b/i.test(loc) && !/\b(ma|massachusetts|usa|united states)\b/i.test(loc));
           if (wantsUk ? !isUk : (isUk || (hasNonUs && !hasExplicitUs))) return false;
 
-          if (!isJobMatchingRoleScope(j.title, scopedTitles, "")) {
+          const titleLower = String(j.title || "").toLowerCase();
+          const kwList = Array.isArray(pref.contains_keywords) && pref.contains_keywords.length > 0
+            ? pref.contains_keywords
+            : ["analyst", "data", "analytics", "bi", "sql", "project manager", "program manager"];
+          const matchesKw = kwList.some((k: any) => String(k || "").trim() && titleLower.includes(String(k || "").trim().toLowerCase()));
+          if (!matchesKw && !isJobMatchingRoleScope(j.title, scopedTitles, "")) {
             return false;
           }
 
