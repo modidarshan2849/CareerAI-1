@@ -213,3 +213,13 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(dashUiCode.includes("{bypassTitleScope ? \"Scope: All Industry Roles\" : \"Scope: Title-Matched\"}"), "EnterpriseJobsDashboard scope label must track bypassTitleScope");
   console.log("RELIABILITY_1000_AND_DASHBOARD_SLICE_GATE: PASS");
 })();
+
+// Automated regression lock: do not cache /dashboard HTML shell in worker-entry.ts (prevents React #418)
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const wCode = fs.readFileSync("worker-entry.ts", "utf8");
+  assert(!wCode.includes("DASHBOARD_EDGE_SHELL_CACHE"), "worker-entry.ts must not cache /dashboard HTML shell");
+  assert(!wCode.includes("isAnonDashboardGet"), "worker-entry.ts must not serve cached /dashboard HTML");
+  console.log("DASHBOARD_NO_EDGE_HTML_CACHE_GATE: PASS");
+})();
