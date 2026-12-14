@@ -51,8 +51,8 @@ export function ReliabilityAccuracyCard() {
     setErr(null);
     try {
       const origin = window.location.origin;
-      const total = 100;
-      const concurrency = 5;
+      const total = 1000;
+      const concurrency = 8;
       const endpoints = [
         { name: "/api/jobs/verified?page=0&limit=500", url: `${origin}/api/jobs/verified?page=0&limit=500` },
         { name: "/api/jobs/verified?page=1&limit=500", url: `${origin}/api/jobs/verified?page=1&limit=500` },
@@ -176,7 +176,7 @@ export function ReliabilityAccuracyCard() {
           disabled={running}
           className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
         >
-          {running ? "Running Edge Probe (100 reqs)..." : "Run Live Accuracy Probe"}
+          {running ? "Running Edge Probe (1,000 reqs)..." : "Run Live Accuracy Probe"}
         </button>
       </div>
 
@@ -188,7 +188,7 @@ export function ReliabilityAccuracyCard() {
 
       {!latest && !loading ? (
         <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
-          No reliability probe recorded yet. Click <strong className="text-slate-200">Run Live Accuracy Probe</strong> to benchmark live edge availability against the 99.9% target.
+          No reliability probe recorded yet. Click <strong className="text-slate-200">Run Live Accuracy Probe (1,000 reqs)</strong> to benchmark live edge availability against the 99.9% target.
         </div>
       ) : latest ? (
         <>

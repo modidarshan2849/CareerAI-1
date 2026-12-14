@@ -3444,7 +3444,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${bypassTitleGate ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-slate-700 bg-slate-800 text-slate-300"}`}
                   title="Toggle between all industry roles and strict resume title matching"
                 >
-                  {bypassTitleGate ? "Scope: All Industry Roles" : "Scope: Title-Matched"}
+                  {bypassTitleScope ? "Scope: All Industry Roles" : "Scope: Title-Matched"}
                 </button>
                 <span className="hidden sm:inline">Showing <strong className="text-white">{filtered.length}</strong> roles</span>
                 <button
