@@ -345,6 +345,7 @@ export default {
     }
     if (hour === 4 && minute === 35) {
       lanes.push(runLane("Sync-Companies", "/api/cron/sync-companies", "GET", "Daily 04:35 UTC"));
+      lanes.push(runLane("Daily-SEO-Pulse", "/api/cron/seo-pulse", "GET", "Daily 06:00 UTC"));
     }
 
     ctx.waitUntil(
