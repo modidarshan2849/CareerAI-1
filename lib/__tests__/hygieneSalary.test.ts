@@ -235,3 +235,11 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(hCode.includes("RELIABILITY_AND_SNAPSHOT_SLA"), "autoHealEngine must record RELIABILITY_AND_SNAPSHOT_SLA transitions");
   console.log("FULL_HYDRATION_AND_AUTOHEAL_SLA_GATE: PASS");
 })();
+
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const mCode = fs.readFileSync("middleware.ts", "utf8");
+  assert(mCode.includes("isHealGates"), "middleware.ts must exempt /api/admin/heal-gates from scraper tarpit");
+  console.log("HEAL_GATES_MIDDLEWARE_BYPASS_GATE: PASS");
+})();

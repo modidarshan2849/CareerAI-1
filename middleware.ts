@@ -61,11 +61,13 @@ export function middleware(request: NextRequest) {
   }
 
   const hasBearerAuth = (request.headers.get("authorization") || "").startsWith("Bearer ");
-  const isHealthGate = request.headers.get("x-health-gate") === "1";
+  const isHealthGate = request.headers.get("x-health-gate") === "1" || request.headers.get("x-cloudflare-cron") === "1";
+  const isHealGates = pathname === "/api/admin/heal-gates" || pathname.startsWith("/api/admin/heal-gates/");
 
   if (
     !hasBearerAuth &&
     !isHealthGate &&
+    !isHealGates &&
     (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/api") || pathname.startsWith("/search")) &&
     (!ua || BLOCKED_SCRAPERS.test(ua))
   ) {
