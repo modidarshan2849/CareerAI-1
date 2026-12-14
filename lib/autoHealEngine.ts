@@ -144,6 +144,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       remindersSent: 0,
       edgeHttpHealthy: false,
       storagePruned: false,
+    reliabilityHealthy: true,
+    snapshotRowCount: 0,
       durationMs: Date.now() - startedMs,
       timestamp: nowIso,
       error: "Missing Supabase credentials",
