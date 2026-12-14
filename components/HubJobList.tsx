@@ -40,7 +40,7 @@ export function HubJobList({
       const supabase = createClient();
       supabase.auth
         .getSession()
-        .then(({ data }) => {
+        .then(({ data }: { data?: { session?: { user?: unknown } | null } | null }) => {
           if (active && data?.session?.user) {
             setIsAuthenticated(true);
           }
