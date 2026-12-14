@@ -1,3 +1,4 @@
+import { HubJobList } from "@/components/HubJobList";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
@@ -123,28 +124,7 @@ export default async function SalaryHubPage({ params }: { params: Promise<{ role
 
       <AdSlot slotId="salary-hub-top" format="horizontal" />
 
-      <div className="space-y-3">
-        {jobs.map((job) => (
-          <div key={job.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div>
-              <Link href={`/jobs/${buildJobSlug(job)}`} className="text-base font-bold text-slate-900 hover:text-indigo-600">
-                {sanitizeJobTitle(job.title)}
-              </Link>
-              <p className="text-xs text-slate-600">
-                <Link href={`/companies/${buildCompanySlug(job.company || "")}`} className="font-semibold text-indigo-600 hover:underline">{job.company}</Link> • {job.cleanLocation}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-mono text-xs font-bold text-emerald-800">
-                {job.cleanSalary}
-              </span>
-              <Link href={`/jobs/${buildJobSlug(job)}`} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-600">
-                View Role →
-              </Link>
-            </div>
-          </div>
-        ))}
-      </div>
+      <HubJobList jobs={jobs.map((j) => ({ ...j, location: j.cleanLocation, salary_range: j.cleanSalary }))} />
     </main>
   );
 }
