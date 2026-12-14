@@ -197,7 +197,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: { absolute: fullTitle },
     description,
-    alternates: { canonical: canonicalUrl },
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        "en-US": canonicalUrl,
+        "en-GB": `${siteUrl}/uk/jobs/${slug}`,
+      },
+    },
     robots: job.is_active === false ? { index: false, follow: true } : { index: true, follow: true },
     openGraph: {
       title: fullTitle,

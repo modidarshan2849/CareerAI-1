@@ -89,5 +89,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  return [...staticRoutes, ...hubEntries, ...jobEntries];
+  const seenCompanies = new Set<string>();
+  const companyEntries: MetadataRoute.Sitemap = [];
+  for (const job of allJobs) {
+    const comp = String(job?.company || "").trim();
+    if (!comp) continue;
+    const cSlug = comp.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!cSlug || seenCompanies.has(cSlug)) continue;
+    seenCompanies.add(cSlug);
+    companyEntries.push({
+      url: `${baseUrl}/companies/${cSlug}`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.72,
+    });
+    if (companyEntries.length >= 60) break;
+  }
+
+  return [...staticRoutes, ...hubEntries, ...companyEntries, ...jobEntries];
 }
