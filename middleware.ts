@@ -62,7 +62,7 @@ export function middleware(request: NextRequest) {
 
   const hasBearerAuth = (request.headers.get("authorization") || "").startsWith("Bearer ");
   const isHealthGate = request.headers.get("x-health-gate") === "1" || request.headers.get("x-cloudflare-cron") === "1";
-  const isHealGates = pathname === "/api/admin/heal-gates" || pathname.startsWith("/api/admin/heal-gates/");
+  const isHealGates = pathname === "/api/admin/heal-gates" || pathname.startsWith("/api/admin/heal-gates/") || pathname === "/api/admin/reliability-probe" || pathname.startsWith("/api/admin/reliability-probe/");
 
   if (
     !hasBearerAuth &&
@@ -79,7 +79,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next({ request: { headers: nextHeaders } });
   }
 
-  if (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/guides") || pathname.startsWith("/api")) {
+  if (!isHealthGate && !hasBearerAuth && !isHealGates && (pathname.startsWith("/jobs") || pathname.startsWith("/roles") || pathname.startsWith("/locations") || pathname.startsWith("/visa") || pathname.startsWith("/guides") || pathname.startsWith("/api"))) {
     const ip = getClientIp(request);
     if (ip !== "unknown") {
       const now = Date.now();
