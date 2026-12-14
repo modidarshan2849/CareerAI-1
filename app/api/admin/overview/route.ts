@@ -1,3 +1,4 @@
+import { isJobMatchingRoleScope } from "@/lib/unifiedCatalog";
 import { executeFullAppHeal, recordGateTransitions } from "@/lib/autoHealEngine";
 import atsPortfolioJson from "@/data/ats-portfolio.json";
 import { NextResponse } from "next/server";
@@ -1121,13 +1122,28 @@ export async function GET(request: Request) {
 
       if (jobsPool.length === 0) {
         try {
-          const kvAny: any = (globalThis as any).__env?.JOBS_FAILOVER_KV || (process as any).env?.JOBS_FAILOVER_KV;
+          const cfCtxMod: any = await import("@opennextjs/cloudflare").catch(() => null);
+          const ctx = cfCtxMod?.getCloudflareContext
+            ? await cfCtxMod.getCloudflareContext({ async: true }).catch(() => null)
+            : null;
+          const kvAny: any =
+            ctx?.env?.JOBS_FAILOVER_KV ||
+            (globalThis as any).__env?.JOBS_FAILOVER_KV ||
+            (process as any).env?.JOBS_FAILOVER_KV;
           if (kvAny && typeof kvAny.get === "function") {
             const snapRaw = await kvAny.get("careerai:jobs_snapshot_v1");
             if (snapRaw) {
               const parsed = typeof snapRaw === "string" ? JSON.parse(snapRaw) : snapRaw;
               const arr = Array.isArray(parsed?.jobs) ? parsed.jobs : Array.isArray(parsed) ? parsed : [];
-              jobsPool = arr;
+              jobsPool.push(...arr);
+            }
+            for (let s = 0; s < 5; s++) {
+              const shardRaw = await kvAny.get(`careerai:jobs_shard_${s}`);
+              if (shardRaw) {
+                const sp = typeof shardRaw === "string" ? JSON.parse(shardRaw) : shardRaw;
+                const sArr = Array.isArray(sp?.jobs) ? sp.jobs : Array.isArray(sp) ? sp : [];
+                jobsPool.push(...sArr);
+              }
             }
           }
         } catch {}
@@ -1135,9 +1151,10 @@ export async function GET(request: Request) {
 
       if (jobsPool.length === 0) {
         try {
+          const baseOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
           const [usRes, gbRes] = await Promise.all([
-            fetch("https://careerai.careerai-intel.workers.dev/api/jobs/verified?country=US&page=0&limit=500", { headers: { "x-health-gate": "1" } }),
-            fetch("https://careerai.careerai-intel.workers.dev/api/jobs/verified?country=GB&page=0&limit=500", { headers: { "x-health-gate": "1" } }),
+            fetch(`${baseOrigin}/api/jobs/verified?country=US&page=0&limit=500`, { headers: { "x-health-gate": "1" } }),
+            fetch(`${baseOrigin}/api/jobs/verified?country=GB&page=0&limit=500`, { headers: { "x-health-gate": "1" } }),
           ]);
           const usArr = usRes.ok ? await usRes.json() : [];
           const gbArr = gbRes.ok ? await gbRes.json() : [];
@@ -1148,16 +1165,20 @@ export async function GET(request: Request) {
         } catch {}
       }
 
+      const dedupMap = new Map<string, any>();
+      for (const j of jobsPool) {
+        const key = String(j?.id || `${j?.title || ""}|${j?.company || ""}|${j?.location || ""}`);
+        if (key && !dedupMap.has(key)) dedupMap.set(key, j);
+      }
+      const uniqueJobs = Array.from(dedupMap.values());
+
       const defaultTitles = [
-        "data analyst",
-        "senior data analyst",
-        "lead data analyst",
-        "business intelligence",
-        "bi analyst",
-        "data engineer",
-        "analytics engineer",
-        "product analyst",
-        "analytics manager",
+        "Data Analyst",
+        "Senior Data Analyst",
+        "Lead Data Analyst",
+        "Business Intelligence Analyst",
+        "Data Engineer",
+        "Analytics Engineer",
       ];
 
       return userRows.slice(0, 5).map((ur) => {
@@ -1167,8 +1188,8 @@ export async function GET(request: Request) {
           : typeof pref.target_titles === "string"
             ? pref.target_titles.split(",")
             : [];
-        const titles = rawTitles.map((t: any) => String(t || "").trim().toLowerCase()).filter(Boolean);
-        const activeTitles = titles.length > 0 ? titles : defaultTitles;
+        const activeTitles = rawTitles.map((t: any) => String(t || "").trim()).filter(Boolean);
+        const effectiveTitles = activeTitles.length > 0 ? activeTitles : defaultTitles;
 
         const rawLocs = Array.isArray(pref.target_locations)
           ? pref.target_locations
@@ -1181,22 +1202,24 @@ export async function GET(request: Request) {
         const modes = rawModes.map((m: any) => String(m || "").trim().toLowerCase()).filter(Boolean);
         const minSal = Number(pref.min_salary) || 0;
 
-        const wantsUk = locs.some((l: string) => /\b(uk|united kingdom|london|england|scotland|wales|manchester|birmingham|edinburgh)\b/i.test(l));
+        const wantsUk =
+          String(pref.country || "").toUpperCase() === "GB" ||
+          locs.some((l: string) => /\b(uk|united kingdom|london|england|scotland|wales|manchester|birmingham|edinburgh)\b/i.test(l));
 
-        const countryMatched = jobsPool.filter((j: any) => {
+        const countryMatched = uniqueJobs.filter((j: any) => {
           const cc = String(j.country_code || "").toUpperCase();
           const loc = String(j.location || "").toLowerCase();
           const isUk =
             cc === "GB" ||
             cc === "UK" ||
-            /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc);
+            /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|oxford|belfast|cardiff)\b/i.test(loc) ||
+            (/\bcambridge\b/i.test(loc) && !/\b(ma|massachusetts|usa|united states)\b/i.test(loc));
           return wantsUk ? isUk : !isUk;
         });
 
-        const titleMatched = countryMatched.filter((j: any) => {
-          const t = String(j.title || "").toLowerCase();
-          return activeTitles.some((role: string) => t.includes(role));
-        });
+        const titleMatched = countryMatched.filter((j: any) =>
+          isJobMatchingRoleScope(j.title, effectiveTitles, "")
+        );
 
         const actualMatched = titleMatched.filter((j: any) => {
           if (locs.length > 0) {
