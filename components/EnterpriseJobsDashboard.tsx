@@ -962,7 +962,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, []);
 
   const [sidebarIndustryOpen, setSidebarIndustryOpen] = useState(false);
-  const [allRolesMode, setAllRolesMode] = useState(true);
+  const [allRolesMode, setAllRolesMode] = useState(false);
   const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(false);
   const [liveJobs, setLiveJobs] = useState<JobRecord[]>(initialJobs || []);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
@@ -1002,7 +1002,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           return [];
         }
       };
-      for (let page = 0; page < 10; page++) {
+      for (let page = 0; page < 30; page++) {
         if (cancelled) break;
         const batch = await fetchPage(page);
         if (!Array.isArray(batch) || batch.length === 0) break;
@@ -1011,10 +1011,10 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             mergedMap.set(item.id, item);
           }
         }
-        if (!cancelled && (page === 0 || page % 2 === 1 || batch.length < 1000)) {
+        if (!cancelled && (page === 0 || page % 2 === 1 || batch.length < 500)) {
           setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
         }
-        if (batch.length < 1000) break;
+        if (batch.length < 500) break;
       }
     };
     void hydrateAllPages();
@@ -2495,11 +2495,11 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     setFortune500Only(false);
     setMinSalaryFloor(0);
     setMaxMiles(0);
-    setTargetTitlesText("");
+    setTargetTitlesText(DEFAULT_TARGET_TITLES);
     setPendingRemovalTitles([]);
-    setAllRolesMode(true);
+    setAllRolesMode(false);
     setBypassTitleGate(false);
-    setScopeToTargetTitles(false);
+    setScopeToTargetTitles(true);
     setHideApplied(false);
     setYearsExpFilter("ALL");
     setHideGreenCard(false);
