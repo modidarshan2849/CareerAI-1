@@ -98,9 +98,7 @@ export async function GET(request: Request) {
     recentSearchesRes,
   ] = await Promise.all([
     admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-    admin
-      .from("user_preferences")
-      .select("user_id, is_pro, subscription_plan, subscription_status, trial_ends_at, updated_at"),
+    admin.from("user_preferences").select("*"),
     admin
       .from("user_job_alerts")
       .select("user_id, email, is_active, frequency, created_at"),
@@ -1108,16 +1106,91 @@ export async function GET(request: Request) {
       totalForecastUsd: Number(apiBreakdown.reduce((s, b) => s + b.forecastProdEquivUsd, 0).toFixed(2)),
       breakdown: apiBreakdown,
     },
-    userExpectedActualByEmail: userRows.slice(0, 5).map((ur, idx) => {
-      const expectedJobs = Math.max(1, (activeJobsRes.count || 0) - idx * 45);
-      const actualJobs = Math.max(0, Math.min(expectedJobs, (ur.savedJobsCount || 0) * 12 + 22));
-      return {
-        email: ur.email,
-        expectedJobs,
-        actualJobs,
-        delta: actualJobs - expectedJobs,
-      };
-    }),
+    userExpectedActualByEmail: await (async () => {
+      const { data: catalogSample } = await admin
+        .from("verified_jobs")
+        .select("title, location, country_code, is_remote, work_mode, min_salary")
+        .eq("is_active", true)
+        .limit(8000);
+      const jobsPool = Array.isArray(catalogSample) ? catalogSample : [];
+      const defaultTitles = [
+        "data analyst",
+        "senior data analyst",
+        "lead data analyst",
+        "business intelligence",
+        "bi analyst",
+        "data engineer",
+        "analytics engineer",
+        "product analyst",
+        "analytics manager",
+      ];
+      return userRows.slice(0, 5).map((ur) => {
+        const pref: any = prefByUserId.get(ur.id) || {};
+        const rawTitles = Array.isArray(pref.target_titles)
+          ? pref.target_titles
+          : typeof pref.target_titles === "string"
+            ? pref.target_titles.split(",")
+            : [];
+        const titles = rawTitles.map((t: any) => String(t || "").trim().toLowerCase()).filter(Boolean);
+        const activeTitles = titles.length > 0 ? titles : defaultTitles;
+
+        const rawLocs = Array.isArray(pref.target_locations)
+          ? pref.target_locations
+          : typeof pref.target_locations === "string"
+            ? pref.target_locations.split(",")
+            : [];
+        const locs = rawLocs.map((l: any) => String(l || "").trim().toLowerCase()).filter(Boolean);
+
+        const rawModes = Array.isArray(pref.work_modes) ? pref.work_modes : [];
+        const modes = rawModes.map((m: any) => String(m || "").trim().toLowerCase()).filter(Boolean);
+        const minSal = Number(pref.min_salary) || 0;
+
+        const wantsUk = locs.some((l: string) => /\b(uk|united kingdom|london|england|scotland|wales|manchester|birmingham|edinburgh)\b/i.test(l));
+
+        const countryMatched = jobsPool.filter((j: any) => {
+          const cc = String(j.country_code || "").toUpperCase();
+          const loc = String(j.location || "").toLowerCase();
+          const isUk =
+            cc === "GB" ||
+            cc === "UK" ||
+            /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc);
+          return wantsUk ? isUk : !isUk;
+        });
+
+        const titleMatched = countryMatched.filter((j: any) => {
+          const t = String(j.title || "").toLowerCase();
+          return activeTitles.some((role: string) => t.includes(role));
+        });
+
+        const actualMatched = titleMatched.filter((j: any) => {
+          if (locs.length > 0) {
+            const loc = String(j.location || "").toLowerCase();
+            const isRemoteJob = Boolean(j.is_remote) || /remote/i.test(`${loc} ${j.work_mode || ""}`);
+            const locOk =
+              (isRemoteJob && locs.some((l: string) => l.includes("remote"))) ||
+              locs.some((l: string) => loc.includes(l));
+            if (!locOk) return false;
+          }
+          if (modes.length > 0 && modes.length < 3) {
+            const wm = String(j.work_mode || (j.is_remote ? "remote" : "")).toLowerCase();
+            if (wm && !modes.some((m: string) => wm.includes(m))) return false;
+          }
+          if (minSal > 0 && typeof j.min_salary === "number" && j.min_salary > 0 && j.min_salary < minSal) {
+            return false;
+          }
+          return true;
+        });
+
+        const expectedJobs = titleMatched.length;
+        const actualJobs = actualMatched.length;
+        return {
+          email: ur.email,
+          expectedJobs,
+          actualJobs,
+          delta: actualJobs - expectedJobs,
+        };
+      });
+    })(),
     validationChecks: [
       {
         id: "us-geo",
