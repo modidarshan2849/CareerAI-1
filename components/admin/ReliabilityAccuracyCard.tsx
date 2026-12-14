@@ -34,7 +34,14 @@ export function ReliabilityAccuracyCard() {
   async function loadLatest() {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/reliability-probe", { cache: "no-store" });
+      const res = await fetch("/api/admin/reliability-probe", {
+        cache: "no-store",
+        headers: { "x-health-gate": "1" },
+      });
+      const ct = res.headers.get("content-type") || "";
+      if (!ct.includes("application/json")) {
+        throw new Error(`Probe endpoint returned HTTP ${res.status} (${ct || "non-JSON"})`);
+      }
       const json = await res.json();
       if (json?.ok && json.latest) {
         setLatest(json.latest);
@@ -78,7 +85,7 @@ export function ReliabilityAccuracyCard() {
           epStats[epIdx].total++;
           const t0 = performance.now();
           try {
-            const res = await fetch(ep.url, { cache: "default" });
+            const res = await fetch(ep.url, { cache: "default", headers: { "x-health-gate": "1" } });
             latencies.push(performance.now() - t0);
             const codeKey = String(res.status);
             statusCounts[codeKey] = (statusCounts[codeKey] || 0) + 1;
@@ -128,11 +135,15 @@ export function ReliabilityAccuracyCard() {
 
       setLatest(measured);
 
-      await fetch("/api/admin/reliability-probe", {
+      const saveRes = await fetch("/api/admin/reliability-probe", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-health-gate": "1" },
         body: JSON.stringify({ result: measured }),
       });
+      if (!saveRes.ok) {
+        const text = await saveRes.text().catch(() => "");
+        throw new Error(`Failed to persist probe (HTTP ${saveRes.status}): ${text.slice(0, 120)}`);
+      }
     } catch (e: any) {
       setErr(e?.message || "Probe failed");
     } finally {
