@@ -284,9 +284,13 @@ export default function AdminArchitecturePage() {
                 {userExpectedActual.slice(0, 5).map((row) => (
                   <tr key={row.email} className="border-b border-slate-800/60 text-slate-200">
                     <td className="py-1.5 pr-4 font-mono">{row.email}</td>
-                    <td className="py-1.5 px-3">{row.expectedJobs}</td>
-                    <td className="py-1.5 px-3">{row.actualJobs}</td>
-                    <td className="py-1.5 pl-3 font-semibold text-amber-300">{row.delta}</td>
+                    <td className="py-1.5 px-3 font-mono">{row.expectedJobs}</td>
+                    <td className="py-1.5 px-3 font-mono">{row.actualJobs}</td>
+                    <td className="py-1.5 px-3 font-mono text-slate-300">{row.usExpected ?? "—"} / {row.usActual ?? "—"}</td>
+                    <td className="py-1.5 px-3 font-mono text-slate-300">{row.ukExpected ?? "—"} / {row.ukActual ?? "—"}</td>
+                    <td className="py-1.5 px-3 font-mono font-semibold text-amber-300">{row.delta}</td>
+                    <td className="py-1.5 px-3 font-mono font-semibold text-emerald-300">{typeof row.accuracyPct === "number" ? `${row.accuracyPct.toFixed(1)}%` : "—"}</td>
+                    <td className="py-1.5 pl-3 text-slate-300">{row.preferencesSummary || "—"}</td>
                   </tr>
                 ))}
               </tbody>
