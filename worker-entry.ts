@@ -347,6 +347,7 @@ export default {
       lanes.push(runLane("Sync-Companies", "/api/cron/sync-companies", "GET", "Daily 04:35 UTC"));
       lanes.push(runLane("Daily-SEO-Pulse", "/api/cron/seo-pulse", "GET", "Daily 06:00 UTC"));
       lanes.push(runLane("Daily-AI-SEO-Publisher", "/api/cron/ai-seo-publisher", "GET", "Daily 06:15 UTC"));
+      lanes.push(runLane("Weekly-SEO-Audit", "/api/cron/seo-audit", "GET", "Daily 06:30 UTC"));
     }
 
     ctx.waitUntil(
