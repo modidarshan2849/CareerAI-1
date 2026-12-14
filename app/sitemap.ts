@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { createClient } from "@supabase/supabase-js";
+import { loadCatalogJobsForSeo } from "@/lib/kvJobLookup";
+import { buildJobSlug } from "@/lib/jobSlug";
 
 export const revalidate = 3600;
 
@@ -37,7 +38,6 @@ const HUB_PATHS = [
   "/visa/green-card-citizen",
 ];
 
-// Keep initial sitemap focused (~600 freshest jobs + high-signal hubs) so Googlebot prioritizes core hubs first.
 const MAX_SITEMAP_JOBS = Number(process.env.SITEMAP_MAX_JOBS || 600);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -53,41 +53,40 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/llms.txt`, lastModified: now, changeFrequency: "daily", priority: 0.6 },
   ];
 
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseKey) return staticRoutes;
+  const allJobs = await loadCatalogJobsForSeo(undefined, MAX_SITEMAP_JOBS);
+  const hubEntries: MetadataRoute.Sitemap = HUB_PATHS.map((p) => ({
+    url: `${baseUrl}${p}`,
+    lastModified: now,
+    changeFrequency: "daily",
+    priority: p.startsWith("/uk") ? 0.85 : 0.8,
+  }));
 
-  try {
-    const admin = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
-    const { data } = await admin
-      .from("verified_jobs")
-      .select("slug, last_verified_at")
-      .eq("is_active", true)
-      .not("slug", "is", null)
-      .order("last_verified_at", { ascending: false })
-      .limit(MAX_SITEMAP_JOBS);
+  const jobEntries: MetadataRoute.Sitemap = [];
+  for (const job of allJobs) {
+    if (!job || job.is_active === false) continue;
+    const slug = job.slug || buildJobSlug(job);
+    if (!slug) continue;
+    const lastMod = job.last_verified_at ? new Date(job.last_verified_at) : now;
+    const cc = String(job.country_code || "").toUpperCase();
+    const loc = String(job.location || "").toLowerCase();
+    const isUk = cc === "GB" || cc === "UK" || /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc);
 
-    const activeList = data || [];
-    const hubEntries: MetadataRoute.Sitemap = activeList.length >= 3
-      ? HUB_PATHS.map((p) => ({
-          url: `${baseUrl}${p}`,
-          lastModified: now,
-          changeFrequency: "daily",
-          priority: p.startsWith("/uk") ? 0.85 : 0.8,
-        }))
-      : [];
-
-    const jobEntries: MetadataRoute.Sitemap = activeList
-      .filter((r: any) => r?.slug)
-      .map((r: any) => ({
-        url: `${baseUrl}/jobs/${encodeURIComponent(String(r.slug))}`,
-        lastModified: r.last_verified_at ? new Date(r.last_verified_at) : now,
+    if (isUk) {
+      jobEntries.push({
+        url: `${baseUrl}/uk/jobs/${slug}`,
+        lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
         changeFrequency: "daily",
         priority: 0.75,
-      }));
-
-    return [...staticRoutes, ...hubEntries, ...jobEntries];
-  } catch {
-    return staticRoutes;
+      });
+    } else {
+      jobEntries.push({
+        url: `${baseUrl}/jobs/${slug}`,
+        lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
+        changeFrequency: "daily",
+        priority: 0.7,
+      });
+    }
   }
+
+  return [...staticRoutes, ...hubEntries, ...jobEntries];
 }

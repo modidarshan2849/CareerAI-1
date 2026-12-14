@@ -39,14 +39,16 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { target_titles, work_modes, min_salary, target_locations, work_status, hide_green_card } = body;
+  const { target_titles, work_modes, min_salary, target_locations, country, work_status, hide_green_card } = body;
 
+  const normalizedCountry = String(country || "").trim().toUpperCase() === "GB" ? "GB" : "US";
   const basePayload: Record<string, any> = {
     user_id: user.id,
     target_titles: Array.isArray(target_titles) ? target_titles : [],
     work_modes: Array.isArray(work_modes) ? work_modes : ["remote", "hybrid"],
     min_salary: Number(min_salary) || 100000,
     target_locations: Array.isArray(target_locations) ? target_locations : [],
+    country: normalizedCountry,
     updated_at: new Date().toISOString(),
   };
 
