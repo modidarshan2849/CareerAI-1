@@ -1239,13 +1239,6 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, [dashCountryFilter]);
 
   const [dashStateFilter, setDashStateFilter] = useState<string>("ALL");
-  useEffect(() => {
-    if (prefCountrySelect === "US" && dashCountryFilter === "GB") {
-      setDashCountryFilter("ALL");
-    }
-  }, [prefCountrySelect, dashCountryFilter]);
-
-
   const [prefCountrySelect, setPrefCountrySelect] = useState<"US" | "GB">(() => {
     if (typeof window === "undefined") return "US";
     try {
@@ -1463,6 +1456,12 @@ function buildRoleAlignedSummary(
             (Array.isArray(prof.skills) ? prof.skills.join(", ") : "") ||
             "Snowflake, SQL, dbt, Tableau, Power BI, Qlik Sense, Python, AWS, Data Modeling, Revenue Protection"
         );
+
+  useEffect(() => {
+    if (prefCountrySelect === "US" && dashCountryFilter === "GB") {
+      setDashCountryFilter("ALL");
+    }
+  }, [prefCountrySelect, dashCountryFilter]);
         if (typeof prof.executiveSummary === "string") setExecutiveSummary(prof.executiveSummary);
         if (prof.attachedResume) setAttachedResume(prof.attachedResume);
       } else {
