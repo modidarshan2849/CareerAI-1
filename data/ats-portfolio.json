@@ -24,39 +24,15 @@
     "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Figma",
-    "ats_provider": "greenhouse",
-    "board_slug": "figma",
-    "discovery_source": "expanded_v2.1"
-  },
-  {
     "company_name": "Discord",
     "ats_provider": "greenhouse",
     "board_slug": "discord",
     "discovery_source": "expanded_v2.1"
   },
   {
-    "company_name": "Anthropic",
-    "ats_provider": "greenhouse",
-    "board_slug": "anthropic",
-    "discovery_source": "expanded_v2.1"
-  },
-  {
-    "company_name": "Scaleai",
-    "ats_provider": "greenhouse",
-    "board_slug": "scaleai",
-    "discovery_source": "expanded_v2.1"
-  },
-  {
     "company_name": "Brex",
     "ats_provider": "greenhouse",
     "board_slug": "brex",
-    "discovery_source": "expanded_v2.1"
-  },
-  {
-    "company_name": "Plaid",
-    "ats_provider": "ashby",
-    "board_slug": "plaid",
     "discovery_source": "expanded_v2.1"
   },
   {
@@ -105,12 +81,6 @@
     "company_name": "Pinterest",
     "ats_provider": "greenhouse",
     "board_slug": "pinterest",
-    "discovery_source": "expanded_v2.1"
-  },
-  {
-    "company_name": "Reddit",
-    "ats_provider": "greenhouse",
-    "board_slug": "reddit",
     "discovery_source": "expanded_v2.1"
   },
   {
@@ -453,12 +423,6 @@
     "company_name": "Navan",
     "ats_provider": "ashby",
     "board_slug": "navan",
-    "discovery_source": "expanded_v2.1"
-  },
-  {
-    "company_name": "Netflix",
-    "ats_provider": "lever",
-    "board_slug": "netflix",
     "discovery_source": "expanded_v2.1"
   },
   {
@@ -810,15 +774,6 @@
     "discovered_at": "2026-12-05T19:11:33.211Z"
   },
   {
-    "company": "Monzo Bank",
-    "provider": "greenhouse",
-    "slug": "monzo",
-    "country": "GB",
-    "company_name": "Monzo Bank",
-    "ats_provider": "greenhouse",
-    "board_slug": "monzo"
-  },
-  {
     "company": "Deliveroo",
     "provider": "greenhouse",
     "slug": "deliveroo",
@@ -837,15 +792,6 @@
     "board_slug": "gocardless"
   },
   {
-    "company": "Starling Bank",
-    "provider": "greenhouse",
-    "slug": "starlingbank",
-    "country": "GB",
-    "company_name": "Starling Bank",
-    "ats_provider": "greenhouse",
-    "board_slug": "starlingbank"
-  },
-  {
     "company": "Checkout.com",
     "provider": "greenhouse",
     "slug": "checkoutcom",
@@ -853,15 +799,6 @@
     "company_name": "Checkout.com",
     "ats_provider": "greenhouse",
     "board_slug": "checkoutcom"
-  },
-  {
-    "company": "Darktrace",
-    "provider": "greenhouse",
-    "slug": "darktrace",
-    "country": "GB",
-    "company_name": "Darktrace",
-    "ats_provider": "greenhouse",
-    "board_slug": "darktrace"
   },
   {
     "company": "Thought Machine",
@@ -936,15 +873,6 @@
     "board_slug": "Wise"
   },
   {
-    "company": "Revolut",
-    "provider": "lever",
-    "slug": "revolut",
-    "country": "GB",
-    "company_name": "Revolut",
-    "ats_provider": "lever",
-    "board_slug": "revolut"
-  },
-  {
     "company": "Endava",
     "provider": "smartrecruiters",
     "slug": "Endava",
@@ -979,42 +907,6 @@
     "company_name": "Capgemini UK",
     "ats_provider": "smartrecruiters",
     "board_slug": "Capgemini"
-  },
-  {
-    "company": "Arm",
-    "provider": "workday",
-    "slug": "arm",
-    "country": "GB",
-    "company_name": "Arm",
-    "ats_provider": "workday",
-    "board_slug": "arm"
-  },
-  {
-    "company": "Skyscanner",
-    "provider": "greenhouse",
-    "slug": "skyscanner",
-    "country": "GB",
-    "company_name": "Skyscanner",
-    "ats_provider": "greenhouse",
-    "board_slug": "skyscanner"
-  },
-  {
-    "company": "Trainline",
-    "provider": "greenhouse",
-    "slug": "trainline",
-    "country": "GB",
-    "company_name": "Trainline",
-    "ats_provider": "greenhouse",
-    "board_slug": "trainline"
-  },
-  {
-    "company": "Octopus Energy",
-    "provider": "lever",
-    "slug": "octopusenergy",
-    "country": "GB",
-    "company_name": "Octopus Energy",
-    "ats_provider": "lever",
-    "board_slug": "octopusenergy"
   },
   {
     "company": "Multiverse",
@@ -1098,21 +990,9 @@
     "discovered_at": "2026-12-10T01:24:19.080Z"
   },
   {
-    "company_name": "Ocado Technology",
+    "company_name": "Canonical",
     "ats_provider": "greenhouse",
-    "board_slug": "ocadotechnology",
-    "discovery_source": "uk_expansion_2026"
-  },
-  {
-    "company_name": "Zoopla",
-    "ats_provider": "lever",
-    "board_slug": "zoopla",
-    "discovery_source": "uk_expansion_2026"
-  },
-  {
-    "company_name": "Sage",
-    "ats_provider": "greenhouse",
-    "board_slug": "sage",
-    "discovery_source": "uk_expansion_2026"
+    "board_slug": "canonical",
+    "discovery_source": "probe_verified_2026_12"
   }
 ]
