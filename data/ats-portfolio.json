@@ -1098,87 +1098,21 @@
     "discovered_at": "2026-12-10T01:24:19.080Z"
   },
   {
-    "company_name": "Block",
-    "board_slug": "block",
+    "company_name": "Ocado Technology",
     "ats_provider": "greenhouse",
-    "discovered_at": "2026-12-11T04:17:55.791Z"
+    "board_slug": "ocadotechnology",
+    "discovery_source": "uk_expansion_2026"
   },
   {
-    "company_name": "Ibotta",
-    "board_slug": "ibotta",
-    "ats_provider": "ashby",
-    "discovered_at": "2026-12-11T04:17:55.791Z"
-  },
-  {
-    "company_name": "Esri",
-    "board_slug": "esri",
-    "ats_provider": "greenhouse",
-    "discovered_at": "2026-12-11T04:17:55.791Z"
-  },
-  {
-    "company_name": "Veterans Benefits Administration",
-    "board_slug": "veterans",
-    "ats_provider": "greenhouse",
-    "discovered_at": "2026-12-11T04:17:56.181Z"
-  },
-  {
-    "company_name": "General Dynamics Ordnance and Tactical Systems",
-    "board_slug": "general",
-    "ats_provider": "greenhouse",
-    "discovered_at": "2026-12-12T04:03:05.998Z"
-  },
-  {
-    "company_name": "Rigetti Computing",
-    "board_slug": "rigetti",
+    "company_name": "Zoopla",
     "ats_provider": "lever",
-    "discovered_at": "2026-12-12T04:03:05.998Z"
+    "board_slug": "zoopla",
+    "discovery_source": "uk_expansion_2026"
   },
   {
-    "company_name": "Octave",
-    "board_slug": "octave",
+    "company_name": "Sage",
     "ats_provider": "greenhouse",
-    "discovered_at": "2026-12-12T04:03:05.998Z"
-  },
-  {
-    "company_name": "Circle",
-    "board_slug": "circle",
-    "ats_provider": "ashby",
-    "discovered_at": "2026-12-12T04:03:05.998Z"
-  },
-  {
-    "company_name": "Air Force Civilian Career Training",
-    "board_slug": "air",
-    "ats_provider": "greenhouse",
-    "discovered_at": "2026-12-12T04:03:06.486Z"
-  },
-  {
-    "company_name": "Blue Mantis",
-    "board_slug": "blue-mantis",
-    "ats_provider": "lever",
-    "discovered_at": "2026-12-13T02:41:02.624Z"
-  },
-  {
-    "company_name": "Blue Mantis",
-    "board_slug": "blue",
-    "ats_provider": "lever",
-    "discovered_at": "2026-12-13T02:41:02.624Z"
-  },
-  {
-    "company_name": "Juniper Square",
-    "board_slug": "junipersquare",
-    "ats_provider": "ashby",
-    "discovered_at": "2026-12-14T02:25:19.163Z"
-  },
-  {
-    "company_name": "Baseten",
-    "board_slug": "baseten",
-    "ats_provider": "ashby",
-    "discovered_at": "2026-12-15T08:28:24.638Z"
-  },
-  {
-    "company_name": "Canonical",
-    "board_slug": "canonical",
-    "ats_provider": "greenhouse",
-    "discovered_at": "2026-12-15T08:28:24.937Z"
+    "board_slug": "sage",
+    "discovery_source": "uk_expansion_2026"
   }
 ]

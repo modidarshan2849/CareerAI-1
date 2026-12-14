@@ -1221,6 +1221,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [dashCountryFilter, setDashCountryFilter] = useState<string>("ALL");
 
   useEffect(() => {
+    if (prefCountrySelect === "US" && dashCountryFilter === "GB") {
+      setDashCountryFilter("ALL");
+    }
+  }, [prefCountrySelect, dashCountryFilter]);
+
+  useEffect(() => {
     if (!dashCountryFilter || dashCountryFilter === "ALL") return;
     let cancelled = false;
     fetch(`/api/jobs/verified?page=0&limit=1000&country=${encodeURIComponent(dashCountryFilter)}`)
@@ -1239,7 +1245,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, [dashCountryFilter]);
 
   const [dashStateFilter, setDashStateFilter] = useState<string>("ALL");
-  const [prefCountrySelect, setPrefCountrySelect] = useState<"US" | "GB">("US");
+  const [prefCountrySelect, setPrefCountrySelect] = useState<"US" | "GB">(() => {
+    if (typeof window === "undefined") return "US";
+    try {
+      const full = JSON.parse(localStorage.getItem("careerai_full_prefs_v1") || "{}");
+      const savedCountry = String(full?.country || localStorage.getItem("careerai_country") || "US").toUpperCase();
+      return savedCountry === "GB" ? "GB" : "US";
+    } catch {
+      return "US";
+    }
+  });
   const [dashCityFilter, setDashCityFilter] = useState<string>("");
   const [titleDropdownSearch, setTitleDropdownSearch] = useState<string>("");
   const [cityDropdownSearch, setCityDropdownSearch] = useState<string>("");
