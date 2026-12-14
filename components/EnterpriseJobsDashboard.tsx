@@ -1218,7 +1218,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
   const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500">("ALL");
-  const [dashCountryFilter, setDashCountryFilter] = useState<string>("ALL");
+  const [dashCountryFilter, setDashCountryFilter] = useState<string>(() => {
+    if (typeof window === "undefined") return "ALL";
+    try {
+      const full = JSON.parse(localStorage.getItem("careerai_full_prefs_v1") || "{}");
+      const savedCountry = String(full?.country || localStorage.getItem("careerai_country") || "US").toUpperCase();
+      return savedCountry === "GB" ? "GB" : "ALL";
+    } catch {
+      return "ALL";
+    }
+  });
 
   useEffect(() => {
     if (!dashCountryFilter || dashCountryFilter === "ALL") return;
