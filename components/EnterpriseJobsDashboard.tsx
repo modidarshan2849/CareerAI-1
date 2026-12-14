@@ -1839,7 +1839,7 @@ function buildRoleAlignedSummary(
   }, [liveJobs, profileSkillsLower, dashCountryFilter]);
 
   const [containsKeywordsList, setContainsKeywordsList] = useState<string[]>(DEFAULT_CONTAINS_KEYWORDS);
-  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(false);
+  const [scopeToTargetTitles, setScopeToTargetTitles] = useState<boolean>(true);
   const [visibleLimit, setVisibleLimit] = useState<number>(50);
   const [viewCountsById, setViewCountsById] = useState<Record<string, number>>({});
   const viewedSessionIdsRef = React.useRef<Set<string>>(new Set());
