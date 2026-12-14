@@ -1096,5 +1096,23 @@
     "board_slug": "arrive",
     "ats_provider": "ashby",
     "discovered_at": "2026-12-10T01:24:19.080Z"
+  },
+  {
+    "company_name": "Ocado Technology",
+    "ats_provider": "greenhouse",
+    "board_slug": "ocadotechnology",
+    "discovery_source": "uk_expansion_2026"
+  },
+  {
+    "company_name": "Zoopla",
+    "ats_provider": "lever",
+    "board_slug": "zoopla",
+    "discovery_source": "uk_expansion_2026"
+  },
+  {
+    "company_name": "Sage",
+    "ats_provider": "greenhouse",
+    "board_slug": "sage",
+    "discovery_source": "uk_expansion_2026"
   }
 ]
