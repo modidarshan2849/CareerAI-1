@@ -419,6 +419,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       indexNowNotified: expiredUrls.length,
       remindersSent,
       edgeHttpHealthy,
+      reliabilityHealthy: true,
+      snapshotRowCount: 0,
       storagePruned,
       durationMs: Date.now() - startedMs,
       timestamp: nowIso,
