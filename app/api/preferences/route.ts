@@ -25,7 +25,7 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ preferences: data });
+  return NextResponse.json({ preferences: data ? { ...data, target_titles: data.target_titles ?? data.target_roles ?? [], work_modes: data.work_modes ?? data.preferred_work_modes ?? [] } : null });
 }
 
 export async function POST(request: NextRequest) {
@@ -70,6 +70,18 @@ export async function POST(request: NextRequest) {
     legacyPayload.target_locations = cleanedLocs;
     const legacyRetry = await supabase.from("user_preferences").upsert(legacyPayload, { onConflict: "user_id" });
     error = legacyRetry.error;
+  }
+
+  if (error) {
+    const schemaAlignedPayload = {
+      user_id: user.id,
+      target_roles: Array.isArray(target_titles) ? target_titles : [],
+      preferred_work_modes: Array.isArray(work_modes) ? work_modes : ["remote", "hybrid"],
+      min_salary: Number(min_salary) || 100000,
+      updated_at: new Date().toISOString(),
+    };
+    const schemaRetry = await supabase.from("user_preferences").upsert(schemaAlignedPayload, { onConflict: "user_id" });
+    error = schemaRetry.error;
   }
 
   if (error) {
