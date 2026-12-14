@@ -123,6 +123,14 @@ export async function GET(req: NextRequest) {
     const t0 = Date.now();
     const nowIso = new Date().toISOString();
     const slot = Math.floor(Date.now() / 1800000);
+    // Keep Live-Discovery (/api/jobs/live-sync) fresh every 30m slot
+    try {
+      const originUrl = new URL(req.url).origin;
+      await budgetedFetch(`${originUrl}/api/jobs/live-sync`, {
+        method: "POST",
+        headers: { "x-health-gate": "1" },
+      });
+    } catch {}
     const ghSlug = GH[slot % GH.length];
     const ashSlug = ASH[slot % ASH.length];
     const levSlug = LEV[slot % LEV.length];

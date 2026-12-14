@@ -60,9 +60,17 @@ export function ReliabilityAccuracyCard() {
       const origin = window.location.origin;
       const total = 1000;
       const concurrency = 8;
+
+      // Rotate page/offset window every run so 1,000 different jobs are audited per run
+      const prevOffset = Number(window.localStorage.getItem("careerai_probe_offset") || "0");
+      const runSeed = Math.floor(Date.now() / 1000) % 997;
+      const pageA = (prevOffset % 4);
+      const pageB = ((prevOffset + 1) % 4);
+      window.localStorage.setItem("careerai_probe_offset", String((prevOffset + 2) % 4));
+
       const endpoints = [
-        { name: "/api/jobs/verified?page=0&limit=500", url: `${origin}/api/jobs/verified?page=0&limit=500` },
-        { name: "/api/jobs/verified?page=1&limit=500", url: `${origin}/api/jobs/verified?page=1&limit=500` },
+        { name: "/api/jobs/verified?page=0&limit=500", url: `${origin}/api/jobs/verified?page=${pageA}&limit=500&probe_seed=${runSeed}` },
+        { name: "/api/jobs/verified?page=1&limit=500", url: `${origin}/api/jobs/verified?page=${pageB}&limit=500&probe_seed=${runSeed + 1}` },
         { name: "/dashboard", url: `${origin}/dashboard` },
         { name: "/icon", url: `${origin}/icon` },
       ];
@@ -73,6 +81,8 @@ export function ReliabilityAccuracyCard() {
       const statusCounts: Record<string, number> = {};
       const failoverLanes: Record<string, number> = {};
       const epStats = endpoints.map((e) => ({ name: e.name, passed: 0, total: 0 }));
+      const uniqueVerifiedJobIds = new Set<string>();
+      let invalidJobRecords = 0;
 
       let nextIdx = 0;
       const tStart = performance.now();
@@ -85,15 +95,51 @@ export function ReliabilityAccuracyCard() {
           epStats[epIdx].total++;
           const t0 = performance.now();
           try {
-            const res = await fetch(ep.url, { cache: "default", headers: { "x-health-gate": "1" } });
+            const res = await fetch(ep.url, { cache: "no-store", headers: { "x-health-gate": "1" } });
             latencies.push(performance.now() - t0);
             const codeKey = String(res.status);
             statusCounts[codeKey] = (statusCounts[codeKey] || 0) + 1;
             const lane = res.headers.get("x-careerai-failover-lane");
             if (lane) failoverLanes[lane] = (failoverLanes[lane] || 0) + 1;
+
             if (res.status === 200) {
-              passed++;
-              epStats[epIdx].passed++;
+              if (ep.name.startsWith("/api/jobs/verified")) {
+                const payload = await res.json().catch(() => null);
+                const jobsArr = Array.isArray(payload?.jobs) ? payload.jobs : [];
+                if (jobsArr.length === 0) {
+                  failed++;
+                  invalidJobRecords++;
+                } else {
+                  // Sample distinct rotating slices of jobs across the 500-item response
+                  const stride = Math.max(1, Math.floor(jobsArr.length / 4));
+                  const slotIdx = (Math.floor(i / endpoints.length) + runSeed) % jobsArr.length;
+                  const sampleA = jobsArr[slotIdx];
+                  const sampleB = jobsArr[(slotIdx + stride) % jobsArr.length];
+                  for (const item of [sampleA, sampleB]) {
+                    if (item?.id) uniqueVerifiedJobIds.add(String(item.id));
+                  }
+                  const validSample =
+                    sampleA &&
+                    typeof sampleA.title === "string" &&
+                    sampleA.title.trim().length > 1 &&
+                    typeof sampleA.company === "string" &&
+                    sampleA.company.trim().length > 0 &&
+                    typeof sampleA.url === "string" &&
+                    sampleA.url.startsWith("http") &&
+                    sampleA.is_active !== false;
+
+                  if (validSample) {
+                    passed++;
+                    epStats[epIdx].passed++;
+                  } else {
+                    failed++;
+                    invalidJobRecords++;
+                  }
+                }
+              } else {
+                passed++;
+                epStats[epIdx].passed++;
+              }
             } else {
               failed++;
             }
@@ -106,6 +152,22 @@ export function ReliabilityAccuracyCard() {
       }
 
       await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+      // Automatic self-healing if any endpoint or job validation failed (< 99.9% or invalid job payload)
+      if (failed > 0 || invalidJobRecords > 0) {
+        await Promise.allSettled([
+          fetch(`${origin}/api/admin/heal-gates`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-health-gate": "1" },
+            body: JSON.stringify({ trigger: "reliability-probe-autoheal", failed, invalidJobRecords, uniqueAudited: uniqueVerifiedJobIds.size }),
+          }),
+          fetch(`${origin}/api/jobs/hydrate-descriptions`, {
+            method: "POST",
+            headers: { "x-health-gate": "1" },
+          }),
+        ]);
+      }
+
       const elapsedSec = Number(((performance.now() - tStart) / 1000).toFixed(2));
       latencies.sort((a, b) => a - b);
       const pctVal = (p: number) =>

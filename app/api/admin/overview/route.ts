@@ -1245,12 +1245,20 @@ export async function GET(request: Request) {
           if (wantsUk ? !isUk : (isUk || (hasNonUs && !hasExplicitUs))) return false;
 
           const titleLower = String(j.title || "").toLowerCase();
-          const kwList = Array.isArray(pref.contains_keywords) && pref.contains_keywords.length > 0
-            ? pref.contains_keywords
-            : ["analyst", "data", "analytics", "bi", "sql", "project manager", "program manager"];
-          const matchesKw = kwList.some((k: any) => String(k || "").trim() && titleLower.includes(String(k || "").trim().toLowerCase()));
-          if (!matchesKw && !isJobMatchingRoleScope(j.title, scopedTitles, "")) {
-            return false;
+          const userKw = Array.isArray(pref.contains_keywords)
+            ? pref.contains_keywords.map((k: any) => String(k || "").trim().toLowerCase()).filter(Boolean)
+            : [];
+          if (activeTitles.length > 0) {
+            const matchesScopedTitle = isJobMatchingRoleScope(j.title, activeTitles, "");
+            const matchesExplicitKw = userKw.length > 0 && userKw.some((k: string) => titleLower.includes(k));
+            if (!matchesScopedTitle && !matchesExplicitKw) return false;
+          } else {
+            const defaultDataKw = ["analyst", "data", "analytics", "bi", "sql"];
+            const kwList = userKw.length > 0 ? userKw : defaultDataKw;
+            const matchesKw = kwList.some((k: string) => titleLower.includes(k));
+            if (!matchesKw && !isJobMatchingRoleScope(j.title, scopedTitles, "")) {
+              return false;
+            }
           }
 
           if (hideRestricted) {
