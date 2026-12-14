@@ -1244,14 +1244,13 @@ export async function GET(request: Request) {
             (/\bcambridge\b/i.test(loc) && !/\b(ma|massachusetts|usa|united states)\b/i.test(loc));
           if (wantsUk ? !isUk : (isUk || (hasNonUs && !hasExplicitUs))) return false;
 
-          const bypassTitleScope = pref.scope_to_target_titles !== true && activeTitles.length === 0;
-          if (!bypassTitleScope) {
-            const titleLower = String(j.title || "").toLowerCase();
-            const kwList = Array.isArray(pref.contains_keywords) ? pref.contains_keywords : [];
-            const matchesKw = kwList.some((k: any) => String(k || "").trim() && titleLower.includes(String(k || "").trim().toLowerCase()));
-            if (!matchesKw && !isJobMatchingRoleScope(j.title, scopedTitles, "")) {
-              return false;
-            }
+          const titleLower = String(j.title || "").toLowerCase();
+          const kwList = Array.isArray(pref.contains_keywords) && pref.contains_keywords.length > 0
+            ? pref.contains_keywords
+            : ["analyst", "data", "analytics", "bi", "sql", "project manager", "program manager"];
+          const matchesKw = kwList.some((k: any) => String(k || "").trim() && titleLower.includes(String(k || "").trim().toLowerCase()));
+          if (!matchesKw && !isJobMatchingRoleScope(j.title, scopedTitles, "")) {
+            return false;
           }
 
           if (hideRestricted) {
@@ -1325,7 +1324,7 @@ export async function GET(request: Request) {
 
         const prefsSummary = [
           wantsUk ? "GB" : "US",
-          activeTitles.length > 0 ? activeTitles.slice(0, 2).join(", ") : "All Scoped Roles",
+          activeTitles.length > 0 ? activeTitles.slice(0, 2).join(", ") : "Data/Analytics Scope",
           String(pref.zone || "ALL") !== "ALL" ? `Zone:${pref.zone}` : (locs.filter((l: string) => !/^(united kingdom|uk|united states|usa)$/i.test(l))[0] || "All Locs"),
           minSal > 0 ? `$${Math.round(minSal / 1000)}k+` : "Any Salary",
         ].join(" · ");
