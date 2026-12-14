@@ -49,7 +49,7 @@ export default async function DashboardPage() {
   if (effectiveLaneMode !== "primary") {
     const snap = await readJobsFailoverSnapshot();
     const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 50);
+    initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 250);
   }
   if (initialJobs.length === 0 && effectiveLaneMode !== "off" && supabaseUrl && supabaseKey) {
     try {
@@ -90,13 +90,13 @@ export default async function DashboardPage() {
       } else {
         const snap = await readJobsFailoverSnapshot();
         const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 50);
+        initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 250);
       }
     } catch (err) {
       console.error("Dashboard SSR query failed:", err);
       const snap = await readJobsFailoverSnapshot();
       const snapRows = Array.isArray(snap?.jobs) ? (snap!.jobs as unknown as JobRecord[]) : [];
-      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 50);
+      initialJobs = snapRows.filter((row) => row && row.is_active !== false).slice(0, 250);
     }
   }
 
