@@ -986,7 +986,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       }
       const fetchPage = async (page: number) => {
         try {
-          const r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`);
+          let r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`);
+          if (r.status === 429 || r.status === 503) {
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            r = await fetch(`/api/jobs/verified?page=${page}&limit=1000`);
+          }
           if (!r.ok) return [];
           const batch = await r.json();
           return Array.isArray(batch) ? batch.filter((item) => item && typeof item === "object" && item.id) : [];
