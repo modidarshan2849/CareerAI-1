@@ -899,13 +899,15 @@ function resolveJobCountryAndState(job: any): { country: string; state: string }
     }
   }
 
-  let country = rawCountry;
+  const isExplicitUkLoc = /\b(united kingdom|\buk\b|u\.k\.|great britain|london|england|scotland|wales|northern ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|oxford|belfast|cardiff|uk remote|remote\s*-\s*uk)\b/i.test(locLower) || (/\bcambridge\b/i.test(locLower) && !/\b(ma|massachusetts|usa|united states)\b/i.test(locLower));
+  let country = isExplicitUkLoc ? "GB" : rawCountry;
+  if (country === "GB") state = "";
   if (!country) {
     if (state || /\b(united states|usa|u\.s\.|remote\s*-\s*us|us\s*-\s*remote|remote,\s*us)\b/i.test(locLower) || String(job.zone || "").toUpperCase() === "VA_DMV") {
       country = "US";
     } else if (/\b(india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|noida|chennai)\b/i.test(locLower)) {
       country = "IN";
-    } else if (/\b(united kingdom|\buk\b|u\.k\.|great britain|london|england|scotland|wales|northern ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|cambridge|oxford|belfast|cardiff|uk remote|remote\s*-\s*uk)\b/i.test(locLower)) {
+    } else if (isExplicitUkLoc) {
       country = "GB";
     } else if (/\b(canada|toronto|vancouver|montreal|ottawa)\b/i.test(locLower)) {
       country = "CA";
@@ -1015,6 +1017,26 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
         }
         if (batch.length < 500) break;
+      }
+      for (let gbPage = 0; gbPage < 6; gbPage++) {
+        if (cancelled) break;
+        try {
+          const gbRes = await fetch(`/api/jobs/verified?country=GB&page=${gbPage}&limit=500`);
+          if (!gbRes.ok) break;
+          const gbBatch = await gbRes.json();
+          if (!Array.isArray(gbBatch) || gbBatch.length === 0) break;
+          for (const item of gbBatch) {
+            if (item?.id && !/ukraine/i.test(String(item.location || ""))) {
+              mergedMap.set(item.id, item);
+            }
+          }
+          if (!cancelled) {
+            setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
+          }
+          if (gbBatch.length < 500) break;
+        } catch {
+          break;
+        }
       }
     };
     void hydrateAllPages();
