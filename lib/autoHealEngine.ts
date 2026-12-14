@@ -21,6 +21,35 @@ export interface AutoHealResult {
   error?: string;
 }
 
+
+export async function auditReliabilityAndSnapshotState(kv: any | null): Promise<{
+  reliabilityOk: boolean;
+  accuracyPct: number | null;
+  snapshotRowCount: number;
+  needsSnapshotRefresh: boolean;
+}> {
+  let accuracyPct: number | null = null;
+  let snapshotRowCount = 0;
+  if (kv && typeof kv.get === "function") {
+    try {
+      const rawProbe = await kv.get("ops:reliability:latest");
+      if (rawProbe) {
+        const parsed = JSON.parse(rawProbe);
+        if (typeof parsed?.accuracyPct === "number") accuracyPct = parsed.accuracyPct;
+      }
+    } catch {}
+    try {
+      const rawSnap = await kv.get("careerai:jobs_snapshot_v1:meta");
+      if (rawSnap) {
+        const meta = JSON.parse(rawSnap);
+        snapshotRowCount = Number(meta?.totalJobs || meta?.count || 0);
+      }
+    } catch {}
+  }
+  const reliabilityOk = accuracyPct === null ? true : accuracyPct >= 99.9;
+  const needsSnapshotRefresh = snapshotRowCount > 0 && snapshotRowCount < 500;
+  return { reliabilityOk, accuracyPct, snapshotRowCount, needsSnapshotRefresh };
+}
 export async function recordGateTransitions(
   admin: any,
   gates: Array<{ gate: string; name: string; healthy?: boolean; status?: string }>
