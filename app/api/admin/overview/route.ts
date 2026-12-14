@@ -1206,15 +1206,24 @@ export async function GET(request: Request) {
           String(pref.country || "").toUpperCase() === "GB" ||
           locs.some((l: string) => /\b(uk|united kingdom|london|england|scotland|wales|manchester|birmingham|edinburgh)\b/i.test(l));
 
+        const nonUsCityRe = /\b(canada|toronto|vancouver|montreal|ottawa|calgary|united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|oxford|belfast|cardiff|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|malaysia|penang|kuala lumpur|hong kong|turkey|istanbul|pakistan|islamabad|karachi|lahore|emea|apac|latam)\b/i;
+        const explicitUsRe = /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us|new york|san francisco|california|virginia|texas|washington|chicago|boston|seattle|denver|atlanta|florida|north carolina|colorado|massachusetts)\b/i;
         const countryMatched = uniqueJobs.filter((j: any) => {
+          if (j?.is_active === false || String(j?.status || "").toLowerCase() === "closed") {
+            return false;
+          }
           const cc = String(j.country_code || "").toUpperCase();
           const loc = String(j.location || "").toLowerCase();
+          const hasExplicitUs = explicitUsRe.test(loc);
+          const hasNonUs = nonUsCityRe.test(loc);
           const isUk =
             cc === "GB" ||
             cc === "UK" ||
             /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|oxford|belfast|cardiff)\b/i.test(loc) ||
             (/\bcambridge\b/i.test(loc) && !/\b(ma|massachusetts|usa|united states)\b/i.test(loc));
-          return wantsUk ? isUk : !isUk;
+          if (wantsUk) return isUk;
+          if (hasNonUs && !hasExplicitUs) return false;
+          return !isUk;
         });
 
         const titleMatched = countryMatched.filter((j: any) =>

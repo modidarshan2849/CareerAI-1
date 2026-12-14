@@ -38,7 +38,7 @@ const HUB_PATHS = [
   "/visa/green-card-citizen",
 ];
 
-const MAX_SITEMAP_JOBS = Number(process.env.SITEMAP_MAX_JOBS || 600);
+const MAX_SITEMAP_JOBS = Number(process.env.SITEMAP_MAX_JOBS || 1500);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
@@ -66,7 +66,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!job || job.is_active === false) continue;
     const slug = job.slug || buildJobSlug(job);
     if (!slug) continue;
-    const lastMod = job.last_verified_at ? new Date(job.last_verified_at) : now;
+    const rawDate = job.last_verified_at || job.updated_at || job.posted_at;
+    const lastMod = rawDate ? new Date(rawDate) : now;
     const cc = String(job.country_code || "").toUpperCase();
     const loc = String(job.location || "").toLowerCase();
     const isUk = cc === "GB" || cc === "UK" || /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc);
