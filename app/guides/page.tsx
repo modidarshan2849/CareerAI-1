@@ -1,3 +1,4 @@
+import { AI_GUIDE_TOPICS } from "@/lib/aiSeoGuides";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
@@ -124,6 +125,34 @@ export default function CareerGuidesPage() {
             Written by practicing analytics leaders to help data, BI, and software professionals pass ATS screening and technical interviews.
           </p>
         </header>
+
+        <section className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-indigo-600">
+                Live Data Reports
+              </p>
+              <h2 className="text-xl font-extrabold text-slate-900">
+                2026 AI-Compiled Salary &amp; Direct-ATS Hiring Reports
+              </h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {AI_GUIDE_TOPICS.map((topic) => (
+              <Link
+                key={topic.slug}
+                href={`/guides/${topic.slug}`}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-4 hover:border-indigo-400 hover:bg-indigo-50/40 transition block"
+              >
+                <div className="text-[11px] font-bold uppercase tracking-wide text-indigo-600">
+                  {topic.region} Market Report
+                </div>
+                <div className="mt-1 text-sm font-bold text-slate-900">{topic.title}</div>
+                <div className="mt-2 text-xs font-semibold text-indigo-700">Read Report &amp; Sample Roles &rarr;</div>
+              </Link>
+            ))}
+          </div>
+        </section>
 
         <div className="space-y-6">
           {GUIDES.map((g) => (
