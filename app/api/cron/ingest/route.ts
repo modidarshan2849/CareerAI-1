@@ -1,3 +1,5 @@
+import { pingIndexNow } from "@/lib/indexNow";
+import { buildJobSlug } from "@/lib/jobSlug";
 import { isDirectJobLandingUrl } from "@/lib/jobValidator";
 import { inferJobType, inferSponsorshipStatus, extractOrFallbackSalary } from "@/lib/jobHygiene";
 import { NextRequest, NextResponse } from "next/server";
@@ -28,6 +30,11 @@ const UNIVERSAL_QUERIES = [
   "Product Analyst",
   "Software Engineer",
   "Product Manager",
+  "Senior Product Manager",
+  "Project Manager",
+  "Senior Project Manager",
+  "Technical Program Manager",
+  "Delivery Manager",
   "Operations Analyst"
 ];
 
@@ -425,7 +432,24 @@ function isAggregatorListingUrl(rawUrl: string, title: string): boolean {
         headers: { ...restHeaders, Prefer: "resolution=ignore-duplicates,return=minimal" },
         body: JSON.stringify(toInsert),
       });
-      if (ir?.ok) insertedCount = toInsert.length;
+      if (ir?.ok) {
+        insertedCount = toInsert.length;
+        if (insertedCount > 0 && subrequestCount < MAX_SUBREQUESTS) {
+          const siteOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+          const indexUrls = [
+            `${siteOrigin}/`,
+            `${siteOrigin}/uk`,
+            `${siteOrigin}/search`,
+            `${siteOrigin}/roles/data-analyst`,
+            `${siteOrigin}/roles/project-manager`,
+            `${siteOrigin}/roles/product-manager`,
+            `${siteOrigin}/uk/roles/data-analyst`,
+            `${siteOrigin}/uk/roles/project-manager`,
+          ];
+          subrequestCount++;
+          await pingIndexNow(indexUrls).catch(() => null);
+        }
+      }
       else if (ir) {
         insertError = await ir.text().catch(() => "insert failed");
         warnings.push("db_insert: " + insertError.slice(0, 140));
