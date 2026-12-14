@@ -36,6 +36,20 @@ const HUB_PATHS = [
   "/salaries/data-analyst",
   "/visa/h1b-sponsorship",
   "/visa/green-card-citizen",
+  "/uk/roles/project-manager",
+  "/uk/roles/program-manager",
+  "/uk/locations/bristol",
+  "/uk/locations/cambridge",
+  "/roles/project-manager",
+  "/roles/program-manager",
+  "/roles/business-intelligence-analyst",
+  "/locations/north-carolina",
+  "/locations/new-york",
+  "/locations/illinois",
+  "/companies/deliveroo",
+  "/companies/palantir",
+  "/companies/gitlab",
+
 ];
 
 const MAX_SITEMAP_JOBS = Number(process.env.SITEMAP_MAX_JOBS || 1500);
@@ -53,29 +67,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/llms.txt`, lastModified: now, changeFrequency: "daily", priority: 0.6 },
   ];
 
-  const allJobs = await loadCatalogJobsForSeo(undefined, MAX_SITEMAP_JOBS);
-  const hubEntries: MetadataRoute.Sitemap = HUB_PATHS.map((p) => ({
-    url: `${baseUrl}${p}`,
-    lastModified: now,
-    changeFrequency: "daily",
-    priority: p.startsWith("/uk") ? 0.85 : 0.8,
-  }));
+  const [gbRaw, usRaw] = await Promise.all([
+    loadCatalogJobsForSeo("GB", 250),
+    loadCatalogJobsForSeo("US", MAX_SITEMAP_JOBS),
+  ]);
 
-  const isUkJob = (job: any): boolean => {
-    const cc = String(job?.country_code || "").toUpperCase();
-    const loc = String(job?.location || "").toLowerCase();
-    return (
-      cc === "GB" ||
-      cc === "UK" ||
-      /\b(united kingdom|\buk\b|u\.k\.|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|cambridge|oxford)\b/i.test(loc)
-    );
-  };
-
-  const activeJobs = allJobs.filter((job: any) => job && job.is_active !== false);
-  const ukJobs = activeJobs.filter((job: any) => isUkJob(job)).slice(0, 250);
+  const ukJobs = (Array.isArray(gbRaw) ? gbRaw : [])
+    .filter((job: any) => job && job.is_active !== false)
+    .slice(0, 250);
   const ukKeys = new Set(ukJobs.map((j: any) => String(j?.id || j?.slug || buildJobSlug(j))));
-  const usJobs = activeJobs
-    .filter((job: any) => !isUkJob(job) && !ukKeys.has(String(job?.id || job?.slug || buildJobSlug(job))))
+
+  const usJobs = (Array.isArray(usRaw) ? usRaw : [])
+    .filter((job: any) => {
+      if (!job || job.is_active === false) return false;
+      const key = String(job?.id || job?.slug || buildJobSlug(job));
+      return !ukKeys.has(key);
+    })
     .slice(0, Math.max(0, MAX_SITEMAP_JOBS - ukJobs.length));
 
   const jobEntries: MetadataRoute.Sitemap = [];
@@ -88,7 +95,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${baseUrl}/uk/jobs/${slug}`,
       lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
       changeFrequency: "daily",
-      priority: 0.75,
+      priority: 0.8,
     });
   }
   for (const job of usJobs) {
@@ -100,7 +107,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${baseUrl}/jobs/${slug}`,
       lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
       changeFrequency: "daily",
-      priority: 0.7,
+      priority: 0.75,
     });
   }
 
