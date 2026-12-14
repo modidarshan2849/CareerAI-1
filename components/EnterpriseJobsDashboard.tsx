@@ -1279,7 +1279,20 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {
-      try { if (localStorage.getItem("careerai_country") === "GB") setPrefCountrySelect("GB"); setDashCountryFilter("GB"); } catch {}
+      try {
+        const full = JSON.parse(localStorage.getItem("careerai_full_prefs_v1") || "{}");
+        const savedCountry = String(full?.country || localStorage.getItem("careerai_country") || "US").toUpperCase();
+        if (savedCountry === "GB") {
+          setPrefCountrySelect("GB");
+          setDashCountryFilter("GB");
+        } else {
+          setPrefCountrySelect("US");
+          setDashCountryFilter("ALL");
+        }
+      } catch {
+        setPrefCountrySelect("US");
+        setDashCountryFilter("ALL");
+      }
       const params = new URLSearchParams(window.location.search);
       if (params.get("trial_started") === "1") {
         setIsPro(true);
