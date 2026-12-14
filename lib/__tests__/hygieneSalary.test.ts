@@ -243,3 +243,11 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(mCode.includes("isHealGates"), "middleware.ts must exempt /api/admin/heal-gates from scraper tarpit");
   console.log("HEAL_GATES_MIDDLEWARE_BYPASS_GATE: PASS");
 })();
+
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const hCode = fs.readFileSync("lib/autoHealEngine.ts", "utf8");
+  assert(hCode.includes("getCloudflareContext"), "autoHealEngine.ts must use getCloudflareContext for JOBS_FAILOVER_KV");
+  console.log("AUTOHEAL_KV_CONTEXT_GATE: PASS");
+})();
