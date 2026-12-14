@@ -1,6 +1,7 @@
 import { repairSalaryRange } from "./jobHygiene";
 import { createClient } from "@supabase/supabase-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { readJobsFailoverSnapshot, writeJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
 import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl, detectJobCountry, applyCurrencyForCountry } from "@/lib/jobHygiene";
 import { isValidJobMetadata, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
@@ -18,6 +19,9 @@ export interface AutoHealResult {
   edgeHttpHealthy: boolean;
   reliabilityHealthy: boolean;
   snapshotRowCount: number;
+  dbActiveCount?: number;
+  parityPct?: number;
+  snapshotAutoHealed?: boolean;
   storagePruned: boolean;
   durationMs: number;
   timestamp: string;
@@ -29,7 +33,39 @@ export async function auditReliabilityAndSnapshotState(kv: any | null): Promise<
   reliabilityOk: boolean;
   accuracyPct: number | null;
   snapshotRowCount: number;
+  snapshotByCountry: Record<string, number>;
   needsSnapshotRefresh: boolean;
+}> {
+  let accuracyPct: number | null = null;
+  let snapshotRowCount = 0;
+  let dbActiveCount = 0;
+  let parityPct = 100;
+  let snapshotAutoHealed = false;
+  const snapshotByCountry: Record<string, number> = { US: 0, GB: 0 };
+
+  if (kv && typeof kv.get === "function") {
+    try {
+      const rawProbe = await kv.get("ops:reliability:latest");
+      if (rawProbe) {
+        const parsed = JSON.parse(rawProbe);
+        if (typeof parsed?.accuracyPct === "number") accuracyPct = parsed.accuracyPct;
+      }
+    } catch {}
+    try {
+      const snap = await readJobsFailoverSnapshot(kv);
+      if (snap && Array.isArray(snap.jobs)) {
+        snapshotRowCount = snap.jobs.length;
+        for (const j of snap.jobs) {
+          const cc = String((j as any)?.country_code || "US").toUpperCase();
+          if (cc === "US" || cc === "GB") snapshotByCountry[cc] = (snapshotByCountry[cc] || 0) + 1;
+        }
+      }
+    } catch {}
+  }
+
+  const reliabilityOk = accuracyPct !== null && accuracyPct >= 99.9;
+  const needsSnapshotRefresh = snapshotRowCount < 500;
+  return { reliabilityOk, accuracyPct, snapshotRowCount, snapshotByCountry, needsSnapshotRefresh };
 }> {
   let accuracyPct: number | null = null;
   let snapshotRowCount = 0;
@@ -397,7 +433,53 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
               const ctx = await getCloudflareContext({ async: true });
               kvBinding = (ctx as any)?.env?.JOBS_FAILOVER_KV || kvBinding;
             } catch {}
-      const relAudit = await auditReliabilityAndSnapshotState(kvBinding);
+      let relAudit = await auditReliabilityAndSnapshotState(kvBinding);
+      const PARITY_THRESHOLD_PCT = 90;
+
+      try {
+        const [{ count: totalDb }, { count: usDb }, { count: gbDb }] = await Promise.all([
+          admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true),
+          admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true).eq("country_code", "US"),
+          admin.from("verified_jobs").select("id", { count: "exact", head: true }).eq("is_active", true).eq("country_code", "GB"),
+        ]);
+        dbActiveCount = Number(totalDb || 0);
+        if (dbActiveCount > 0) {
+          parityPct = Number(((relAudit.snapshotRowCount / dbActiveCount) * 100).toFixed(2));
+        }
+        const usParity = (usDb || 0) > 20 ? ((relAudit.snapshotByCountry.US || 0) / Number(usDb)) * 100 : 100;
+        const gbParity = (gbDb || 0) > 20 ? ((relAudit.snapshotByCountry.GB || 0) / Number(gbDb)) * 100 : 100;
+        const parityHealthy = parityPct >= PARITY_THRESHOLD_PCT && usParity >= PARITY_THRESHOLD_PCT && gbParity >= PARITY_THRESHOLD_PCT && !relAudit.needsSnapshotRefresh;
+
+        if (!parityHealthy && kvBinding && typeof kvBinding.get === "function") {
+          const lastRebuildRaw = await kvBinding.get("ops:autoheal:last_snapshot_rebuild").catch(() => null);
+          const lastRebuildMs = lastRebuildRaw ? Number(lastRebuildRaw) : 0;
+          const cooldownElapsed = Date.now() - lastRebuildMs > 15 * 60 * 1000;
+          if (cooldownElapsed) {
+            const { data: freshRows } = await admin
+              .from("verified_jobs")
+              .select("*")
+              .eq("is_active", true)
+              .order("first_seen_at", { ascending: false, nullsFirst: false })
+              .limit(15000);
+            if (Array.isArray(freshRows) && freshRows.length > 0) {
+              await writeJobsFailoverSnapshot(freshRows as Array<Record<string, unknown>>, kvBinding);
+              await kvBinding.put("ops:autoheal:last_snapshot_rebuild", String(Date.now()), { expirationTtl: 3600 }).catch(() => {});
+              snapshotAutoHealed = true;
+              relAudit = await auditReliabilityAndSnapshotState(kvBinding);
+              parityPct = dbActiveCount > 0 ? Number(((relAudit.snapshotRowCount / dbActiveCount) * 100).toFixed(2)) : 100;
+            }
+          }
+        }
+
+        await recordGateTransitions(admin, [
+          {
+            gate: "DB_TO_UI_CATALOG_PARITY",
+            name: "DB-to-KV Catalog & Preference-Slice Parity (>= 90%)",
+            healthy: parityPct >= PARITY_THRESHOLD_PCT && !relAudit.needsSnapshotRefresh,
+            status: `parity=${parityPct}% (kv=${relAudit.snapshotRowCount}/db=${dbActiveCount}, US=${relAudit.snapshotByCountry.US}, GB=${relAudit.snapshotByCountry.GB}, healed=${snapshotAutoHealed})`,
+          },
+        ]);
+      } catch {}
       reliabilityHealthy = Boolean(relAudit?.reliabilityOk);
       snapshotRowCount = Number(relAudit?.snapshotRowCount || 0);
       await recordGateTransitions(admin, [
@@ -423,6 +505,9 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       edgeHttpHealthy,
     reliabilityHealthy,
     snapshotRowCount,
+    dbActiveCount,
+    parityPct,
+    snapshotAutoHealed,
       storagePruned,
       durationMs: Date.now() - startedMs,
       timestamp: nowIso,
