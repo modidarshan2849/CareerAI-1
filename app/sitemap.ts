@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { loadCatalogJobsForSeo } from "@/lib/kvJobLookup";
 import { buildJobSlug } from "@/lib/jobSlug";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 const HUB_PATHS = [
   "/search",
