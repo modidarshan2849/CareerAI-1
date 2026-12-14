@@ -1205,10 +1205,11 @@ export async function GET(request: Request) {
       const explicitUsRe = /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us|new york|san francisco|california|virginia|texas|washington|chicago|boston|seattle|denver|atlanta|florida|north carolina|colorado|massachusetts)\b/i;
 
       const countForPref = (pool: any[], pref: any) => {
-        const rawTitles = Array.isArray(pref.target_titles)
-          ? pref.target_titles
-          : typeof pref.target_titles === "string"
-            ? pref.target_titles.split(",")
+        const rawTitleSource = pref.target_titles ?? pref.target_roles;
+        const rawTitles = Array.isArray(rawTitleSource)
+          ? rawTitleSource
+          : typeof rawTitleSource === "string"
+            ? rawTitleSource.split(",")
             : [];
         const activeTitles = rawTitles.map((t: any) => String(t || "").trim()).filter(Boolean);
         const scopedTitles = activeTitles.length > 0 ? activeTitles : defaultTitles;
@@ -1300,10 +1301,11 @@ export async function GET(request: Request) {
 
       return userRows.slice(0, 5).map((ur) => {
         const pref: any = prefByUserId.get(ur.id) || {};
-        const rawTitles = Array.isArray(pref.target_titles)
-          ? pref.target_titles
-          : typeof pref.target_titles === "string"
-            ? pref.target_titles.split(",")
+        const rawTitleSource = pref.target_titles ?? pref.target_roles;
+        const rawTitles = Array.isArray(rawTitleSource)
+          ? rawTitleSource
+          : typeof rawTitleSource === "string"
+            ? rawTitleSource.split(",")
             : [];
         const activeTitles = rawTitles.map((t: any) => String(t || "").trim()).filter(Boolean);
         const rawLocs = Array.isArray(pref.target_locations)
