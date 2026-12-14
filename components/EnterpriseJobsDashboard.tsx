@@ -145,11 +145,13 @@ const FORTUNE_500_PATTERNS = [
 function isNonUsJobLocation(job: any): boolean {
   const loc = String(job?.location || "").toLowerCase();
   const cc = String(job?.country_code || job?.country || "").trim().toUpperCase();
-  if (cc === "US" || /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us)\b/i.test(loc)) {
-    return false;
-  }
-  if (/\b(canada|toronto|vancouver|montreal|ottawa|calgary|waterloo|halifax|united kingdom|\buk\b|london|england|scotland|birmingham|bristol|leeds|glasgow|cambridge|oxford|manchester|edinburgh|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|noida|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|emea|apac|latam)\b/i.test(loc)) {
+  const hasExplicitUsLoc = /\b(united states|usa|u\.s\.|remote\s*[-–]\s*us|new york|san francisco|california|virginia|texas|washington|chicago|boston|seattle|denver|atlanta|florida|north carolina|colorado|massachusetts)\b/i.test(loc);
+  const hasExplicitNonUsLoc = /\b(canada|toronto|vancouver|montreal|ottawa|calgary|waterloo|halifax|united kingdom|\buk\b|london|england|scotland|wales|birmingham|bristol|leeds|glasgow|cambridge|oxford|manchester|edinburgh|belfast|cardiff|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|gurugram|noida|chennai|germany|berlin|munich|france|paris|singapore|australia|sydney|melbourne|ireland|dublin|netherlands|amsterdam|poland|warsaw|japan|tokyo|brazil|mexico|spain|madrid|barcelona|switzerland|zurich|israel|tel aviv|malaysia|penang|kuala lumpur|hong kong|turkey|istanbul|pakistan|islamabad|karachi|lahore|emea|apac|latam)\b/i.test(loc);
+  if (hasExplicitNonUsLoc && !hasExplicitUsLoc) {
     return true;
+  }
+  if (cc === "US" || hasExplicitUsLoc) {
+    return false;
   }
   return Boolean(cc && cc !== "US" && cc !== "GL");
 }
@@ -2881,7 +2883,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Matching Roles</span>
               <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
-                {roleScopedJobs.length} Total
+                {filteredJobs.length} Total
               </span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 mt-1">{kpis.total}</div>
