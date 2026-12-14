@@ -209,7 +209,7 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   const dashCode = fs.readFileSync("app/dashboard/page.tsx", "utf8");
   const dashUiCode = fs.readFileSync("components/EnterpriseJobsDashboard.tsx", "utf8");
   assert(cardCode.includes("const total = 1000;"), "ReliabilityAccuracyCard must run 1,000 requests");
-  assert(!dashCode.includes(".slice(0, 50)"), "app/dashboard/page.tsx must not starve SSR initialJobs to 50 rows");
+  assert(!dashCode.includes("readJobsFailoverSnapshot"), "app/dashboard/page.tsx must not read KV snapshot on SSR");
   assert(dashUiCode.includes("{bypassTitleScope ? \"Scope: All Industry Roles\" : \"Scope: Title-Matched\"}"), "EnterpriseJobsDashboard scope label must track bypassTitleScope");
   console.log("RELIABILITY_1000_AND_DASHBOARD_SLICE_GATE: PASS");
 })();
