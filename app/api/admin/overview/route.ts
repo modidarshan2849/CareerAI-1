@@ -1221,13 +1221,21 @@ export async function GET(request: Request) {
           isJobMatchingRoleScope(j.title, effectiveTitles, "")
         );
 
+        const specificLocs = locs.filter((l: string) => !/^united kingdom$/i.test(l));
+        const hideRestricted = pref.hide_green_card !== false;
         const actualMatched = titleMatched.filter((j: any) => {
-          if (locs.length > 0) {
+          if (hideRestricted) {
+            const authText = `${j.title || ""} ${j.work_authorization || ""} ${j.visa_sponsorship || ""}`.toLowerCase();
+            if (/\b(us citizen|u\.s\. citizen|green card|security clearance|ts\/sci|secret clearance)\b/i.test(authText)) {
+              return false;
+            }
+          }
+          if (specificLocs.length > 0) {
             const loc = String(j.location || "").toLowerCase();
             const isRemoteJob = Boolean(j.is_remote) || /remote/i.test(`${loc} ${j.work_mode || ""}`);
             const locOk =
-              (isRemoteJob && locs.some((l: string) => l.includes("remote"))) ||
-              locs.some((l: string) => loc.includes(l));
+              (isRemoteJob && specificLocs.some((l: string) => l.includes("remote"))) ||
+              specificLocs.some((l: string) => loc.includes(l));
             if (!locOk) return false;
           }
           if (modes.length > 0 && modes.length < 3) {

@@ -63,6 +63,14 @@ export async function POST(request: NextRequest) {
     const retry = await supabase.from("user_preferences").upsert(basePayload, { onConflict: "user_id" });
     error = retry.error;
   }
+  if (error) {
+    const { country: _dropCountry, ...legacyPayload } = basePayload;
+    const cleanedLocs = (legacyPayload.target_locations || []).filter((l: string) => !/^united kingdom$/i.test(l));
+    if (normalizedCountry === "GB") cleanedLocs.push("United Kingdom");
+    legacyPayload.target_locations = cleanedLocs;
+    const legacyRetry = await supabase.from("user_preferences").upsert(legacyPayload, { onConflict: "user_id" });
+    error = legacyRetry.error;
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
