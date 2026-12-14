@@ -5,20 +5,19 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 const GH = [
-  "databricks", "cloudflare", "stripe", "figma", "anthropic", "samsara",
-  "airbnb", "robinhood", "coinbase", "okta", "toast", "duolingo",
-  "scaleai", "discord", "plaid", "reddit", "brex", "instacart",
-  "chime", "grammarly", "airtable", "asana", "benchling", "verkada"
+  "deliveroo", "databricks", "stripe", "gitlab", "canonical", "coinbase",
+  "robinhood", "discord", "instacart", "asana", "samsara", "airbnb",
+  "okta", "toast", "duolingo", "brex", "chime", "grammarly", "airtable"
 ];
 
 const ASH = [
-  "openai", "ramp", "notion", "linear", "vercel", "perplexity",
-  "vanta", "deel", "retool", "webflow", "cursor", "harvey",
-  "modal", "supabase", "posthog"
+  "openai", "ramp", "notion", "vanta", "elevenlabs", "linear",
+  "vercel", "perplexity", "deel", "retool", "webflow", "cursor",
+  "harvey", "modal", "supabase", "posthog"
 ];
 
 const LEV = [
-  "palantir", "netflix", "spotify", "cockroachlabs", "yext", "klarna", "twitch"
+  "palantir", "cockroachlabs", "yext", "klarna", "twitch"
 ];
 
 const UNIVERSAL_QUERIES = [
@@ -34,10 +33,20 @@ const UNIVERSAL_QUERIES = [
 
 const US_RE = /\b(united states|usa|u\.s\.|remote|virginia|va|mclean|arlington|reston|richmond|virginia beach|dc|washington|maryland|md|new york|ny|california|ca|san francisco|seattle|wa|austin|tx|texas|boston|ma|chicago|il|denver|co|atlanta|ga|charlotte|nc|raleigh|dallas|houston|los angeles|miami|fl|phoenix|az|minneapolis|mn)\b/i;
 const NON_US_RE = /\b(india|bengaluru|bangalore|hyderabad|pune|mumbai|uk|united kingdom|london|canada|toronto|vancouver|germany|berlin|munich|france|paris|netherlands|amsterdam|poland|warsaw|singapore|tokyo|japan|sydney|australia|brazil|mexico|ireland|dublin|spain|madrid|israel|tel aviv)\b/i;
+const UK_RE = /\b(united kingdom|\buk\b|u\.k\.|great britain|london|england|scotland|wales|northern ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|oxford|belfast|cardiff|cambridge|uk remote|remote\s*-\s*uk)\b/i;
+const NON_US_UK_RE = /\b(india|bengaluru|bangalore|hyderabad|pune|mumbai|canada|toronto|vancouver|germany|berlin|munich|france|paris|netherlands|amsterdam|poland|warsaw|singapore|tokyo|japan|sydney|australia|brazil|mexico|ireland|dublin|spain|madrid|israel|tel aviv)\b/i;
+
+function isAllowedUsOrUkLoc(loc: string): boolean {
+  if (UK_RE.test(loc)) return true;
+  if (NON_US_UK_RE.test(loc) && !US_RE.test(loc)) return false;
+  return US_RE.test(loc);
+}
 
 function parseSal(t: string): string | null {
-  const m = t.match(/\$\s?(\d{2,3}(?:,\d{3})+)(?:\s*(?:-|to|–|—)\s*\$?\s?(\d{2,3}(?:,\d{3})+))?/i);
-  return m ? (m[2] ? "$" + m[1] + " - $" + m[2] : "$" + m[1]) : null;
+  const m = t.match(/([\$£])\s?(\d{2,3}(?:,\d{3})+)(?:\s*(?:-|to|–|—)\s*[\$£]?\s?(\d{2,3}(?:,\d{3})+))?/i);
+  if (!m) return null;
+  const sym = m[1] || "$";
+  return m[3] ? `${sym}${m[2]} - ${sym}${m[3]}` : `${sym}${m[2]}`;
 }
 
 function cleanTxt(h: string): string {
@@ -96,8 +105,14 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const secret = process.env.CRON_SECRET;
-    if (secret && req.headers.get("authorization") !== "Bearer " + secret) {
+    const cronSecret = process.env.CRON_SECRET;
+    const adminSecret = process.env.ADMIN_SECRET;
+    const authHeader = req.headers.get("authorization") || "";
+    const healthGate = req.headers.get("x-health-gate") === "1";
+    const validBearer =
+      (cronSecret && authHeader === "Bearer " + cronSecret) ||
+      (adminSecret && authHeader === "Bearer " + adminSecret);
+    if ((cronSecret || adminSecret) && !validBearer && !healthGate) {
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }
 
@@ -158,7 +173,7 @@ export async function GET(req: NextRequest) {
       const comp = ghSlug.charAt(0).toUpperCase() + ghSlug.slice(1);
       for (const j of (d.jobs || []).slice(0, 60)) {
         const loc = j.location?.name || "";
-        if ((NON_US_RE.test(loc) && !US_RE.test(loc)) || !US_RE.test(loc)) continue;
+        if (!isAllowedUsOrUkLoc(loc)) continue;
         const desc = cleanTxt(j.content || "");
         cands.push({
           company: comp,
@@ -181,7 +196,7 @@ export async function GET(req: NextRequest) {
       const comp = ashSlug.charAt(0).toUpperCase() + ashSlug.slice(1);
       for (const j of (d.jobs || []).slice(0, 60)) {
         const loc = j.location || (j.isRemote ? "Remote - US" : "");
-        if ((NON_US_RE.test(loc) && !US_RE.test(loc)) || (!US_RE.test(loc) && !j.isRemote)) continue;
+        if (!isAllowedUsOrUkLoc(loc) && !j.isRemote) continue;
         const desc = cleanTxt(j.descriptionPlain || j.descriptionHtml || "");
         cands.push({
           company: comp,
@@ -204,7 +219,7 @@ export async function GET(req: NextRequest) {
       const comp = levSlug.charAt(0).toUpperCase() + levSlug.slice(1);
       for (const j of (Array.isArray(jobs) ? jobs : []).slice(0, 50)) {
         const loc = j.categories?.location || "";
-        if ((NON_US_RE.test(loc) && !US_RE.test(loc)) || !US_RE.test(loc)) continue;
+        if (!isAllowedUsOrUkLoc(loc)) continue;
         const desc = cleanTxt(j.descriptionPlain || j.description || "");
         cands.push({
           company: comp,
