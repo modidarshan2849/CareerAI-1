@@ -1107,12 +1107,47 @@ export async function GET(request: Request) {
       breakdown: apiBreakdown,
     },
     userExpectedActualByEmail: await (async () => {
-      const { data: catalogSample } = await admin
-        .from("verified_jobs")
-        .select("title, location, country_code, is_remote, work_mode, min_salary")
-        .eq("is_active", true)
-        .limit(8000);
-      const jobsPool = Array.isArray(catalogSample) ? catalogSample : [];
+      let jobsPool: any[] = [];
+      try {
+        const { data: catalogSample } = await admin
+          .from("verified_jobs")
+          .select("title, location, country_code, is_remote, work_mode, min_salary")
+          .eq("is_active", true)
+          .limit(8000);
+        if (Array.isArray(catalogSample) && catalogSample.length > 0) {
+          jobsPool = catalogSample;
+        }
+      } catch {}
+
+      if (jobsPool.length === 0) {
+        try {
+          const kvAny: any = (globalThis as any).__env?.JOBS_FAILOVER_KV || (process as any).env?.JOBS_FAILOVER_KV;
+          if (kvAny && typeof kvAny.get === "function") {
+            const snapRaw = await kvAny.get("careerai:jobs_snapshot_v1");
+            if (snapRaw) {
+              const parsed = typeof snapRaw === "string" ? JSON.parse(snapRaw) : snapRaw;
+              const arr = Array.isArray(parsed?.jobs) ? parsed.jobs : Array.isArray(parsed) ? parsed : [];
+              jobsPool = arr;
+            }
+          }
+        } catch {}
+      }
+
+      if (jobsPool.length === 0) {
+        try {
+          const [usRes, gbRes] = await Promise.all([
+            fetch("https://careerai.careerai-intel.workers.dev/api/jobs/verified?country=US&page=0&limit=500", { headers: { "x-health-gate": "1" } }),
+            fetch("https://careerai.careerai-intel.workers.dev/api/jobs/verified?country=GB&page=0&limit=500", { headers: { "x-health-gate": "1" } }),
+          ]);
+          const usArr = usRes.ok ? await usRes.json() : [];
+          const gbArr = gbRes.ok ? await gbRes.json() : [];
+          jobsPool = [
+            ...(Array.isArray(usArr) ? usArr : []),
+            ...(Array.isArray(gbArr) ? gbArr : []),
+          ];
+        } catch {}
+      }
+
       const defaultTitles = [
         "data analyst",
         "senior data analyst",
@@ -1124,6 +1159,7 @@ export async function GET(request: Request) {
         "product analyst",
         "analytics manager",
       ];
+
       return userRows.slice(0, 5).map((ur) => {
         const pref: any = prefByUserId.get(ur.id) || {};
         const rawTitles = Array.isArray(pref.target_titles)
