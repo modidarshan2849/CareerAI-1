@@ -1162,5 +1162,11 @@
     "board_slug": "blue",
     "ats_provider": "lever",
     "discovered_at": "2026-12-13T02:41:02.624Z"
+  },
+  {
+    "company_name": "Juniper Square",
+    "board_slug": "junipersquare",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-14T02:25:19.163Z"
   }
 ]
