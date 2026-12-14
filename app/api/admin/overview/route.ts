@@ -1137,7 +1137,7 @@ export async function GET(request: Request) {
               const arr = Array.isArray(parsed?.jobs) ? parsed.jobs : Array.isArray(parsed) ? parsed : [];
               jobsPool.push(...arr);
             }
-            for (let s = 0; s < 5; s++) {
+            for (let s = 0; s < 6; s++) {
               const shardRaw = await kvAny.get(`careerai:jobs_shard_${s}`);
               if (shardRaw) {
                 const sp = typeof shardRaw === "string" ? JSON.parse(shardRaw) : shardRaw;
@@ -1254,16 +1254,39 @@ export async function GET(request: Request) {
           if (minSal > 0 && typeof j.min_salary === "number" && j.min_salary > 0 && j.min_salary < minSal) {
             return false;
           }
+          const zoneVal = String(pref.zone || "ALL").toUpperCase();
+          if (zoneVal === "REMOTE") {
+            const isRem = Boolean(j.is_remote) || /\bremote\b/i.test(`${j.location || ""} ${j.work_mode || ""}`);
+            if (!isRem) return false;
+          } else if (zoneVal === "VA_DMV") {
+            const locStr = String(j.location || "");
+            if (!/\b(virginia|va|maryland|md|washington\s*,?\s*dc|dc|norfolk|virginia beach|richmond|arlington|mclean|reston|tysons)\b/i.test(locStr)) {
+              return false;
+            }
+          }
+          if (pref.hide_mandatory_masters === true) {
+            const textBlob = `${j.title || ""} ${j.description || ""}`;
+            if (/\b(master'?s\s+degree\s+(required|mandatory)|ms\s+or\s+phd\s+required)\b/i.test(textBlob)) {
+              return false;
+            }
+          }
           return true;
         });
 
         const expectedJobs = titleMatched.length;
         const actualJobs = actualMatched.length;
+        const prefsSummary = [
+          wantsUk ? "GB" : "US",
+          activeTitles.length > 0 ? activeTitles.slice(0, 2).join(", ") : "Default Data/AI",
+          String(pref.zone || "ALL") !== "ALL" ? `Zone:${pref.zone}` : (specificLocs[0] || "All Locs"),
+          minSal > 0 ? `$${Math.round(minSal / 1000)}k+` : null,
+        ].filter(Boolean).join(" · ");
         return {
           email: ur.email,
           expectedJobs,
           actualJobs,
           delta: actualJobs - expectedJobs,
+          preferencesSummary: prefsSummary,
         };
       });
     })(),
