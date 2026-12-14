@@ -2499,6 +2499,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     setPendingRemovalTitles([]);
     setAllRolesMode(true);
     setBypassTitleGate(false);
+    setScopeToTargetTitles(false);
     setHideApplied(false);
     setYearsExpFilter("ALL");
     setHideGreenCard(false);
@@ -2508,7 +2509,10 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     setOpenDropdown(null);
     setActiveKpiFilter("ALL");
     setFreshnessFilter("ALL");
-    try { localStorage.removeItem("careerai_prefs_v32"); } catch {}
+    try {
+      localStorage.removeItem("careerai_prefs_v32");
+      localStorage.removeItem(FULL_PREFS_STORAGE_KEY);
+    } catch {}
     setValidationMessage(null);
   };
 
