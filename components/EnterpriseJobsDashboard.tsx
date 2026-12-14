@@ -962,7 +962,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, []);
 
   const [sidebarIndustryOpen, setSidebarIndustryOpen] = useState(false);
-  const [allRolesMode, setAllRolesMode] = useState(true);
+  const [allRolesMode, setAllRolesMode] = useState(false);
   const [bypassTitleGate, setBypassTitleGate] = useState<boolean>(false);
   const [liveJobs, setLiveJobs] = useState<JobRecord[]>(initialJobs || []);
   const [syncingLive, setSyncingLive] = useState<boolean>(false);
