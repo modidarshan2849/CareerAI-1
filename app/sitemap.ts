@@ -61,32 +61,47 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: p.startsWith("/uk") ? 0.85 : 0.8,
   }));
 
+  const isUkJob = (job: any): boolean => {
+    const cc = String(job?.country_code || "").toUpperCase();
+    const loc = String(job?.location || "").toLowerCase();
+    return (
+      cc === "GB" ||
+      cc === "UK" ||
+      /\b(united kingdom|\buk\b|u\.k\.|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds|cambridge|oxford)\b/i.test(loc)
+    );
+  };
+
+  const activeJobs = allJobs.filter((job: any) => job && job.is_active !== false);
+  const ukJobs = activeJobs.filter((job: any) => isUkJob(job)).slice(0, 250);
+  const ukKeys = new Set(ukJobs.map((j: any) => String(j?.id || j?.slug || buildJobSlug(j))));
+  const usJobs = activeJobs
+    .filter((job: any) => !isUkJob(job) && !ukKeys.has(String(job?.id || job?.slug || buildJobSlug(job))))
+    .slice(0, Math.max(0, MAX_SITEMAP_JOBS - ukJobs.length));
+
   const jobEntries: MetadataRoute.Sitemap = [];
-  for (const job of allJobs) {
-    if (!job || job.is_active === false) continue;
+  for (const job of ukJobs) {
     const slug = job.slug || buildJobSlug(job);
     if (!slug) continue;
     const rawDate = job.last_verified_at || job.updated_at || job.posted_at;
     const lastMod = rawDate ? new Date(rawDate) : now;
-    const cc = String(job.country_code || "").toUpperCase();
-    const loc = String(job.location || "").toLowerCase();
-    const isUk = cc === "GB" || cc === "UK" || /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc);
-
-    if (isUk) {
-      jobEntries.push({
-        url: `${baseUrl}/uk/jobs/${slug}`,
-        lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
-        changeFrequency: "daily",
-        priority: 0.75,
-      });
-    } else {
-      jobEntries.push({
-        url: `${baseUrl}/jobs/${slug}`,
-        lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
-        changeFrequency: "daily",
-        priority: 0.7,
-      });
-    }
+    jobEntries.push({
+      url: `${baseUrl}/uk/jobs/${slug}`,
+      lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
+      changeFrequency: "daily",
+      priority: 0.75,
+    });
+  }
+  for (const job of usJobs) {
+    const slug = job.slug || buildJobSlug(job);
+    if (!slug) continue;
+    const rawDate = job.last_verified_at || job.updated_at || job.posted_at;
+    const lastMod = rawDate ? new Date(rawDate) : now;
+    jobEntries.push({
+      url: `${baseUrl}/jobs/${slug}`,
+      lastModified: Number.isNaN(lastMod.getTime()) ? now : lastMod,
+      changeFrequency: "daily",
+      priority: 0.7,
+    });
   }
 
   const seenCompanies = new Set<string>();
