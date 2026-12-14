@@ -1574,6 +1574,7 @@ function buildRoleAlignedSummary(
         const existingFull = JSON.parse(localStorage.getItem(FULL_PREFS_STORAGE_KEY) || "{}");
         const mergedFull = {
           ...existingFull,
+          country: prefCountrySelect,
           zone: payload.zone,
           work_status: payload.workStatus,
           min_salary: payload.minSalaryFloor,
@@ -1582,6 +1583,7 @@ function buildRoleAlignedSummary(
           hide_green_card: payload.hideGreenCard,
           hide_mandatory_masters: payload.hideMandatoryMasters,
         };
+        setDashCountryFilter(prefCountrySelect === "GB" ? "GB" : "ALL");
         localStorage.setItem(FULL_PREFS_STORAGE_KEY, JSON.stringify(mergedFull));
         void fetch("/api/preferences", {
           method: "POST",
