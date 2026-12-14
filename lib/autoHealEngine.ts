@@ -390,6 +390,21 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       },
     ]);
 
+    try {
+      const kvBinding = (globalThis as any)?.__env?.JOBS_FAILOVER_KV || null;
+      const relAudit = await auditReliabilityAndSnapshotState(kvBinding);
+      reliabilityHealthy = Boolean(relAudit?.reliabilityOk);
+      snapshotRowCount = Number(relAudit?.snapshotRowCount || 0);
+      await recordGateTransitions(admin, [
+        {
+          gate: "RELIABILITY_AND_SNAPSHOT_SLA",
+          name: "99.9% Edge Reliability & KV Snapshot Volume",
+          healthy: Boolean(relAudit?.reliabilityOk && !relAudit?.needsSnapshotRefresh),
+          status: (relAudit?.reliabilityOk && !relAudit?.needsSnapshotRefresh) ? "OK" : `accuracy=${relAudit?.accuracyPct ?? "n/a"}%, rows=${snapshotRowCount}`,
+        },
+      ]);
+    } catch {}
+
     return {
       ok: true,
       healedAllGates: true,
