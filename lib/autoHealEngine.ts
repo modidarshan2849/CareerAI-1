@@ -15,6 +15,8 @@ export interface AutoHealResult {
   indexNowNotified: number;
   remindersSent: number;
   edgeHttpHealthy: boolean;
+  reliabilityHealthy: boolean;
+  snapshotRowCount: number;
   storagePruned: boolean;
   durationMs: number;
   timestamp: string;
@@ -172,6 +174,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
   let checkedCount = 0;
   let remindersSent = 0;
   let edgeHttpHealthy = true;
+  let reliabilityHealthy = true;
+  let snapshotRowCount = 0;
   const expiredUrls: string[] = [];
 
   try {
@@ -395,6 +399,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       indexNowNotified: expiredUrls.length,
       remindersSent,
       edgeHttpHealthy,
+    reliabilityHealthy,
+    snapshotRowCount,
       storagePruned,
       durationMs: Date.now() - startedMs,
       timestamp: nowIso,
