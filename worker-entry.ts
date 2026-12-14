@@ -35,27 +35,7 @@ const COMPACT_SNAPSHOT_COLS = [
 
 export default {
   async fetch(request: Request, env: any, ctx: { waitUntil(p: Promise<any>): void }) {
-    // DASHBOARD_EDGE_SHELL_CACHE
-    const reqUrl = new URL(request.url);
-    const isAnonDashboardGet = request.method === "GET" && reqUrl.pathname === "/dashboard" && !request.headers.get("cookie");
-    const edgeCache = isAnonDashboardGet ? (globalThis as any)?.caches?.default : null;
-    const cacheKey = edgeCache ? new Request(`${reqUrl.origin}/dashboard`, { method: "GET" }) : null;
-    if (edgeCache && cacheKey) {
-      try {
-        const hit = await edgeCache.match(cacheKey);
-        if (hit) return hit;
-      } catch {}
-    }
-    const response = await openNextWorker.fetch(request, env, ctx);
-    if (edgeCache && cacheKey && response.status === 200) {
-      try {
-        const toCache = response.clone();
-        const headers = new Headers(toCache.headers);
-        headers.set("Cache-Control", "public, max-age=30, s-maxage=30, stale-while-revalidate=60");
-        ctx.waitUntil(edgeCache.put(cacheKey, new Response(toCache.body, { status: toCache.status, statusText: toCache.statusText, headers })));
-      } catch {}
-    }
-    return response;
+    return openNextWorker.fetch(request, env, ctx);
   },
   async scheduled(
     controller: { scheduledTime?: number; cron?: string },
