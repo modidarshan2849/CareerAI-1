@@ -223,3 +223,15 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(!wCode.includes("isAnonDashboardGet"), "worker-entry.ts must not serve cached /dashboard HTML");
   console.log("DASHBOARD_NO_EDGE_HTML_CACHE_GATE: PASS");
 })();
+
+// Automated regression lock: client pagination limit=500, 429/503 auto-retry, and autoHealEngine SLA wiring
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const dCode = fs.readFileSync("components/EnterpriseJobsDashboard.tsx", "utf8");
+  const hCode = fs.readFileSync("lib/autoHealEngine.ts", "utf8");
+  assert(dCode.includes("/api/jobs/verified?page=${page}&limit=500"), "EnterpriseJobsDashboard must use limit=500");
+  assert(dCode.includes("r.status === 429 || r.status === 503"), "EnterpriseJobsDashboard must retry on 429/503");
+  assert(hCode.includes("RELIABILITY_AND_SNAPSHOT_SLA"), "autoHealEngine must record RELIABILITY_AND_SNAPSHOT_SLA transitions");
+  console.log("FULL_HYDRATION_AND_AUTOHEAL_SLA_GATE: PASS");
+})();
