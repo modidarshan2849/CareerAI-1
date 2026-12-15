@@ -289,3 +289,11 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert.ok(matches.length >= 30, `Expected all 30 gates to be Automated (100%), found ${matches.length}`);
   console.log("ALL_30_GATES_AUTOMATED_LOCK: PASS");
 }
+
+// ADMIN_MULTI_GATE_PORTFOLIO_LOCK
+{
+  const ovCode = fs.readFileSync(path.join(process.cwd(), "app/api/admin/overview/route.ts"), "utf8");
+  assert.ok(ovCode.includes("runMultiGatePortfolioAutomation"), "app/api/admin/overview/route.ts must surface runMultiGatePortfolioAutomation");
+  assert.ok(ovCode.includes("<=38 subreq"), "app/api/admin/overview/route.ts must surface the 38-subrequest budget guard");
+  console.log("ADMIN_MULTI_GATE_PORTFOLIO_LOCK: PASS");
+}

@@ -520,6 +520,8 @@ function extractExternalReqId(rawUrl: string, fallbackId: string): string {
   return (m?.[1] || m?.[2] || m?.[3] || fallbackId).slice(0, 64);
 }
 
+const MAX_PORTFOLIO_SUBREQUEST_BUDGET = 38;
+
 export async function runPortfolioSync(options?: {
   companiesLimit?: number;
   discoverFromJobs?: boolean;
@@ -530,7 +532,8 @@ export async function runPortfolioSync(options?: {
     return { ok: false, error: "Supabase credentials missing" };
   }
 
-  const companiesLimit = Math.min(25, Math.max(1, options?.companiesLimit ?? 10));
+  const companiesLimit = Math.min(12, Math.max(1, options?.companiesLimit ?? 8));
+  let estimatedSubrequests = 0;
   const discoverFromJobs = options?.discoverFromJobs !== false;
 
   let tableAvailable = true;
