@@ -19,7 +19,6 @@ export function absoluteUrl(path = "/"): string {
 export function cleanPageTitle(rawTitle: string): string {
   return rawTitle
     .replace(/\s*\|\s*CareerAI\s*$/i, "")
-    .replace(/\s*\|\s*CareerAI\s*$/i, "")
     .trim();
 }
 
@@ -31,19 +30,31 @@ export function buildRouteMetadata(params: {
 }): Metadata {
   const canonicalUrl = absoluteUrl(params.path);
   const title = cleanPageTitle(params.title);
+  const isUkRoute = params.path === "/uk" || params.path.startsWith("/uk/");
+  const counterpartPath = isUkRoute
+    ? params.path === "/uk"
+      ? "/"
+      : params.path.replace(/^\/uk/, "")
+    : params.path === "/"
+      ? "/uk"
+      : `/uk${params.path}`;
 
   return {
     title,
     description: params.description,
     alternates: {
       canonical: canonicalUrl,
+      languages: {
+        "en-GB": absoluteUrl(isUkRoute ? params.path : counterpartPath),
+        "en-US": absoluteUrl(isUkRoute ? counterpartPath : params.path),
+      },
     },
     openGraph: {
       title: `${title} | CareerAI`,
       description: params.description,
       url: canonicalUrl,
       siteName: "CareerAI",
-      locale: "en_US",
+      locale: isUkRoute ? "en_GB" : "en_US",
       type: "website",
     },
     twitter: {
