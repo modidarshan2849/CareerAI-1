@@ -62,8 +62,19 @@ export async function auditReliabilityAndSnapshotState(kv: any | null): Promise<
     } catch {}
   }
 
+  let newestSeenMs = 0;
+  if (kv && typeof kv.get === "function") {
+    try {
+      const snap = await readJobsFailoverSnapshot(kv);
+      for (const j of (snap?.jobs || []).slice(0, 100)) {
+        const ts = Date.parse(String((j as any)?.first_seen_at || (j as any)?.updated_at || (j as any)?.posted_at || ""));
+        if (Number.isFinite(ts) && ts > newestSeenMs) newestSeenMs = ts;
+      }
+    } catch {}
+  }
+  const staleMinutes = newestSeenMs > 0 ? Math.floor((Date.now() - newestSeenMs) / 60000) : 999;
   const reliabilityOk = accuracyPct !== null && accuracyPct >= 99.9;
-  const needsSnapshotRefresh = snapshotRowCount < 500;
+  const needsSnapshotRefresh = snapshotRowCount < 500 || staleMinutes > 35 || (snapshotByCountry.GB || 0) < 150;
   return { reliabilityOk, accuracyPct, snapshotRowCount, snapshotByCountry, needsSnapshotRefresh };
 }
 export async function recordGateTransitions(

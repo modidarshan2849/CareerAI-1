@@ -37,7 +37,7 @@ const wPath = ".open-next/worker.js";
 if (fs.existsSync(wPath)) {
   let wCode = fs.readFileSync(wPath, "utf8");
   const scheduledHook = `    async scheduled(controller, env, ctx) {
-        const headers = env.CRON_SECRET ? { Authorization: \`Bearer \${env.CRON_SECRET}\` } : {};
+        const headers = { "x-health-gate": "1", ...(env.CRON_SECRET ? { Authorization: \`Bearer \${env.CRON_SECRET}\` } : {}) };
         ctx.waitUntil((async () => {
             try {
                 await fetch("https://careerai.careerai-intel.workers.dev/api/cron/ingest", { headers });
