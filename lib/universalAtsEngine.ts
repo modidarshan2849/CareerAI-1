@@ -1785,8 +1785,11 @@ export async function aggregateUniversalDirectJobs(
 
 // Targeted Fortune 500 & Financial Services ATS queries (S&P Global, Synchrony, etc.)
 export const PRIORITY_COMPANY_QUERIES = [
-  "S&P Global Data Analyst",
-  "S&P Global Business Intelligence",
-  "Synchrony Data Analyst",
-  "Synchrony Risk Analytics",
+  "S&P Global careers",
+  "Synchrony careers",
+  "United Kingdom careers open roles",
+  "London corporate careers ATS",
+  "United States corporate careers ATS",
+  "LinkedIn UK careers",
+  "Indeed UK careers",
 ];

@@ -1,3 +1,4 @@
+import { resolveCatalogCountry } from "./unifiedCatalog";
 import { appendJobsToDeltaBuffer } from "./jobsFailoverLane";
 import { isValidJobMetadata } from "@/lib/jobValidator";
 import crypto from "node:crypto";
@@ -716,7 +717,7 @@ export async function runPortfolioSync(options?: {
             title: m.title,
             company: m.company,
             location: m.location,
-            country_code: isUk ? "GB" : "US",
+            country_code: resolveCatalogCountry(String(location ?? ""), isUk ? "GB" : undefined),
             url: m.url,
             score: 88,
             is_remote: isRemote,
