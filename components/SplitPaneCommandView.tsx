@@ -265,11 +265,17 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <label className="block font-bold text-slate-800">Country</label>
               <select
                 value={countryFilter === "GB" ? "GB" : "US"}
-                onChange={(e) => {
-                  const nextC = e.target.value;
-                  if (setCountryFilter) setCountryFilter(nextC);
-                  if (nextC === "GB" && setWorkStatus && workStatus === "SPONSORSHIP_FRIENDLY") setWorkStatus("ALL");
-                }}
+                  onChange={(e) => {
+                    const nextC = e.target.value === "GB" ? "GB" : "US";
+                    if (setCountryFilter) setCountryFilter(nextC);
+                    try {
+                      localStorage.setItem("careerai_country", nextC);
+                      const raw = localStorage.getItem("careerai_full_prefs_v1");
+                      const parsed = raw ? JSON.parse(raw) : {};
+                      localStorage.setItem("careerai_full_prefs_v1", JSON.stringify({ ...parsed, country: nextC }));
+                    } catch {}
+                    if (nextC === "GB" && setWorkStatus && workStatus === "SPONSORSHIP_FRIENDLY") setWorkStatus("ALL");
+                  }}
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-800"
               >
                 {[
