@@ -278,3 +278,14 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert.ok(healCode.includes("triggerAutomatedPortfolioHeal("), "autoHealEngine.ts must automatically invoke triggerAutomatedPortfolioHeal when refresh is needed");
   console.log("ATS_PORTFOLIO_AUTOMATION_LOCK: PASS");
 }
+
+// ALL_30_GATES_AUTOMATED_LOCK
+{
+  const ovCode = fs.readFileSync(path.join(process.cwd(), "app/api/admin/overview/route.ts"), "utf8");
+  for (let i = 1; i <= 30; i++) {
+    assert.ok(ovCode.includes(`gate: "G${i}"`), `Missing gate G${i} in overview route`);
+  }
+  const matches = ovCode.match(/status:\s*"Automated \(100%\)"/g) || [];
+  assert.ok(matches.length >= 30, `Expected all 30 gates to be Automated (100%), found ${matches.length}`);
+  console.log("ALL_30_GATES_AUTOMATED_LOCK: PASS");
+}
