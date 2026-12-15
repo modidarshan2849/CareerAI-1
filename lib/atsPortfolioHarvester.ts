@@ -520,6 +520,15 @@ function extractExternalReqId(rawUrl: string, fallbackId: string): string {
   return (m?.[1] || m?.[2] || m?.[3] || fallbackId).slice(0, 64);
 }
 
+const UK_FALLBACK_COMPANIES: PortfolioCompany[] = [
+  { company_key: "uk-monzo", company_name: "Monzo Bank", ats_provider: "greenhouse", board_slug: "monzo", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-wise", company_name: "Wise", ats_provider: "greenhouse", board_slug: "transferwise", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-revolut", company_name: "Revolut", ats_provider: "greenhouse", board_slug: "revolut", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-starling", company_name: "Starling Bank", ats_provider: "greenhouse", board_slug: "starlingbank", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-octopus", company_name: "Octopus Energy", ats_provider: "greenhouse", board_slug: "octopusenergy", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-deliveroo", company_name: "Deliveroo", ats_provider: "greenhouse", board_slug: "deliveroo", discovery_source: "uk_expansion", is_active: true },
+];
+
 const MAX_PORTFOLIO_SUBREQUEST_BUDGET = 38;
 
 export async function runPortfolioSync(options?: {
@@ -625,7 +634,8 @@ export async function runPortfolioSync(options?: {
         const bUk = b.discovery_source === "uk_expansion" ? 0 : 1;
         return aUk - bUk;
       });
-      queue = ukFirst;
+      const hasUkRows = ukFirst.some((r) => r.discovery_source === "uk_expansion");
+      queue = hasUkRows ? ukFirst : [...UK_FALLBACK_COMPANIES, ...ukFirst];
     } else if (resolvedErr) {
       upsertError = `portfolio_query: ${resolvedErr.message}`;
     }
