@@ -297,3 +297,10 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert.ok(ovCode.includes("<=38 subreq"), "app/api/admin/overview/route.ts must surface the 38-subrequest budget guard");
   console.log("ADMIN_MULTI_GATE_PORTFOLIO_LOCK: PASS");
 }
+
+// UK_EXPANSION_FALLBACK_LOCK
+{
+  const hCode = fs.readFileSync(path.join(process.cwd(), "lib/atsPortfolioHarvester.ts"), "utf8");
+  assert.ok(hCode.includes("UK_FALLBACK_COMPANIES"), "atsPortfolioHarvester.ts must include UK_FALLBACK_COMPANIES for GB expansion");
+  console.log("UK_EXPANSION_FALLBACK_LOCK: PASS");
+}
