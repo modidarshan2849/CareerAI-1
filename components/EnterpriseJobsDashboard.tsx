@@ -1232,18 +1232,26 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   useEffect(() => {
     if (!dashCountryFilter || dashCountryFilter === "ALL") return;
     let cancelled = false;
-    fetch(`/api/jobs/verified?page=0&limit=1000&country=${encodeURIComponent(dashCountryFilter)}`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (cancelled || !Array.isArray(rows) || rows.length === 0) return;
-        setLiveJobs((prev) => {
-          const map = new Map<string, JobRecord>();
-          for (const j of prev) if (j?.id) map.set(j.id, j);
-          for (const j of rows) if (j?.id) map.set(j.id, j);
-          return Array.from(map.values());
-        });
-      })
-      .catch(() => {});
+    (async () => {
+      for (let p = 0; p < 6; p++) {
+        if (cancelled) return;
+        try {
+          const r = await fetch(`/api/jobs/verified?page=${p}&limit=500&country=${encodeURIComponent(dashCountryFilter)}`);
+          if (!r.ok) break;
+          const rows = await r.json();
+          if (cancelled || !Array.isArray(rows) || rows.length === 0) break;
+          setLiveJobs((prev) => {
+            const map = new Map<string, JobRecord>();
+            for (const j of prev) if (j?.id) map.set(j.id, j);
+            for (const j of rows) if (j?.id) map.set(j.id, j);
+            return Array.from(map.values());
+          });
+          if (rows.length < 500) break;
+        } catch {
+          break;
+        }
+      }
+    })();
     return () => { cancelled = true; };
   }, [dashCountryFilter]);
 
@@ -1479,11 +1487,6 @@ function buildRoleAlignedSummary(
             "Snowflake, SQL, dbt, Tableau, Power BI, Qlik Sense, Python, AWS, Data Modeling, Revenue Protection"
         );
 
-  useEffect(() => {
-    if (prefCountrySelect === "US" && dashCountryFilter === "GB") {
-      setDashCountryFilter("ALL");
-    }
-  }, [prefCountrySelect, dashCountryFilter]);
         if (typeof prof.executiveSummary === "string") setExecutiveSummary(prof.executiveSummary);
         if (prof.attachedResume) setAttachedResume(prof.attachedResume);
       } else {
@@ -1494,6 +1497,12 @@ function buildRoleAlignedSummary(
       }
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (prefCountrySelect === "US" && dashCountryFilter === "GB") {
+      setDashCountryFilter("ALL");
+    }
+  }, [prefCountrySelect, dashCountryFilter]);
 
   const handleResumeFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

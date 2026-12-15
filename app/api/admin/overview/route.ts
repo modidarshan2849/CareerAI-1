@@ -1116,7 +1116,8 @@ export async function GET(request: Request) {
           .from("verified_jobs")
           .select("id, url, title, company, description, location, country_code, is_remote, work_mode, min_salary, zone, is_active, status")
           .eq("is_active", true)
-          .limit(8000);
+          .order("first_seen_at", { ascending: false })
+          .limit(15000);
         if (Array.isArray(catalogSample)) dbJobs = catalogSample;
       } catch {}
 
