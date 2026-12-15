@@ -2164,11 +2164,12 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         if (resolveCleanJobType(job) !== jobTypeFilter) return false;
       }
 
-      if (dashCountryFilter !== "ALL") {
+      {
         const { country } = resolveJobCountryAndState(job);
-        if (dashCountryFilter.toUpperCase() === "GL") {
-          if (country === "US") return false;
-        } else if (country !== dashCountryFilter.toUpperCase()) {
+        const targetCountry = dashCountryFilter === "ALL" ? prefCountrySelect : dashCountryFilter.toUpperCase();
+        if (targetCountry === "GL") {
+          if (country === "US" || country === "GB") return false;
+        } else if (country !== targetCountry) {
           return false;
         }
       }

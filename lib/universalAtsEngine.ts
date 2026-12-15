@@ -1789,6 +1789,8 @@ export const PRIORITY_COMPANY_QUERIES = [
   "Synchrony careers",
   "United Kingdom careers open roles",
   "London corporate careers ATS",
+  "Manchester Edinburgh Bristol Leeds careers",
+  "UK Remote corporate careers",
   "United States corporate careers ATS",
   "LinkedIn UK careers",
   "Indeed UK careers",
