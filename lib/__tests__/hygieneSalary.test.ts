@@ -260,3 +260,21 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert.ok(healEngine.includes("staleMinutes > 35"), "autoHealEngine.ts must trigger snapshot/ingest refresh when stale > 35m");
   console.log("CRON_AND_AUTOHEAL_FRESHNESS_LOCK: PASS");
 }
+
+// ATS_PORTFOLIO_AUTOHEAL_LOCK
+{
+  const routeCode = fs.readFileSync(path.join(process.cwd(), "app/api/jobs/sync-portfolio/route.ts"), "utf8");
+  assert.ok(routeCode.includes("try {") && routeCode.includes("catch (err: any)"), "sync-portfolio route must catch runtime errors cleanly");
+  const healCode = fs.readFileSync(path.join(process.cwd(), "lib/autoHealEngine.ts"), "utf8");
+  assert.ok(healCode.includes("ensurePortfolioLaneHealthy"), "autoHealEngine.ts must export ensurePortfolioLaneHealthy");
+  console.log("ATS_PORTFOLIO_AUTOHEAL_LOCK: PASS");
+}
+
+// ATS_PORTFOLIO_AUTOMATION_LOCK
+{
+  const routeCode = fs.readFileSync(path.join(process.cwd(), "app/api/jobs/sync-portfolio/route.ts"), "utf8");
+  assert.ok(routeCode.includes("catch (err: any)"), "sync-portfolio route must catch runtime errors cleanly");
+  const healCode = fs.readFileSync(path.join(process.cwd(), "lib/autoHealEngine.ts"), "utf8");
+  assert.ok(healCode.includes("triggerAutomatedPortfolioHeal("), "autoHealEngine.ts must automatically invoke triggerAutomatedPortfolioHeal when refresh is needed");
+  console.log("ATS_PORTFOLIO_AUTOMATION_LOCK: PASS");
+}
