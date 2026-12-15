@@ -467,7 +467,7 @@ const EXCLUDE_ROLE_RX =
   /\b(intern|internship|phd|postdoc|sales\s*development\s*rep|sdr|bdr|account\s*executive|recruiter|nurse|physician|driver|warehouse\s*associate)\b/i;
 
 const UK_LOC_RX =
-  /\b(united\s*kingdom|\buk\b|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|england|scotland|wales)\b/i;
+  /\b(united\s*kingdom|\buk\b|uk\s*remote|remote\s*[-\u2013—]?\s*uk|london|manchester|edinburgh|birmingham|bristol|leeds|glasgow|cambridge|oxford|reading|belfast|cardiff|england|scotland|wales|greater\s*london)\b/i;
 
 function isUkBoardLocation(loc: string): boolean {
   const low = String(loc || "").toLowerCase();
