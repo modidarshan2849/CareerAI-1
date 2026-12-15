@@ -298,7 +298,7 @@ async function fetchGreenhouseBoardsDirect(
             salary_range: null,
             keywords: extractKeywords(`${title} ${decodeHtmlToCleanText(j?.content).slice(0, 1200)}`),
             source: "Greenhouse Direct",
-            country_code: resolveCatalogCountry(loc),
+            country_code: resolveCatalogCountry(loc, /\b(united\s+kingdom|\buk\b|england|scotland|wales|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow|oxford|cambridge|reading)\b/i.test(loc) ? "GB" : undefined),
           country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "United Kingdom" : "United States",
             description: decodeHtmlToCleanText(j?.content).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
@@ -377,7 +377,7 @@ async function fetchLeverBoardsDirect(
             salary_range: salaryRange,
             keywords: extractKeywords(`${title} ${descPlain}`),
             source: "Lever Direct",
-            country_code: resolveCatalogCountry(loc),
+            country_code: resolveCatalogCountry(loc, /\b(united\s+kingdom|\buk\b|england|scotland|wales|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow|oxford|cambridge|reading)\b/i.test(loc) ? "GB" : undefined),
           country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "United Kingdom" : "United States",
             description: descPlain || `${title} at ${name} (${loc})`,
           });
@@ -446,7 +446,7 @@ async function fetchAshbyBoardsDirect(
             salary_range: null,
             keywords: extractKeywords(`${title} ${String(j?.descriptionPlain || "").slice(0, 1200)}`),
             source: "Ashby Direct",
-            country_code: resolveCatalogCountry(loc),
+            country_code: resolveCatalogCountry(loc, /\b(united\s+kingdom|\buk\b|england|scotland|wales|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow|oxford|cambridge|reading)\b/i.test(loc) ? "GB" : undefined),
           country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(loc) ? "United Kingdom" : "United States",
             description: decodeHtmlToCleanText(j?.descriptionPlain || j?.descriptionHtml).slice(0, 12000) || `${title} at ${name} (${loc})`,
           });
@@ -1047,6 +1047,8 @@ export async function POST(req: NextRequest) {
       { label: "Sysco Direct", fallback: "Sysco", q: 'site:careers.sysco.com "Analyst"', rx: /careers\.sysco\.com\/.*job/i },
       { label: "Big Bank Direct", fallback: "JPMorgan Chase", q: 'site:jpmc.fa.oraclecloud.com "Data Analyst"', rx: /jpmc\.fa\.oraclecloud\.com/i },
       { label: "Big Bank Direct", fallback: "Wells Fargo", q: 'site:wellsfargojobs.com "Data Analyst"', rx: /wellsfargojobs\.com\/.*job/i },
+      { label: "UK ATS Careers", fallback: "UK ATS Careers", q: 'United Kingdom London Manchester Edinburgh Bristol careers', rx: /boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|myworkdayjobs\.com/i },
+      { label: "UK Remote Careers", fallback: "UK Remote Careers", q: 'UK Remote corporate careers ATS', rx: /boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|myworkdayjobs\.com/i },
       { label: "Workday Enterprise", fallback: "Workday Enterprise", q: 'site:myworkdayjobs.com "Data Analyst"', rx: /myworkdayjobs\.com\/.+\/job\//i },
       { label: "SmartRecruiters Direct", fallback: "SmartRecruiters Employer", q: 'site:jobs.smartrecruiters.com "Data Analyst"', rx: /jobs\.smartrecruiters\.com\/[^/]+\/[a-z0-9-]+/i },
     ],
