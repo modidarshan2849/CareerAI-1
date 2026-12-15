@@ -84,7 +84,7 @@ async function executeVerifiedGet(req: NextRequest) {
 
   const from = pageParam * limitParam;
   const laneMode = await resolveEffectiveSupabaseLaneMode();
-  if (laneMode !== "primary" && !expiredOnly && countryFilter !== "GB" && countryFilter !== "UK") {
+  if (laneMode !== "primary" && !expiredOnly) {
     const snapFirst = await readJobsFailoverSnapshot();
     if (snapFirst && snapFirst.jobs.length > 0) {
       const filteredSnap = snapFirst.jobs.filter((row: any) => {
