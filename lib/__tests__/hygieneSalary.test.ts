@@ -251,3 +251,12 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(hCode.includes("getCloudflareContext"), "autoHealEngine.ts must use getCloudflareContext for JOBS_FAILOVER_KV");
   console.log("AUTOHEAL_KV_CONTEXT_GATE: PASS");
 })();
+
+// CRON_AND_AUTOHEAL_FRESHNESS_LOCK
+{
+  const patchScript = fs.readFileSync(path.join(process.cwd(), "scripts/patch-opennext.mjs"), "utf8");
+  assert.ok(patchScript.includes('"x-health-gate": "1"'), "patch-opennext.mjs must send x-health-gate: 1 in scheduled()");
+  const healEngine = fs.readFileSync(path.join(process.cwd(), "lib/autoHealEngine.ts"), "utf8");
+  assert.ok(healEngine.includes("staleMinutes > 35"), "autoHealEngine.ts must trigger snapshot/ingest refresh when stale > 35m");
+  console.log("CRON_AND_AUTOHEAL_FRESHNESS_LOCK: PASS");
+}
