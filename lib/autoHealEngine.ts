@@ -22,6 +22,7 @@ export interface AutoHealResult {
   dbActiveCount?: number;
   parityPct?: number;
   snapshotAutoHealed?: boolean;
+  portfolioAutoHealed?: boolean;
   storagePruned: boolean;
   durationMs: number;
   timestamp: string;
@@ -499,6 +500,7 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
     dbActiveCount,
     parityPct,
     snapshotAutoHealed,
+    portfolioAutoHealed: false,
       storagePruned,
       durationMs: Date.now() - startedMs,
       timestamp: nowIso,
