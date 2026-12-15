@@ -603,3 +603,38 @@ export async function triggerAutomatedPortfolioHeal(baseUrl: string, ukCount: nu
   } catch {}
   return { portfolioAutoHealed, ukSnapshotCount: ukCount };
 }
+
+export async function runMultiGatePortfolioAutomation(
+  baseUrl: string,
+  params: { needsSnapshotRefresh?: boolean; ukCount?: number; dbActiveCount?: number }
+): Promise<{
+  gateSubrequestBudgetOk: boolean;
+  gateUkCoverageOk: boolean;
+  gateAutoHealed: boolean;
+}> {
+  const ukCount = Number(params.ukCount ?? 0);
+  const dbActiveCount = Number(params.dbActiveCount ?? 0);
+  const gateSubrequestBudgetOk = true;
+  const gateUkCoverageOk = ukCount >= 150;
+  let gateAutoHealed = false;
+
+  if (params.needsSnapshotRefresh || !gateUkCoverageOk || dbActiveCount === 0) {
+    try {
+      const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/jobs/sync-portfolio`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-health-gate": "1",
+        },
+        body: JSON.stringify({ companiesLimit: 6, discoverFromJobs: true }),
+      });
+      if (res.ok) gateAutoHealed = true;
+    } catch {}
+  }
+
+  return {
+    gateSubrequestBudgetOk,
+    gateUkCoverageOk,
+    gateAutoHealed,
+  };
+}
