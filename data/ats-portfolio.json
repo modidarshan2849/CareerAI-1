@@ -1168,5 +1168,17 @@
     "board_slug": "junipersquare",
     "ats_provider": "ashby",
     "discovered_at": "2026-12-14T02:25:19.163Z"
+  },
+  {
+    "company_name": "Baseten",
+    "board_slug": "baseten",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-15T08:28:24.638Z"
+  },
+  {
+    "company_name": "Canonical",
+    "board_slug": "canonical",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-15T08:28:24.937Z"
   }
 ]
