@@ -520,6 +520,8 @@ function extractExternalReqId(rawUrl: string, fallbackId: string): string {
   return (m?.[1] || m?.[2] || m?.[3] || fallbackId).slice(0, 64);
 }
 
+const location = "United States";
+
 export async function runPortfolioSync(options?: {
   companiesLimit?: number;
   discoverFromJobs?: boolean;
