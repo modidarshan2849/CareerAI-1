@@ -1481,11 +1481,7 @@ function buildRoleAlignedSummary(
     } catch {}
   }, []);
 
-  useEffect(() => {
-    if (prefCountrySelect === "US" && dashCountryFilter === "GB") {
-      setDashCountryFilter("ALL");
-    }
-  }, [prefCountrySelect, dashCountryFilter]);
+  // Country toggle on dashboard is user-controlled (US vs GB) without reverting to ALL
 
   const handleResumeFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
