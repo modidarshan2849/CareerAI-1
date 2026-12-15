@@ -1130,21 +1130,19 @@ export async function GET(request: Request) {
           (globalThis as any).__env?.JOBS_FAILOVER_KV ||
           (process as any).env?.JOBS_FAILOVER_KV;
         if (kvAny && typeof kvAny.get === "function") {
-          for (let s = 0; s < 6; s++) {
-            const shardRaw = await kvAny.get(`careerai:jobs_shard_${s}`);
-            if (shardRaw) {
-              const sp = typeof shardRaw === "string" ? JSON.parse(shardRaw) : shardRaw;
-              const sArr = Array.isArray(sp?.jobs) ? sp.jobs : Array.isArray(sp) ? sp : [];
-              kvJobs.push(...sArr);
-            }
-          }
-          if (kvJobs.length === 0) {
-            const snapRaw = await kvAny.get("careerai:jobs_snapshot_v1");
-            if (snapRaw) {
-              const parsed = typeof snapRaw === "string" ? JSON.parse(snapRaw) : snapRaw;
-              const arr = Array.isArray(parsed?.jobs) ? parsed.jobs : Array.isArray(parsed) ? parsed : [];
-              kvJobs.push(...arr);
-            }
+          const shardKeys = [
+            "careerai:jobs_delta_buffer_v1",
+            "careerai:jobs_snapshot_v1",
+            ...Array.from({ length: 9 }, (_, i) => `careerai:jobs_snapshot_v1:shard_${i + 1}`),
+          ];
+          const shardRaws = await Promise.all(
+            shardKeys.map((k) => kvAny.get(k).catch(() => null))
+          );
+          for (const rawItem of shardRaws) {
+            if (!rawItem) continue;
+            const parsed = typeof rawItem === "string" ? JSON.parse(rawItem) : rawItem;
+            const arr = Array.isArray(parsed?.jobs) ? parsed.jobs : Array.isArray(parsed) ? parsed : [];
+            kvJobs.push(...arr);
           }
         }
       } catch {}
