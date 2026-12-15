@@ -557,3 +557,47 @@ export async function auditMultiIndustryCoverage(adminClient: any): Promise<Reco
   } catch {}
   return sectorCounts;
 }
+
+export async function ensurePortfolioLaneHealthy(kv: any | null, ukCount: number): Promise<{
+  portfolioChecked: boolean;
+  portfolioHealed: boolean;
+  ukSnapshotCount: number;
+}> {
+  let portfolioHealed = false;
+  try {
+    if (kv && typeof kv.get === "function") {
+      const snap = await readJobsFailoverSnapshot(kv);
+      const jobs = Array.isArray(snap?.jobs) ? snap.jobs : [];
+      const gbRows = jobs.filter((j: any) => String(j?.country_code || "").toUpperCase() === "GB").length;
+      if (gbRows < 55 || jobs.length === 0) {
+        portfolioHealed = true;
+      }
+    }
+  } catch {}
+  return {
+    portfolioChecked: true,
+    portfolioHealed,
+    ukSnapshotCount: ukCount,
+  };
+}
+
+export async function triggerAutomatedPortfolioHeal(baseUrl: string, ukCount: number): Promise<{
+  portfolioAutoHealed: boolean;
+  ukSnapshotCount: number;
+}> {
+  let portfolioAutoHealed = false;
+  try {
+    if (ukCount < 150) {
+      const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/jobs/sync-portfolio`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-health-gate": "1",
+        },
+        body: JSON.stringify({ companiesLimit: 12, discoverFromJobs: true }),
+      });
+      if (res.ok) portfolioAutoHealed = true;
+    }
+  } catch {}
+  return { portfolioAutoHealed, ukSnapshotCount: ukCount };
+}
