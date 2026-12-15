@@ -431,7 +431,7 @@ function getRoleTrack(title: string): "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST
 function detectWorkStatus(job: JobRecord): WorkStatusKey {
   const ukBlob = `${job.title || ""} ${job.location || ""} ${job.description || ""}`;
   if (
-    /\b(right to work in the uk|uk right to work|british citizen(ship)?|uk citizen(ship)?|uk security clearance|sc clearance|dv clearance|no visa sponsorship|cannot sponsor visa)\b/i.test(ukBlob)
+    /\b(british citizen(ship)?|uk citizen(ship)?|uk nationals only|uk security clearance|sc clearance|dv clearance|no visa sponsorship|cannot sponsor visa|unable to sponsor)\b/i.test(ukBlob)
   ) {
     return "GC_OR_CITIZEN_REQ";
   }
@@ -901,9 +901,10 @@ function resolveJobCountryAndState(job: any): { country: string; state: string }
     }
   }
 
-  const isExplicitUkLoc = /\b(united kingdom|\buk\b|u\.k\.|great britain|london|england|scotland|wales|northern ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|oxford|belfast|cardiff|uk remote|remote\s*-\s*uk)\b/i.test(locLower) || (/\bcambridge\b/i.test(locLower) && !/\b(ma|massachusetts|usa|united states)\b/i.test(locLower));
-  let country = isExplicitUkLoc ? "GB" : rawCountry;
-  if (country === "GB") state = "";
+  const isExplicitUkLoc = /\b(united kingdom|\buk\b|u\.k\.|great britain|london|england|scotland|wales|northern ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|oxford|reading|guildford|slough|milton keynes|belfast|cardiff|uk remote|remote\s*-\s*uk)\b/i.test(locLower) || (/\bcambridge\b/i.test(locLower) && !/\b(ma|massachusetts|usa|united states)\b/i.test(locLower));
+  const isExplicitNonUsGlobalLoc = /\b(luxembourg|\buae\b|dubai|abu dhabi|belgrade|serbia|worldwide|remote,\s*global|global\s*remote|\bemea\b|\bapac\b|europe|poland|warsaw|romania|bucharest|spain|madrid|barcelona|france|paris|netherlands|amsterdam|ireland|dublin|switzerland|zurich|sweden|stockholm|singapore|australia|sydney|melbourne|japan|tokyo|brazil|mexico|latin america|latam)\b/i.test(locLower) || /€/.test(String(job.salary_range || ""));
+  let country = isExplicitUkLoc ? "GB" : (isExplicitNonUsGlobalLoc ? "GL" : rawCountry);
+  if (country === "GB" || country === "GL") state = "";
   if (!country) {
     if (state || /\b(united states|usa|u\.s\.|remote\s*-\s*us|us\s*-\s*remote|remote,\s*us)\b/i.test(locLower) || String(job.zone || "").toUpperCase() === "VA_DMV") {
       country = "US";
@@ -1223,7 +1224,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
     try {
       const full = JSON.parse(localStorage.getItem("careerai_full_prefs_v1") || "{}");
       const savedCountry = String(full?.country || localStorage.getItem("careerai_country") || "US").toUpperCase();
-      return savedCountry === "GB" ? "GB" : "ALL";
+      return savedCountry === "GB" ? "GB" : "US";
     } catch {
       return "ALL";
     }
