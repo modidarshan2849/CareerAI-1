@@ -94,7 +94,7 @@ export function isJobMatchingRoleScope(
   if (activeTitles.length === 0) return true;
 
   const joined = activeTitles.join(" ").toLowerCase();
-  if (/\banalyst\b|\banalytics\b|\bbi\b/.test(joined) && /\b(analyst|analytics|business intelligence|\bbi\b|data scientist|data engineer|reporting)\b/.test(t)) {
+  if (/\banalyst\b|\banalytics\b|\bbi\b/.test(joined) && /\b(analyst|analytics|business intelligence|\bbi\b|data scientist|data engineer|reporting|insight|insights|\bmi\b|data governance|data quality|data modeler)\b/.test(t)) {
     return true;
   }
   if (/\bproject manager\b|\bprogram manager\b/.test(joined) && /\b(project manager|program manager|scrum master|agile|\bpmo\b)\b/.test(t)) {
