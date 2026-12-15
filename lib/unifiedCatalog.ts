@@ -115,3 +115,28 @@ export function normalizeAndDeduplicateCatalog<T extends DeduplicableJob>(rows: 
 }
 
 export { normalizeWorkStatusValue };
+
+
+const UK_LOC_RX = /\b(united\s+kingdom|\buk\b|u\.k\.|great\s+britain|london|england|scotland|wales|northern\s+ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|oxford|reading|guildford|slough|milton\s+keynes|belfast|cardiff|uk\s+remote|remote\s*-\s*uk)\b/i;
+const NON_US_GB_RX = /\b(luxembourg|\buae\b|dubai|abu\s+dhabi|belgrade|serbia|escazu|costa\s+rica|\bcri\b|americas|worldwide|remote,\s*global|global\s*remote|\bemea\b|\bapac\b|europe|poland|warsaw|romania|bucharest|spain|madrid|barcelona|france|paris|netherlands|amsterdam|ireland|dublin|switzerland|zurich|sweden|stockholm|singapore|australia|sydney|melbourne|japan|tokyo|brazil|mexico|latin\s+america|latam|india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|noida|chennai|canada|toronto|vancouver|montreal|ottawa|germany|berlin|munich|korea|seoul|hong\s+kong|malaysia|kuala\s+lumpur|penang|turkey|istanbul|pakistan|islamabad|philippines|manila|indonesia|jakarta|china|beijing|shanghai|argentina|buenos\s+aires|italy|milan|south\s+africa)\b|€/i;
+
+export function resolveCatalogCountry(
+  location?: string | null,
+  explicitCountryCode?: string | null,
+  zone?: string | null
+): "US" | "GB" | "GL" {
+  const loc = String(location || "").trim();
+  const locLower = loc.toLowerCase();
+  const rawCc = String(explicitCountryCode || "").trim().toUpperCase();
+
+  if (UK_LOC_RX.test(locLower) || rawCc === "GB" || rawCc === "UK") {
+    return "GB";
+  }
+  if (NON_US_GB_RX.test(locLower) || rawCc === "GL" || rawCc === "INTL") {
+    return "GL";
+  }
+  if (rawCc === "US" || String(zone || "").toUpperCase() === "VA_DMV" || /^remote$/i.test(loc) || /\b(united\s+states|usa|u\.s\.|remote\s*-\s*us|us\s*-\s*remote|remote,\s*us)\b/i.test(locLower)) {
+    return "US";
+  }
+  return loc ? "GL" : "US";
+}

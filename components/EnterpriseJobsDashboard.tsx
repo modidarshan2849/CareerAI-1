@@ -2,7 +2,8 @@
 import { extractProfileFieldsFromText, normalizeProfilePayload } from "@/lib/universalProfileSync";
 import { HistoryView } from "./HistoryView";
 import { expandTargetTitles, normalizeWorkStatusValue, FULL_PREFS_STORAGE_KEY, DEFAULT_CONTAINS_KEYWORDS, ExtendedFilterPrefs } from "@/lib/titleExpansion";
-import { readStoredMasterProfile, readStoredPreferences, resolveEffectiveTargetTitles, isJobMatchingRoleScope, normalizeAndDeduplicateCatalog } from "@/lib/unifiedCatalog";
+import { readStoredMasterProfile, readStoredPreferences, resolveEffectiveTargetTitles, isJobMatchingRoleScope,
+  resolveCatalogCountry, normalizeAndDeduplicateCatalog } from "@/lib/unifiedCatalog";
 import SplitPaneCommandView from "./SplitPaneCommandView";
 import GoogleAdBanner from "@/components/GoogleAdBanner";
 import { parseSalaryRange } from "@/lib/hydrateJobDetails";
@@ -901,27 +902,8 @@ function resolveJobCountryAndState(job: any): { country: string; state: string }
     }
   }
 
-  const isExplicitUkLoc = /\b(united kingdom|\buk\b|u\.k\.|great britain|london|england|scotland|wales|northern ireland|manchester|birmingham|bristol|edinburgh|glasgow|leeds|oxford|reading|guildford|slough|milton keynes|belfast|cardiff|uk remote|remote\s*-\s*uk)\b/i.test(locLower) || (/\bcambridge\b/i.test(locLower) && !/\b(ma|massachusetts|usa|united states)\b/i.test(locLower));
-  const isExplicitNonUsGlobalLoc = /\b(luxembourg|\buae\b|dubai|abu dhabi|belgrade|serbia|worldwide|remote,\s*global|global\s*remote|\bemea\b|\bapac\b|europe|poland|warsaw|romania|bucharest|spain|madrid|barcelona|france|paris|netherlands|amsterdam|ireland|dublin|switzerland|zurich|sweden|stockholm|singapore|australia|sydney|melbourne|japan|tokyo|brazil|mexico|latin america|latam)\b/i.test(locLower) || /€/.test(String(job.salary_range || ""));
-  let country = isExplicitUkLoc ? "GB" : (isExplicitNonUsGlobalLoc ? "GL" : rawCountry);
+  let country = resolveCatalogCountry(`${loc} ${job.salary_range || ""}`, state ? "US" : rawCountry, job.zone);
   if (country === "GB" || country === "GL") state = "";
-  if (!country) {
-    if (state || /\b(united states|usa|u\.s\.|remote\s*-\s*us|us\s*-\s*remote|remote,\s*us)\b/i.test(locLower) || String(job.zone || "").toUpperCase() === "VA_DMV") {
-      country = "US";
-    } else if (/\b(india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurgaon|noida|chennai)\b/i.test(locLower)) {
-      country = "IN";
-    } else if (isExplicitUkLoc) {
-      country = "GB";
-    } else if (/\b(canada|toronto|vancouver|montreal|ottawa)\b/i.test(locLower)) {
-      country = "CA";
-    } else if (/\b(germany|berlin|munich)\b/i.test(locLower)) {
-      country = "DE";
-    } else if (/^remote$/i.test(loc)) {
-      country = "US";
-    } else if (loc) {
-      country = "GL";
-    }
-  }
 
   return { country, state };
 }

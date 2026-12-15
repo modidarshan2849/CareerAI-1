@@ -1,3 +1,4 @@
+import { resolveCatalogCountry } from "@/lib/unifiedCatalog";
 import { executeFullAppHeal } from "@/lib/autoHealEngine";
 import { pingIndexNow } from "@/lib/indexNow";
 import { checkCronEgressBudget } from "@/lib/egressGuard";
@@ -340,7 +341,7 @@ export async function GET(request: Request) {
             location: cleaned.location,
             description: cleaned.description,
             url: cleaned.url,
-            country_code: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(cleaned.location || location) ? "GB" : "US",
+            country_code: resolveCatalogCountry(cleaned.location || location),
             country: /\b(united\s+kingdom|\buk\b|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow)\b/i.test(cleaned.location || location) ? "United Kingdom" : "United States",
             source: "External Discovery (The Muse)",
             is_active: true,
