@@ -520,8 +520,6 @@ function extractExternalReqId(rawUrl: string, fallbackId: string): string {
   return (m?.[1] || m?.[2] || m?.[3] || fallbackId).slice(0, 64);
 }
 
-const location = "United States";
-
 export async function runPortfolioSync(options?: {
   companiesLimit?: number;
   discoverFromJobs?: boolean;
@@ -719,7 +717,7 @@ export async function runPortfolioSync(options?: {
             title: m.title,
             company: m.company,
             location: m.location,
-            country_code: resolveCatalogCountry(String(location ?? ""), isUk ? "GB" : undefined),
+            country_code: resolveCatalogCountry(String(jobs[0]?.location || "United States"), isUk ? "GB" : undefined),
             url: m.url,
             score: 88,
             is_remote: isRemote,
