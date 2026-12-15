@@ -1278,11 +1278,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           setDashCountryFilter("GB");
         } else {
           setPrefCountrySelect("US");
-          setDashCountryFilter("ALL");
+          setDashCountryFilter((prev) => (prev === "GB" ? "GB" : "US"));
         }
       } catch {
         setPrefCountrySelect("US");
-        setDashCountryFilter("ALL");
+        setDashCountryFilter((prev) => (prev === "GB" ? "GB" : "US"));
       }
       const params = new URLSearchParams(window.location.search);
       if (params.get("trial_started") === "1") {
@@ -1800,7 +1800,7 @@ function buildRoleAlignedSummary(
     const out: Array<{ job: JobRecord; fit: ReturnType<typeof evaluateCandidateScore> }> = [];
     for (const j of liveJobs || []) {
       if (/\bjobs\s*$/i.test((j.title || "").trim())) continue;
-      if (dashCountryFilter === "ALL" && isNonUsJobLocation(j)) continue;
+      if ((dashCountryFilter === "ALL" || dashCountryFilter === "US") && (isNonUsJobLocation(j) || resolveCatalogCountry(`${j.location || ""} ${j.salary_range || ""}`, (j as any).country_code, j.zone) === "GL")) continue;
       const normUrl = String(j.url || "")
         .trim()
         .toLowerCase()
