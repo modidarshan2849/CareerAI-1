@@ -29,36 +29,43 @@ interface RollupBucket {
   lastUpdated: string;
 }
 
+interface HourlyItem {
+  hourKey: string;
+  mode: "full" | "fast";
+  decision: "READY" | "BLOCKED";
+  passedChecks: number;
+  totalChecks: number;
+  warningsCount: number;
+}
+
+interface AgentReportShape {
+  generatedAt?: string;
+  decision?: "READY" | "BLOCKED";
+  passedChecks?: number;
+  totalChecks?: number;
+  totalBlockers?: number;
+  totalWarnings?: number;
+  agents?: AgentReport[];
+}
+
+interface SnapshotHistoryShape {
+  hourly?: HourlyItem[];
+  daily?: Record<string, RollupBucket>;
+  weekly?: Record<string, RollupBucket>;
+  monthly?: Record<string, RollupBucket>;
+}
+
 export default function AgentCommandPage() {
-  const report = latestAgentReport as {
-    generatedAt?: string;
-    decision?: "READY" | "BLOCKED";
-    passedChecks?: number;
-    totalChecks?: number;
-    totalBlockers?: number;
-    totalWarnings?: number;
-    agents?: readonly AgentReport[];
-  };
+  const report = latestAgentReport as unknown as AgentReportShape;
+  const store = snapshotHistory as unknown as SnapshotHistoryShape;
 
-  const store = snapshotHistory as {
-    hourly?: ReadonlyArray<{
-      hourKey: string;
-      mode: "full" | "fast";
-      decision: "READY" | "BLOCKED";
-      passedChecks: number;
-      totalChecks: number;
-      warningsCount: number;
-    }>;
-    daily?: Record<string, RollupBucket>;
-    weekly?: Record<string, RollupBucket>;
-    monthly?: Record<string, RollupBucket>;
-  };
-
-  const agents = [...(report.agents ?? [])];
-  const hourly = [...(store.hourly ?? [])].reverse().slice(0, 24);
-  const dailyList = Object.values(store.daily ?? {}).reverse().slice(0, 7);
-  const weeklyList = Object.values(store.weekly ?? {}).reverse().slice(0, 4);
-  const monthlyList = Object.values(store.monthly ?? {}).reverse().slice(0, 6);
+  const agents: AgentReport[] = Array.isArray(report.agents) ? report.agents : [];
+  const hourly: HourlyItem[] = Array.isArray(store.hourly)
+    ? [...store.hourly].reverse().slice(0, 24)
+    : [];
+  const dailyList: RollupBucket[] = Object.values(store.daily ?? {}).reverse().slice(0, 7);
+  const weeklyList: RollupBucket[] = Object.values(store.weekly ?? {}).reverse().slice(0, 4);
+  const monthlyList: RollupBucket[] = Object.values(store.monthly ?? {}).reverse().slice(0, 6);
 
   const decision = report.decision ?? "READY";
   const passedChecks = report.passedChecks ?? 0;
@@ -189,14 +196,14 @@ export default function AgentCommandPage() {
               </div>
 
               <ul className="mt-3 space-y-1 text-xs text-slate-700">
-                {a.checks.map((c) => (
+                {(a.checks ?? []).map((c) => (
                   <li key={c.name}>
                     <span className="font-semibold">{c.passed ? "✓" : "✗"} {c.name}:</span> {c.detail}
                   </li>
                 ))}
               </ul>
 
-              {a.warnings.length > 0 && (
+              {(a.warnings ?? []).length > 0 && (
                 <div className="mt-2 space-y-1 text-xs text-amber-800">
                   {a.warnings.map((w) => (
                     <div key={w}>WARN: {w}</div>
@@ -204,9 +211,9 @@ export default function AgentCommandPage() {
                 </div>
               )}
 
-              {a.ideas && a.ideas.length > 0 && (
+              {(a.ideas ?? []).length > 0 && (
                 <div className="mt-2 space-y-1 text-xs text-indigo-800">
-                  {a.ideas.map((idea) => (
+                  {(a.ideas ?? []).map((idea) => (
                     <div key={idea}>IDEA: {idea}</div>
                   ))}
                 </div>
