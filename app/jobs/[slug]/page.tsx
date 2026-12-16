@@ -206,7 +206,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const canonicalUrl = `${siteUrl}/jobs/${slug}`;
 
   return {
-    title: { absolute: fullTitle },
+    title: { absolute: clampSeoTitle(fullTitle) },
     description,
     alternates: {
       canonical: canonicalUrl,
@@ -217,14 +217,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
     robots: job.is_active === false ? { index: false, follow: true } : { index: true, follow: true },
     openGraph: {
-      title: fullTitle,
+      title: { absolute: clampSeoTitle(fullTitle) },
       description,
       url: canonicalUrl,
       type: "article",
     },
     twitter: {
       card: "summary_large_image",
-      title: fullTitle,
+      title: { absolute: clampSeoTitle(fullTitle) },
       description,
     },
   };
