@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const job = await findJobBySlugResilient(slug);
   if (!job) {
     return {
-      title: clampSeoTitle("UK Role Not Found | CareerAI UK"),
+      title: { absolute: clampSeoTitle("UK Role Not Found | CareerAI UK") },
       robots: { index: false, follow: true },
     };
   }
@@ -59,7 +59,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = `${cleanTitle} at ${company} in ${loc}. Direct UK employer listing and tailored CV tools on CareerAI.`;
 
   return {
-    title: { absolute: fullTitle },
+    title: { absolute: clampSeoTitle(fullTitle) },
     description,
     alternates: {
       canonical: canonicalUrl,
@@ -70,7 +70,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
     robots: job.is_active === false ? { index: false, follow: true } : { index: true, follow: true },
     openGraph: {
-      title: fullTitle,
+      title: { absolute: clampSeoTitle(fullTitle) },
       description,
       url: canonicalUrl,
       type: "article",
