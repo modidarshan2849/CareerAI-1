@@ -638,7 +638,17 @@ export async function runPortfolioSync(options?: {
       const missingUkSeeds = UK_FALLBACK_COMPANIES.filter(
         (seed) => !existingSlugs.has(String(seed.board_slug || "").toLowerCase())
       );
-      queue = [...missingUkSeeds, ...ukFirst];
+      const ukPool = [...missingUkSeeds, ...ukFirst.filter((r) => r.discovery_source === "uk_expansion")];
+      const usPool = ukFirst.filter((r) => r.discovery_source !== "uk_expansion");
+      // Interleave 2 UK boards with 4 US/general boards so neither market starves the 38-subrequest budget
+      const interleaved: PortfolioCompany[] = [];
+      let ui = 0;
+      let gi = 0;
+      while (ui < ukPool.length || gi < usPool.length) {
+        for (let k = 0; k < 2 && ui < ukPool.length; k++) interleaved.push(ukPool[ui++]);
+        for (let k = 0; k < 4 && gi < usPool.length; k++) interleaved.push(usPool[gi++]);
+      }
+      queue = interleaved;
     } else if (resolvedErr) {
       upsertError = `portfolio_query: ${resolvedErr.message}`;
     }

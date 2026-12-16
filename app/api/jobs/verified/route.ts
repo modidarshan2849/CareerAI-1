@@ -1,3 +1,16 @@
+
+const STRICT_NON_US_LOC_RX = /\b(united kingdom|uk|london|manchester|birmingham|leeds|edinburgh|glasgow|bristol|dublin|ireland|roma|rome|italy|milan|paris|france|berlin|munich|germany|amsterdam|netherlands|madrid|barcelona|spain|abu dhabi|dubai|uae|singapore|hong kong|tokyo|japan|sydney|melbourne|australia|toronto|vancouver|canada|bengaluru|bangalore|mumbai|hyderabad|india|warsaw|poland|lisbon|portugal|zurich|switzerland|stockholm|sweden|emea|apac)\b/i;
+
+function isStrictUsMatch(job: any): boolean {
+  const cc = String(job?.country_code || "").trim().toUpperCase();
+  if (cc && cc !== "US" && cc !== "USA") return false;
+  const hay = `${job?.location || ""} ${job?.title || ""}`;
+  if (STRICT_NON_US_LOC_RX.test(hay) && !/\b(united states|usa|u\.s\.|remote\s*-\s*us)\b/i.test(hay)) {
+    return false;
+  }
+  return true;
+}
+
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { deduplicateJobRows, type DeduplicableJob } from "@/lib/jobDeduplication";
@@ -94,6 +107,8 @@ async function executeVerifiedGet(req: NextRequest) {
           const loc = String(row.location || "").toLowerCase();
           if (cc !== "GB" && cc !== "UK" && !/\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc)) return false;
         } else if (countryFilter === "US") {
+    // Strict US filter removes international boards (e.g. Roma, Abu Dhabi, UK)
+
           const cc = String(row.country_code || row.country || "").toUpperCase();
           if (cc === "GB" || cc === "UK") return false;
         }
@@ -101,7 +116,7 @@ async function executeVerifiedGet(req: NextRequest) {
         return true;
       });
       const slicedSnap = filteredSnap.slice(from, from + limitParam);
-      return NextResponse.json(slicedSnap, {
+      return NextResponse.json((new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? slicedSnap.filter(isStrictUsMatch) : slicedSnap, {
         headers: {
           "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
         "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
@@ -165,7 +180,7 @@ async function executeVerifiedGet(req: NextRequest) {
         return true;
       });
       const slicedFallback = filteredFallback.slice(from, from + limitParam);
-      return NextResponse.json(slicedFallback, {
+      return NextResponse.json((new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? slicedFallback.filter(isStrictUsMatch) : slicedFallback, {
         headers: {
           "Cache-Control": "public, s-maxage=60, stale-while-revalidate=180",
           "x-careerai-failover-lane": String(fallbackSnap.lane || "kv") + "-error-fallback",
@@ -216,7 +231,7 @@ async function executeVerifiedGet(req: NextRequest) {
       const limitParam = Math.min(10000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
       const from = pageParam * limitParam;
       const sliced = snap.jobs.slice(from, from + limitParam);
-      return NextResponse.json(sliced, {
+      return NextResponse.json((new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? sliced.filter(isStrictUsMatch) : sliced, {
         headers: {
           "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
         "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
