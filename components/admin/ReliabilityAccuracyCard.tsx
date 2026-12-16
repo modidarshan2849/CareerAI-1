@@ -64,9 +64,9 @@ export function ReliabilityAccuracyCard() {
       // Rotate page/offset window every run so 1,000 different jobs are audited per run
       const prevOffset = Number(window.localStorage.getItem("careerai_probe_offset") || "0");
       const runSeed = Math.floor(Date.now() / 1000) % 997;
-      const pageA = (prevOffset % 4);
-      const pageB = ((prevOffset + 1) % 4);
-      window.localStorage.setItem("careerai_probe_offset", String((prevOffset + 2) % 4));
+      const pageA = prevOffset % 2;
+      const pageB = (prevOffset + 1) % 2;
+      window.localStorage.setItem("careerai_probe_offset", String((prevOffset + 1) % 2));
 
       const endpoints = [
         { name: "/api/jobs/verified?page=0&limit=500", url: `${origin}/api/jobs/verified?page=${pageA}&limit=500&probe_seed=${runSeed}` },

@@ -88,7 +88,7 @@ export function middleware(request: NextRequest) {
         ipWindowMap.set(ip, { count: 1, resetAt: now + 60_000 });
       } else {
         entry.count += 1;
-        const maxPerMinute = pathname.startsWith("/api/jobs/verified") ? 600 : 120;
+        const maxPerMinute = pathname.startsWith("/api/jobs/verified") ? 1200 : 120;
         if (entry.count > maxPerMinute) {
           return NextResponse.rewrite(new URL("/api/tarpit", request.url));
         }
