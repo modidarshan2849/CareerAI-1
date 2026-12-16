@@ -431,6 +431,7 @@ const adminArchPage = readFileSafe("app/admin/architecture/page.tsx");
 const adminTasksPage = readFileSafe("app/admin/tasks/page.tsx");
 const adminTelemetryApi = readFileSafe("app/api/admin/telemetry/route.ts");
 const tarpitRoute = readFileSafe("app/api/tarpit/route.ts");
+const middlewareSource = readFileSafe("middleware.ts");
 reports.push(
   finalizeAgent(
     "Admin Telemetry & Ops Agent Analyst",
@@ -449,8 +450,9 @@ reports.push(
         passed:
           workerEntry.includes("hygieneIntervalMin") &&
           workerEntry.includes(", 28)") &&
-          tarpitRoute.includes("429"),
-        detail: "Hygiene-Alerts uses dedicated offset 28; tarpit 429 isolation verified",
+          tarpitRoute.includes("429") &&
+          middlewareSource.includes("/api/jobs/verified"),
+        detail: "Hygiene-Alerts offset 28, tarpit 429, and /api/jobs/verified burst limit verified",
       },
     ],
     [],
