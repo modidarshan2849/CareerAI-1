@@ -257,13 +257,12 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Batch mode across ALL active rows (no 800-row ceiling)
+    // Batch mode: query lean columns and short-circuit immediately if no placeholders exist
     const { data: activeRows, error: listErr } = await supabase
       .from("verified_jobs")
-      .select("id, title, url, description, salary_range, score")
+      .select("id, title, url, description")
       .eq("is_active", true)
-      .order("score", { ascending: false, nullsFirst: false })
-      .limit(10000);
+      .limit(2000);
 
     if (listErr || !Array.isArray(activeRows)) {
       return NextResponse.json({ ok: true, skipped: true, scanned: 0, updated: 0, closed: 0, closedIds: [], hydratedUpdates: [], remainingPlaceholders: 0, error: listErr?.message || "Query skipped" }, { status: 200 });
@@ -299,6 +298,22 @@ export async function POST(req: NextRequest) {
       } catch {}
       return true;
     });
+
+    if (allPlaceholders.length === 0) {
+      return NextResponse.json(
+        {
+          ok: true,
+          skipped: true,
+          scanned: activeRows.length,
+          updated: 0,
+          closed: storedClosedIds.length,
+          closedIds: storedClosedIds,
+          hydratedUpdates: [],
+          remainingPlaceholders: 0,
+        },
+        { status: 200 },
+      );
+    }
     const prioritized =
       requestedIds.length > 0
         ? [
