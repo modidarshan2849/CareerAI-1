@@ -304,3 +304,10 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert.ok(hCode.includes("UK_FALLBACK_COMPANIES"), "atsPortfolioHarvester.ts must include UK_FALLBACK_COMPANIES for GB expansion");
   console.log("UK_EXPANSION_FALLBACK_LOCK: PASS");
 }
+
+// INGESTION_OVERDUE_AUTOHEAL_LOCK
+{
+  const wCode = fs.readFileSync(path.join(process.cwd(), "worker-entry.ts"), "utf8");
+  assert.ok(wCode.includes("portOverdue") && wCode.includes("liveOverdue"), "worker-entry.ts must auto-heal overdue ATS-Portfolio and Live-Discovery lanes");
+  console.log("INGESTION_OVERDUE_AUTOHEAL_LOCK: PASS");
+}

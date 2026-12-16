@@ -287,9 +287,12 @@ export default {
           if (rawPort) {
             const parsed = JSON.parse(rawPort);
             const detailStr = String(parsed?.detail || "");
-            if (parsed?.ok === false || detailStr.includes("Too many subrequests")) {
-              console.log("[Auto-Heal] Triggering recovery run for failed ATS-Portfolio lane...");
-              await runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m (Auto-Heal)`);
+            const lastPortMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
+            const portStepMs = Math.max(5, Math.round((archConfig.atsPortfolioIntervalMin || 30) / 5) * 5) * 60_000;
+            const portOverdue = !lastPortMs || Date.now() - lastPortMs > portStepMs + 5 * 60_000;
+            if (parsed?.ok === false || detailStr.includes("Too many subrequests") || portOverdue) {
+              console.log(`[Auto-Heal] Triggering recovery run for ${portOverdue ? "overdue" : "failed"} ATS-Portfolio lane...`);
+              await runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m (${portOverdue ? "Overdue-Heal" : "Auto-Heal"})`);
             }
           }
         }
@@ -298,9 +301,12 @@ export default {
           if (rawLive) {
             const parsed = JSON.parse(rawLive);
             const detailStr = String(parsed?.detail || "");
-            if (parsed?.ok === false || detailStr.includes("\"ok\":false") || detailStr.includes("Too many subrequests")) {
-              console.log("[Auto-Heal] Triggering recovery run for failed Live-Discovery lane...");
-              await runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m (Auto-Heal)`);
+            const lastLiveMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
+            const liveStepMs = Math.max(5, Math.round((archConfig.liveDiscoveryIntervalMin || 30) / 5) * 5) * 60_000;
+            const liveOverdue = !lastLiveMs || Date.now() - lastLiveMs > liveStepMs + 5 * 60_000;
+            if (parsed?.ok === false || detailStr.includes("\"ok\":false") || detailStr.includes("Too many subrequests") || liveOverdue) {
+              console.log(`[Auto-Heal] Triggering recovery run for ${liveOverdue ? "overdue" : "failed"} Live-Discovery lane...`);
+              await runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m (${liveOverdue ? "Overdue-Heal" : "Auto-Heal"})`);
             }
           }
         }
