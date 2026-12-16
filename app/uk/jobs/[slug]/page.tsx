@@ -82,10 +82,26 @@ export default async function UkJobVariantPage({ params }: { params: Promise<{ s
   const resolvedSlug = job.slug || buildJobSlug(job);
   const salaryLd = parseUkSalaryJsonLd(job.salary_range);
 
+  const isUkRemote = /\bremote\b/i.test(location);
+  const postedIso = String((job as any).first_seen_at || (job as any).created_at || new Date().toISOString());
+  const fallbackValidThrough = new Date(Date.now() + 45 * 86400 * 1000).toISOString();
+  const validThroughIso = String((job as any).valid_through || (job as any).last_date || fallbackValidThrough);
+  const cleanDesc = String((job as any).description || `${cleanTitle} at ${company} in ${location}.`).slice(0, 5000);
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
     title: cleanTitle,
+    description: cleanDesc,
+    datePosted: postedIso,
+    validThrough: validThroughIso,
+    directApply: true,
+    employmentType: "FULL_TIME",
+    identifier: {
+      "@type": "PropertyValue",
+      name: company,
+      value: String((job as any).id || resolvedSlug),
+    },
     hiringOrganization: {
       "@type": "Organization",
       name: company,
@@ -98,6 +114,12 @@ export default async function UkJobVariantPage({ params }: { params: Promise<{ s
         addressCountry: "GB",
       },
     },
+    ...(isUkRemote
+      ? {
+          jobLocationType: "TELECOMMUTE",
+          applicantLocationRequirements: { "@type": "Country", name: "United Kingdom" },
+        }
+      : {}),
     ...(salaryLd ? { baseSalary: salaryLd } : {}),
     url: canonicalUrl,
   };

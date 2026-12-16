@@ -629,7 +629,7 @@ export async function GET(request: Request) {
       metric: `${Math.max(loopTelemetry.staleChecked, verified24hJobsRes?.count || 0).toLocaleString()} verified (24h) · ${loopTelemetry.staleExpired} closed`,
     },
     { gate: "G9", name: "Multi-Lane Failover & Quarantine", layer: "Circuit Breaker", healthy: recentHealOk || !planBStuck, progressPct: 100, status: "Automated (100%)", trackedIn: "lib/laneCircuitBreaker.ts · atsPortfolioHarvester (<=38 subreq)", metric: "4 backup lanes + subrequest budget armed" },
-    { gate: "G10", name: "External Employer & Job Discovery", layer: "ATS + Open Feeds", progressPct: 100, status: "Automated (100%)", trackedIn: "sync-portfolio (<=38 subreq) + discover-daily-employers", metric: `${portfolioBoardCount} boards · +${externalDiscovered24h} jobs (24h) · Subreq Guarded` },
+    { gate: "G10", name: "External Employer & Job Discovery", layer: "ATS + Open Feeds", healthy: !planBStuck, progressPct: !planBStuck ? 100 : 75, status: !planBStuck ? "Automated (100%)" : "Overdue • Auto-Healing (75%)", trackedIn: "sync-portfolio (<=38 subreq) + live-sync + discover-daily-employers", metric: `${portfolioBoardCount} boards · +${externalDiscovered24h} jobs (24h) · ${planBStuck ? "Live-Discovery Overdue" : "Subreq Guarded"}` },
     { gate: "G11", name: "Closed-Loop IndexNow & AI GEO", layer: "Search & AI Sync", progressPct: 100, status: "Automated (100%)", trackedIn: "pingIndexNow + /llms.txt + sitemap", metric: `${loopTelemetry.indexNowRemoved} expired URLs purged` },
     { gate: "G12", name: "AI Intelligence, Recovery & Crawler Gate", layer: "AI + Crawler Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "aiTelemetry + /llms.txt + /admin", metric: `${ai24hCalls} AI calls (24h) · 6 AI bots` },
     {

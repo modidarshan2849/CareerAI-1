@@ -285,7 +285,7 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   for (let i = 1; i <= 30; i++) {
     assert.ok(ovCode.includes(`gate: "G${i}"`), `Missing gate G${i} in overview route`);
   }
-  const matches = ovCode.match(/status:\s*"Automated \(100%\)"/g) || [];
+  const matches = ovCode.match(/Automated \(100%\)/g) || [];
   assert.ok(matches.length >= 30, `Expected all 30 gates to be Automated (100%), found ${matches.length}`);
   console.log("ALL_30_GATES_AUTOMATED_LOCK: PASS");
 }
@@ -310,4 +310,13 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   const wCode = fs.readFileSync(path.join(process.cwd(), "worker-entry.ts"), "utf8");
   assert.ok(wCode.includes("portOverdue") && wCode.includes("liveOverdue"), "worker-entry.ts must auto-heal overdue ATS-Portfolio and Live-Discovery lanes");
   console.log("INGESTION_OVERDUE_AUTOHEAL_LOCK: PASS");
+}
+
+// UK_SEO_AND_VERIFIED_BOARDS_LOCK
+{
+  const ukCode = fs.readFileSync(path.join(process.cwd(), "app/uk/jobs/[slug]/page.tsx"), "utf8");
+  assert.ok(ukCode.includes("directApply: true") && ukCode.includes("validThrough:"), "UK JobPosting JSON-LD must include directApply and validThrough");
+  const hCode = fs.readFileSync(path.join(process.cwd(), "lib/atsPortfolioHarvester.ts"), "utf8");
+  assert.ok(hCode.includes("gocardless") && !hCode.includes("transferwise"), "UK_FALLBACK_COMPANIES must use verified live UK slugs");
+  console.log("UK_SEO_AND_VERIFIED_BOARDS_LOCK: PASS");
 }

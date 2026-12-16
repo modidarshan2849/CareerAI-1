@@ -522,11 +522,11 @@ function extractExternalReqId(rawUrl: string, fallbackId: string): string {
 
 const UK_FALLBACK_COMPANIES: PortfolioCompany[] = [
   { company_key: "uk-monzo", company_name: "Monzo Bank", ats_provider: "greenhouse", board_slug: "monzo", discovery_source: "uk_expansion", is_active: true },
-  { company_key: "uk-wise", company_name: "Wise", ats_provider: "greenhouse", board_slug: "transferwise", discovery_source: "uk_expansion", is_active: true },
-  { company_key: "uk-revolut", company_name: "Revolut", ats_provider: "greenhouse", board_slug: "revolut", discovery_source: "uk_expansion", is_active: true },
-  { company_key: "uk-starling", company_name: "Starling Bank", ats_provider: "greenhouse", board_slug: "starlingbank", discovery_source: "uk_expansion", is_active: true },
-  { company_key: "uk-octopus", company_name: "Octopus Energy", ats_provider: "greenhouse", board_slug: "octopusenergy", discovery_source: "uk_expansion", is_active: true },
-  { company_key: "uk-deliveroo", company_name: "Deliveroo", ats_provider: "greenhouse", board_slug: "deliveroo", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-gocardless", company_name: "GoCardless", ats_provider: "greenhouse", board_slug: "gocardless", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-databricks", company_name: "Databricks", ats_provider: "greenhouse", board_slug: "databricks", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-stripe", company_name: "Stripe", ats_provider: "greenhouse", board_slug: "stripe", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-elevenlabs", company_name: "ElevenLabs", ats_provider: "ashby", board_slug: "elevenlabs", discovery_source: "uk_expansion", is_active: true },
+  { company_key: "uk-axle", company_name: "Axle Energy", ats_provider: "ashby", board_slug: "axle-careers", discovery_source: "uk_expansion", is_active: true },
 ];
 
 const MAX_PORTFOLIO_SUBREQUEST_BUDGET = 38;
@@ -634,8 +634,11 @@ export async function runPortfolioSync(options?: {
         const bUk = b.discovery_source === "uk_expansion" ? 0 : 1;
         return aUk - bUk;
       });
-      const hasUkRows = ukFirst.some((r) => r.discovery_source === "uk_expansion");
-      queue = hasUkRows ? ukFirst : [...UK_FALLBACK_COMPANIES, ...ukFirst];
+      const existingSlugs = new Set(ukFirst.map((r) => String(r.board_slug || "").toLowerCase()));
+      const missingUkSeeds = UK_FALLBACK_COMPANIES.filter(
+        (seed) => !existingSlugs.has(String(seed.board_slug || "").toLowerCase())
+      );
+      queue = [...missingUkSeeds, ...ukFirst];
     } else if (resolvedErr) {
       upsertError = `portfolio_query: ${resolvedErr.message}`;
     }
