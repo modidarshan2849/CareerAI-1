@@ -550,3 +550,27 @@ console.log("\nSaved latest report to .agents-report.json and rollups to .agents
 if (totalBlockers > 0) {
   process.exit(1);
 }
+
+const isLiveMode = process.argv.includes("--live");
+if (isLiveMode) {
+  const liveTargets = [
+    "https://careerai.careerai-intel.workers.dev/agent",
+    "https://careerai.careerai-intel.workers.dev/dashboard",
+    "https://careerai.careerai-intel.workers.dev/api/jobs/verified?limit=5",
+  ];
+  console.log("\n=== LIVE POST-DEPLOY SMOKE CHECK ===");
+  for (const url of liveTargets) {
+    const res = runCmd(`/usr/bin/curl -sS -o /dev/null -w "%{http_code}" "${url}"`);
+    const code = res.out.trim();
+    const ok = res.ok && (code === "200" || code === "204");
+    const rateLimited = res.ok && code === "429";
+    if (ok) {
+      console.log(`       ✓ ${url} -> HTTP ${code}`);
+    } else if (rateLimited) {
+      console.log(`       ! ${url} -> HTTP 429 (rate-limited, endpoint reachable)`);
+    } else {
+      console.log(`       ✗ ${url} -> HTTP ${code || "ERR"}`);
+      process.exit(1);
+    }
+  }
+}
