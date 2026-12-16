@@ -105,7 +105,7 @@ export function ReliabilityAccuracyCard() {
             if (res.status === 200) {
               if (ep.name.startsWith("/api/jobs/verified")) {
                 const payload = await res.json().catch(() => null);
-                const jobsArr = Array.isArray(payload?.jobs) ? payload.jobs : [];
+                const jobsArr = Array.isArray(payload) ? payload : Array.isArray(payload?.jobs) ? payload.jobs : [];
                 if (jobsArr.length === 0) {
                   failed++;
                   invalidJobRecords++;
