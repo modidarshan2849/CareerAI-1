@@ -994,5 +994,17 @@
     "ats_provider": "greenhouse",
     "board_slug": "canonical",
     "discovery_source": "probe_verified_2026_12"
+  },
+  {
+    "company_name": "Figma",
+    "ats_provider": "greenhouse",
+    "board_slug": "figma",
+    "discovery_source": "manual-us-board"
+  },
+  {
+    "company_name": "Monzo",
+    "ats_provider": "greenhouse",
+    "board_slug": "monzo",
+    "discovery_source": "manual-uk-board"
   }
 ]
