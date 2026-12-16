@@ -338,8 +338,8 @@ export default {
       lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions", "POST", `Every ${archConfig.hydrateIntervalMin}m`));
     } else if (shouldRun(archConfig.sweepIntervalMin, 25)) {
       lanes.push(runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m`));
-    } else if (shouldRun(Math.min(archConfig.hygieneIntervalMin, 30), 28)) {
-      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${Math.min(archConfig.hygieneIntervalMin, 30)}m`));
+    } else if (shouldRun(archConfig.hygieneIntervalMin, 55)) {
+      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m`));
     } else {
       lanes.push(autoRecoverFailedIngestionLanes());
     }

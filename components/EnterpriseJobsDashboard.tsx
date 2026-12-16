@@ -2190,8 +2190,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (activeKpiFilter === "REMOTE" && !/remote/i.test(`${job.work_mode || ""} ${job.location || ""}`)) return false;
       if (activeKpiFilter === "TOP_MATCH" && fit.score < 90) return false;
       if (activeKpiFilter === "FRESH_HIGH_FIT") {
-        if (fit.score < 90) return false;
-        const rawTs = job.posted_at || job.created_at || "";
+        if (fit.score < 80) return false;
+        const rawTs = (job as any).first_seen_at || job.posted_at || job.created_at || (job as any).last_verified_at || "";
         const parsedMs = rawTs ? Date.parse(String(rawTs)) : NaN;
         if (Number.isNaN(parsedMs) || Date.now() - parsedMs > 24 * 60 * 60 * 1000) return false;
       }
@@ -3021,7 +3021,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           </button>
           {activeKpiFilter === "FRESH_HIGH_FIT" && (
             <span className="text-[11px] font-medium text-emerald-700">
-              Showing jobs posted within 24h with fit score &ge; 90
+              Showing jobs seen/posted within 24h with fit score &ge; 80
             </span>
           )}
         </div>

@@ -297,6 +297,78 @@ export default function AdminArchitecturePage() {
             </table>
           </div>
         </div>
+        {/* AUTOMATION_HEALTH_VISUAL_V1 */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 className="text-base font-bold text-white">End-to-End Automation Health Map</h2>
+              <p className="text-xs text-slate-400">
+                Single-glance status of all automated Cloudflare cron lanes and KV failover. Green tick = fully automated &amp; healthy; red cross = manual check guide shown.
+              </p>
+            </div>
+            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+              Cron: */5 * * * * (Zero-Touch)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { key: "Live-Discovery", label: "Live Discovery", cadence: "Every 30m (:00/:30)", maxAgeMin: 75, fix: "Run POST /api/jobs/live-sync or check Serper quota." },
+              { key: "ATS-Portfolio", label: "ATS Portfolio", cadence: "Every 30m (:05/:35)", maxAgeMin: 75, fix: "Run GET /api/jobs/sync-portfolio to refresh ATS boards." },
+              { key: "Snapshot-Refresh", label: "KV Snapshot", cadence: "Every 60m (:10)", maxAgeMin: 120, fix: "Verify JOBS_FAILOVER_KV binding and run /api/admin/heal-gates." },
+              { key: "Auto-Heal-26-Gates", label: "Auto-Heal 26 Gates", cadence: "Every 15m (:15/:45)", maxAgeMin: 45, fix: "Trigger GET /api/admin/heal-gates to clear stale gates." },
+              { key: "Hydrate-Descriptions", label: "Hydrate Descriptions", cadence: "Every 60m (:20)", maxAgeMin: 120, fix: "Trigger POST /api/jobs/hydrate-descriptions (short-circuits at 0 placeholders)." },
+              { key: "Sweep-Active", label: "Sweep Active", cadence: "Every 60m (:25)", maxAgeMin: 120, fix: "Trigger GET /api/jobs/sweep-active to prune expired roles." },
+              { key: "Hygiene-Alerts", label: "Hygiene Alerts", cadence: "Every 60m (:55)", maxAgeMin: 120, fix: "Trigger GET /api/cron/sync-jobs; verify worker-entry.ts :55 slot." },
+              { key: "__KV__", label: "KV Failover Binding", cadence: "Always On", maxAgeMin: 9999, fix: "Check wrangler.jsonc JOBS_FAILOVER_KV namespace binding." },
+            ].map((item) => {
+              const snap = item.key === "__KV__" ? null : data?.laneSnapshots?.[item.key];
+              const lastIso = snap?.ranAt || snap?.timestamp || snap?.updatedAt || null;
+              const ageMin = lastIso ? Math.round((Date.now() - Date.parse(lastIso)) / 60000) : null;
+              const isHealthy =
+                item.key === "__KV__"
+                  ? Boolean(data?.kvBound)
+                  : Boolean(snap && (snap.ok !== false && (snap.status === 200 || snap.status === undefined)) && (ageMin === null || ageMin <= item.maxAgeMin));
+              return (
+                <div
+                  key={item.key}
+                  className={`rounded-xl border p-3.5 transition ${
+                    isHealthy
+                      ? "border-emerald-500/30 bg-emerald-950/20"
+                      : "border-rose-500/40 bg-rose-950/30"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-white">{item.label}</div>
+                      <div className="text-[11px] text-slate-400">{item.cadence}</div>
+                    </div>
+                    <span
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                        isHealthy
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                          : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                      }`}
+                      title={isHealthy ? "Automated & Healthy" : "Needs Attention"}
+                    >
+                      {isHealthy ? "✓" : "✗"}
+                    </span>
+                  </div>
+                  <div className="mt-2 text-[11px] font-mono text-slate-300">
+                    {item.key === "__KV__"
+                      ? data?.kvBound ? "Bound & Active" : "Not Bound"
+                      : ageMin !== null ? `Last run: ${ageMin}m ago` : "Awaiting next cron tick"}
+                  </div>
+                  {!isHealthy && (
+                    <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-950/50 p-2 text-[11px] text-rose-200">
+                      <span className="font-semibold">Manual Check: </span>
+                      {item.fix}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
 <ReliabilityAccuracyCard />
 
       {banner && (

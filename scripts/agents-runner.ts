@@ -450,11 +450,11 @@ reports.push(
         name: "Hygiene-Alerts Offset & Bot Tarpit Isolation",
         passed:
           workerEntry.includes("hygieneIntervalMin") &&
-          workerEntry.includes(", 28)") &&
+          workerEntry.includes(", 55)") &&
           tarpitRoute.includes("429") &&
           middlewareSource.includes("/api/jobs/verified") &&
           hydrateRoute.includes("allPlaceholders.length === 0"),
-        detail: "Hygiene-Alerts offset 28, tarpit 429, /api/jobs/verified burst limit, and hydrate short-circuit verified",
+        detail: "Hygiene-Alerts offset 55 (*/5 aligned), tarpit 429, /api/jobs/verified burst limit, and hydrate short-circuit verified",
       },
     ],
     [],
@@ -566,6 +566,18 @@ reports.push(
 const totalBlockers = reports.reduce((sum, r) => sum + r.blockers.length, 0);
 const totalWarnings = reports.reduce((sum, r) => sum + r.warnings.length, 0);
 const totalChecks = reports.reduce((sum, r) => sum + r.totalCount, 0);
+const finalPassedChecks = reports.reduce((sum, r) => sum + r.passedCount, 0);
+const finalBlockersCount = reports.reduce((sum, r) => sum + r.blockers.length, 0);
+const finalWarningsCount = reports.reduce((sum, r) => sum + r.warnings.length, 0);
+currentSnap.passedChecks = finalPassedChecks;
+currentSnap.totalChecks = totalChecks;
+currentSnap.blockersCount = finalBlockersCount;
+currentSnap.warningsCount = finalWarningsCount;
+currentSnap.decision = finalBlockersCount > 0 ? "BLOCKED" : "READY";
+store.daily = computeRollupMap(store.hourly, (e) => e.dayKey);
+store.weekly = computeRollupMap(store.hourly, (e) => e.weekKey);
+store.monthly = computeRollupMap(store.hourly, (e) => e.monthKey);
+fs.writeFileSync(snapPath, JSON.stringify(store, null, 2), "utf8");
 const passedChecks = reports.reduce((sum, r) => sum + r.passedCount, 0);
 const decision = totalBlockers > 0 ? "BLOCKED" : "READY";
 
