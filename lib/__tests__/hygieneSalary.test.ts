@@ -320,3 +320,12 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert.ok(hCode.includes("gocardless") && !hCode.includes("transferwise"), "UK_FALLBACK_COMPANIES must use verified live UK slugs");
   console.log("UK_SEO_AND_VERIFIED_BOARDS_LOCK: PASS");
 }
+
+// US_UK_INTERLEAVE_AND_STRICT_US_LOCK
+{
+  const hCode = fs.readFileSync(path.join(process.cwd(), "lib/atsPortfolioHarvester.ts"), "utf8");
+  assert.ok(hCode.includes("const interleaved: PortfolioCompany[] = []"), "atsPortfolioHarvester.ts must interleave UK and US boards");
+  const vCode = fs.readFileSync(path.join(process.cwd(), "app/api/jobs/verified/route.ts"), "utf8");
+  assert.ok(vCode.includes("STRICT_NON_US_LOC_RX"), "api/jobs/verified/route.ts must enforce strict US location filtering");
+  console.log("US_UK_INTERLEAVE_AND_STRICT_US_LOCK: PASS");
+}
