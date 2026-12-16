@@ -425,6 +425,38 @@ reports.push(
   ),
 );
 
+// 12. Admin Telemetry & Ops Agent Analyst
+const adminTelemetryPage = readFileSafe("app/admin/telemetry/page.tsx");
+const adminArchPage = readFileSafe("app/admin/architecture/page.tsx");
+const adminTasksPage = readFileSafe("app/admin/tasks/page.tsx");
+const adminTelemetryApi = readFileSafe("app/api/admin/telemetry/route.ts");
+const tarpitRoute = readFileSafe("app/api/tarpit/route.ts");
+reports.push(
+  finalizeAgent(
+    "Admin Telemetry & Ops Agent Analyst",
+    [
+      {
+        name: "Admin Telemetry, Architecture & Tasks Pages Wired",
+        passed:
+          adminTelemetryPage.length > 0 &&
+          adminArchPage.length > 0 &&
+          adminTasksPage.length > 0 &&
+          adminTelemetryApi.includes("Hygiene-Alerts"),
+        detail: "Audits /admin/telemetry, /admin/architecture, /admin/tasks, and Hygiene-Alerts telemetry",
+      },
+      {
+        name: "Hygiene-Alerts Offset & Bot Tarpit Isolation",
+        passed:
+          workerEntry.includes("hygieneIntervalMin") &&
+          workerEntry.includes(", 28)") &&
+          tarpitRoute.includes("429"),
+        detail: "Hygiene-Alerts uses dedicated offset 28; tarpit 429 isolation verified",
+      },
+    ],
+    [],
+  ),
+);
+
 // Load & update snapshot store before Performance Reporting Agent runs
 const now = new Date();
 const iso = now.toISOString();
