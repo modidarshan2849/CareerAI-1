@@ -359,7 +359,49 @@ reports.push(
         detail: "Harvester bounds batch size and handles board timeouts",
       },
     ],
-    ["Verify new ATS boards for response latency and non-zero role yield before promoting priority."],
+    (() => {
+      const warns: string[] = [];
+      try {
+        const rawPortfolio = JSON.parse(
+          fs.readFileSync(path.join(repoRoot, "data/ats-portfolio.json"), "utf8"),
+        );
+        const boards = Array.isArray(rawPortfolio) ? rawPortfolio : [];
+        const recentGreenhouse = boards
+          .filter(
+            (b: { ats_provider?: string; board_slug?: string }) =>
+              b && b.ats_provider === "greenhouse" && typeof b.board_slug === "string",
+          )
+          .slice(-2);
+        for (const b of recentGreenhouse) {
+          const slug = String(b.board_slug);
+          const probe = runCmd(
+            `/usr/bin/curl -sS --max-time 5 -w "\n%{http_code} %{time_total}" "https://boards-api.greenhouse.io/v1/boards/${slug}/jobs"`,
+          );
+          const lines = probe.out.trim().split("\n");
+          const meta = (lines.pop() || "").trim().split(/\s+/);
+          const status = meta[0] || "ERR";
+          const sec = Number(meta[1] || "0");
+          const ms = Math.round(sec * 1000);
+          let jobCount = 0;
+          try {
+            const parsed = JSON.parse(lines.join("\n") || "{}");
+            jobCount = Array.isArray(parsed.jobs) ? parsed.jobs.length : 0;
+          } catch {
+            jobCount = 0;
+          }
+          if (!probe.ok || status !== "200") {
+            warns.push(`Board ${slug} check failed (HTTP ${status || "ERR"}, ${ms}ms).`);
+          } else if (jobCount === 0) {
+            warns.push(`Board ${slug} returned 0 jobs (${ms}ms) — hold priority promotion.`);
+          } else if (ms > 3000) {
+            warns.push(`Board ${slug} slow response (${ms}ms, ${jobCount} jobs) — yield cron budget.`);
+          }
+        }
+      } catch {
+        warns.push("Could not evaluate portfolio board latency/yield.");
+      }
+      return warns;
+    })(),
   ),
 );
 
