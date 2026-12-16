@@ -323,28 +323,25 @@ export default {
       } catch {}
     };
 
-    const lanes: Promise<void>[] = [autoRecoverFailedIngestionLanes()];
+    const lanes: Promise<void>[] = [];
 
-    if (shouldRun(archConfig.snapshotIntervalMin, 0)) {
-      lanes.push(refreshFailoverSnapshotLane());
-    }
-    if (shouldRun(archConfig.autoHealIntervalMin, 0)) {
-      lanes.push(runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m`));
-    }
+    // Free-tier 10ms CPU diet: stagger lanes across distinct 5-minute slots so at most 1 heavy lane runs per tick
     if (shouldRun(archConfig.atsPortfolioIntervalMin, 0)) {
       lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m`));
-    }
-    if (shouldRun(archConfig.liveDiscoveryIntervalMin, 5)) {
+    } else if (shouldRun(archConfig.liveDiscoveryIntervalMin, 5)) {
       lanes.push(runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m`));
-    }
-    if (shouldRun(archConfig.hydrateIntervalMin, 10)) {
+    } else if (shouldRun(archConfig.snapshotIntervalMin, 10)) {
+      lanes.push(refreshFailoverSnapshotLane());
+    } else if (shouldRun(archConfig.autoHealIntervalMin, 15)) {
+      lanes.push(runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m`));
+    } else if (shouldRun(archConfig.hydrateIntervalMin, 20)) {
       lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions", "POST", `Every ${archConfig.hydrateIntervalMin}m`));
-    }
-    if (shouldRun(archConfig.hygieneIntervalMin, 15)) {
-      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m`));
-    }
-    if (shouldRun(archConfig.sweepIntervalMin, 20)) {
+    } else if (shouldRun(archConfig.sweepIntervalMin, 25)) {
       lanes.push(runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m`));
+    } else if (shouldRun(archConfig.hygieneIntervalMin, 25)) {
+      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m`));
+    } else {
+      lanes.push(autoRecoverFailedIngestionLanes());
     }
     if (hour === 13 && minute === 0) {
       lanes.push(runLane("Daily-Digest", "/api/cron/daily-digest", "GET", "Daily 13:00 UTC"));

@@ -645,8 +645,8 @@ export async function runPortfolioSync(options?: {
       let ui = 0;
       let gi = 0;
       while (ui < ukPool.length || gi < usPool.length) {
-        for (let k = 0; k < 2 && ui < ukPool.length; k++) interleaved.push(ukPool[ui++]);
         for (let k = 0; k < 4 && gi < usPool.length; k++) interleaved.push(usPool[gi++]);
+        for (let k = 0; k < 1 && ui < ukPool.length; k++) interleaved.push(ukPool[ui++]);
       }
       queue = interleaved;
     } else if (resolvedErr) {
