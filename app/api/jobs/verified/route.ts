@@ -115,8 +115,9 @@ async function executeVerifiedGet(req: NextRequest) {
         if (industryFilter !== "ALL" && row.industry !== industryFilter) return false;
         return true;
       });
-      const slicedSnap = filteredSnap.slice(from, from + limitParam);
-      return NextResponse.json((new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? slicedSnap.filter(isStrictUsMatch) : slicedSnap, {
+      const strictSnap = (new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? filteredSnap.filter(isStrictUsMatch) : filteredSnap;
+      const slicedSnap = strictSnap.slice(from, from + limitParam);
+      return NextResponse.json(slicedSnap, {
         headers: {
           "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
         "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
@@ -179,8 +180,9 @@ async function executeVerifiedGet(req: NextRequest) {
         if (industryFilter !== "ALL" && row.industry !== industryFilter) return false;
         return true;
       });
-      const slicedFallback = filteredFallback.slice(from, from + limitParam);
-      return NextResponse.json((new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? slicedFallback.filter(isStrictUsMatch) : slicedFallback, {
+      const strictFallback = (new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? filteredFallback.filter(isStrictUsMatch) : filteredFallback;
+      const slicedFallback = strictFallback.slice(from, from + limitParam);
+      return NextResponse.json(slicedFallback, {
         headers: {
           "Cache-Control": "public, s-maxage=60, stale-while-revalidate=180",
           "x-careerai-failover-lane": String(fallbackSnap.lane || "kv") + "-error-fallback",
@@ -230,8 +232,9 @@ async function executeVerifiedGet(req: NextRequest) {
       const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
       const limitParam = Math.min(10000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
       const from = pageParam * limitParam;
-      const sliced = snap.jobs.slice(from, from + limitParam);
-      return NextResponse.json((new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? sliced.filter(isStrictUsMatch) : sliced, {
+      const strictJobs = (new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? snap.jobs.filter(isStrictUsMatch) : snap.jobs;
+      const sliced = strictJobs.slice(from, from + limitParam);
+      return NextResponse.json(sliced, {
         headers: {
           "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
         "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
