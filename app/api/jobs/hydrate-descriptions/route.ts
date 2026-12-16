@@ -260,7 +260,7 @@ export async function POST(req: NextRequest) {
     // Batch mode: query lean columns and short-circuit immediately if no placeholders exist
     const { data: activeRows, error: listErr } = await supabase
       .from("verified_jobs")
-      .select("id, title, url, description")
+      .select("id, title, url, description, salary_range")
       .eq("is_active", true)
       .limit(2000);
 
