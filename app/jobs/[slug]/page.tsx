@@ -162,12 +162,21 @@ function mapEmploymentTypeSchema(jobType?: string | null): string {
   return "FULL_TIME";
 }
 
+
+function clampSeoTitle(raw: string, maxLen = 65): string {
+  const clean = raw.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const cut = clean.slice(0, maxLen - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim() + "…";
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const job = await getJobBySlug(slug);
   if (!job) {
     return {
-      title: { absolute: `${BRAND_TAGLINE} | Role Not Found` },
+      title: { absolute: clampSeoTitle(`${BRAND_TAGLINE} | Role Not Found`) },
       description: "Explore active verified roles and role-tailored resumes on CareerAI.",
       robots: { index: false, follow: true },
     };
@@ -322,7 +331,6 @@ export default async function JobLeafPage({
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
-      <link rel="canonical" href={canonicalUrl} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c") }}

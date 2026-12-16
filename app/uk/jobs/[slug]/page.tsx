@@ -32,12 +32,21 @@ function parseUkSalaryJsonLd(salaryRange?: string | null) {
   };
 }
 
+
+function clampSeoTitle(raw: string, maxLen = 65): string {
+  const clean = raw.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const cut = clean.slice(0, maxLen - 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim() + "…";
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const job = await findJobBySlugResilient(slug);
   if (!job) {
     return {
-      title: "UK Role Not Found | CareerAI UK",
+      title: clampSeoTitle("UK Role Not Found | CareerAI UK"),
       robots: { index: false, follow: true },
     };
   }
