@@ -320,6 +320,14 @@ export default {
             await runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m (Overdue-Heal)`);
           }
         }
+        const rawHygiene = await kv.get("cron:lane:Hygiene-Alerts").catch(() => null);
+        const parsedHygiene = rawHygiene ? JSON.parse(rawHygiene) : null;
+        const lastHygieneMs = parsedHygiene?.lastRunAt ? new Date(parsedHygiene.lastRunAt).getTime() : 0;
+        const hygieneStepMs = Math.max(5, Math.round((archConfig.hygieneIntervalMin || 60) / 5) * 5) * 60_000;
+        if (!lastHygieneMs || Date.now() - lastHygieneMs > hygieneStepMs + 5 * 60_000) {
+          console.log("[Auto-Heal] Triggering overdue recovery run for Hygiene-Alerts lane...");
+          await runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m (Overdue-Heal)`);
+        }
       } catch {}
     };
 
