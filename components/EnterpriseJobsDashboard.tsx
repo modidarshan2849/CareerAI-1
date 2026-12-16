@@ -1200,7 +1200,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [selectedJobTitles, setSelectedJobTitles] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
-  const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500">("ALL");
+  const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500" | "FRESH_HIGH_FIT">("ALL");
   const [dashCountryFilter, setDashCountryFilter] = useState<string>(() => {
     if (typeof window === "undefined") return "ALL";
     try {
@@ -2189,6 +2189,12 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (activeKpiFilter === "VA_DMV" && zone !== "VA_DMV" && !fit.distanceLabel?.toLowerCase().includes("va") && !fit.distanceLabel?.toLowerCase().includes("dmv") && !(typeof fit.miles === "number" && fit.miles <= 150)) return false;
       if (activeKpiFilter === "REMOTE" && !/remote/i.test(`${job.work_mode || ""} ${job.location || ""}`)) return false;
       if (activeKpiFilter === "TOP_MATCH" && fit.score < 90) return false;
+      if (activeKpiFilter === "FRESH_HIGH_FIT") {
+        if (fit.score < 90) return false;
+        const rawTs = job.posted_at || job.created_at || "";
+        const parsedMs = rawTs ? Date.parse(String(rawTs)) : NaN;
+        if (Number.isNaN(parsedMs) || Date.now() - parsedMs > 24 * 60 * 60 * 1000) return false;
+      }
       if (activeKpiFilter === "FORTUNE_500" && !fit.isFortune500) return false;
 
       if (minSalaryFloor > 0 && !q) {
@@ -2999,6 +3005,26 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             </div>
           </button>
         </section>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
+          <button
+            type="button"
+            onClick={() =>
+              setActiveKpiFilter((prev) => (prev === "FRESH_HIGH_FIT" ? "ALL" : "FRESH_HIGH_FIT"))
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              activeKpiFilter === "FRESH_HIGH_FIT"
+                ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                : "border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
+            }`}
+          >
+            <span>&lt;24h + High Fit</span>
+          </button>
+          {activeKpiFilter === "FRESH_HIGH_FIT" && (
+            <span className="text-[11px] font-medium text-emerald-700">
+              Showing jobs posted within 24h with fit score &ge; 90
+            </span>
+          )}
+        </div>
       </div>
 
         {!isPro && topView === "ROLE_COMMAND" && process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID && (
