@@ -3,7 +3,7 @@ const STRICT_NON_US_LOC_RX = /\b(united kingdom|uk|london|manchester|birmingham|
 
 function isStrictUsMatch(job: any): boolean {
   const cc = String(job?.country_code || "").trim().toUpperCase();
-  if (cc && cc !== "US" && cc !== "USA") return false;
+  if (cc && cc !== "US" && cc !== "USA" && cc !== "GL") return false;
   const hay = `${job?.location || ""} ${job?.title || ""}`;
   if (STRICT_NON_US_LOC_RX.test(hay) && !/\b(united states|usa|u\.s\.|remote\s*-\s*us)\b/i.test(hay)) {
     return false;
