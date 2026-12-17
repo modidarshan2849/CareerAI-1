@@ -2170,7 +2170,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         const targetCountry = dashCountryFilter === "ALL" ? prefCountrySelect : dashCountryFilter.toUpperCase();
         if (targetCountry === "GL") {
           if (country === "US" || country === "GB") return false;
-        } else if (country !== targetCountry) {
+        } else if (country !== targetCountry && !(targetCountry === "US" && country === "GL")) {
           return false;
         }
       }
