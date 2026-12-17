@@ -187,8 +187,60 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     return items.filter((it) => it.job.id !== currentDetail.job.id && (!word || (it.job.title || "").toLowerCase().includes(word))).slice(0, 3);
   }, [items, currentDetail]);
 
-  const resolvedDescription = currentDetail ? cleanDescriptionText(currentDetail.job.description) : "";
-  const resolvedSalary = currentDetail ? formatJobSalary(currentDetail.job.salary_range || currentDetail.fit.salaryLabel || "Competitive / Unlisted", currentDetail.job) : "";
+  const detailPaneRef = React.useRef<HTMLDivElement | null>(null);
+  const attemptedHydrateRef = React.useRef<Set<string>>(new Set());
+  const [hydratedById, setHydratedById] = useState<Record<string, { description?: string; salary_range?: string | null; sponsorship_status?: string | null; job_type?: string | null; work_mode?: string | null; closed?: boolean }>>({});
+  const [localHydratingId, setLocalHydratingId] = useState<string | null>(null);
+
+  const activeJobId = currentDetail?.job?.id || null;
+  const activeJobRawDesc = currentDetail?.job?.description || "";
+  const activeJobInactive = currentDetail?.job?.is_active === false;
+
+  React.useEffect(() => {
+    if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
+    if (!activeJobId || activeJobInactive) return;
+    const cleaned = cleanDescriptionText(activeJobRawDesc);
+    const isPlaceholder = cleaned.length < 180 || /visit the direct employer application link/i.test(cleaned);
+    if (!isPlaceholder || attemptedHydrateRef.current.has(activeJobId)) return;
+    attemptedHydrateRef.current.add(activeJobId);
+    setLocalHydratingId(activeJobId);
+    fetch("/api/jobs/hydrate-descriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: activeJobId }),
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.status === "CLOSED" || res?.closed) {
+          setHydratedById((prev) => ({ ...prev, [activeJobId]: { ...prev[activeJobId], closed: true } }));
+        } else if (res?.description) {
+          setHydratedById((prev) => ({
+            ...prev,
+            [activeJobId]: {
+              description: res.description,
+              salary_range: res.salary_range ?? null,
+              sponsorship_status: res.sponsorship_status ?? null,
+              job_type: res.job_type ?? null,
+              work_mode: res.work_mode ?? null,
+              closed: false,
+            },
+          }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        setLocalHydratingId((prev) => (prev === activeJobId ? null : prev));
+      });
+  }, [activeJobId, activeJobRawDesc, activeJobInactive]);
+
+  const hydratedMeta = activeJobId ? hydratedById[activeJobId] : undefined;
+  const effectiveClosed = Boolean(activeJobInactive || hydratedMeta?.closed);
+  const isHydratingNow = Boolean(activeJobId && (hydratingJobId === activeJobId || localHydratingId === activeJobId));
+  const effectiveDescriptionSource = hydratedMeta?.description && cleanDescriptionText(hydratedMeta.description).length > cleanDescriptionText(activeJobRawDesc).length ? hydratedMeta.description : activeJobRawDesc;
+  const resolvedDescription = currentDetail ? cleanDescriptionText(effectiveDescriptionSource) : "";
+  const resolvedSalary = currentDetail ? formatJobSalary(hydratedMeta?.salary_range || currentDetail.job.salary_range || currentDetail.fit.salaryLabel || "Competitive / Unlisted", currentDetail.job) : "";
+  const effectiveSponsorship = hydratedMeta?.sponsorship_status || currentDetail?.job?.sponsorship_status || currentDetail?.fit?.workStatusText || "Standard Eligibility";
+  const isCitizenOrRestricted = /citizen|gc\s*\/\s*citizen|no\s*sponsorship|clearance/i.test(effectiveSponsorship) || currentDetail?.fit?.workStatus === "GC_OR_CITIZEN_REQ";
 
   const handleApplyClick = React.useCallback((e: React.MouseEvent<HTMLAnchorElement>, href: string, job: any, workStatusText: string) => {
     onRecordApplyClick(job, workStatusText);
@@ -203,7 +255,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     <div className="mx-auto max-w-[1540px] px-1 sm:px-4 lg:px-6 pb-20 md:pb-12 space-y-3 sm:space-y-4">
       
 
-      <div className="lg:sticky lg:top-[168px] z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-xs px-2.5 sm:px-4 py-2 shadow-xs">
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-xs px-2.5 sm:px-4 py-2 shadow-xs">
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 transition">
             <span>{sidebarOpen ? "Hide Filters" : "Filters"}</span>
@@ -248,9 +300,9 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:h-[calc(100vh-116px)] lg:min-h-[620px]">
         {sidebarOpen && (
-          <aside className="lg:col-span-3 lg:sticky lg:top-[224px] lg:max-h-[calc(100vh-240px)] lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+          <aside className="lg:col-span-3 min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
               <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-indigo-600 hover:underline">Reset All</button>
@@ -362,7 +414,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           </aside>
         )}
 
-        <div className={(sidebarOpen ? "lg:col-span-4" : "lg:col-span-5") + " rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden"}>
+        <div className={(sidebarOpen ? "lg:col-span-4" : "lg:col-span-5") + " min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs max-lg:overflow-hidden"}>
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
             <span className="font-semibold text-slate-700">Showing <span className="font-mono font-bold text-slate-900">{visibleItems.length}</span> of <span className="font-mono font-bold text-slate-900">{sortedItems.length.toLocaleString()}</span></span>
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-600">Verified Queue</span>
@@ -418,7 +470,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           )}
         </div>
 
-        <div className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " hidden lg:block lg:sticky lg:top-[224px] lg:max-h-[calc(100vh-240px)] lg:overflow-y-auto"}>
+        <div ref={detailPaneRef} className={(sidebarOpen ? "lg:col-span-5" : "lg:col-span-7") + " hidden lg:block min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl"}>
           {currentDetail ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
               <div className="flex flex-col gap-4 border-b border-slate-200 pb-5">
@@ -426,10 +478,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-bold text-indigo-700">{currentDetail.job.company}</span>
                     {currentDetail.fit.isFortune500 && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">Fortune 500</span>}
-                    {currentDetail.job.is_active === false && <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">Expired</span>}
+                    {effectiveClosed && <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">Expired</span>}
                     <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
                     <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveJobType(currentDetail.job) === "Not Specified" ? (/intern/i.test(currentDetail.job.title || "") ? "Internship" : /contract/i.test(currentDetail.job.title || "") ? "Contract" : "Full-time") : resolveJobType(currentDetail.job)}</span>
-                    {currentDetail.fit.workStatus === "GC_OR_CITIZEN_REQ" && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{currentDetail.fit.workStatusText}</span>}
+                    {isCitizenOrRestricted && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{effectiveSponsorship}</span>}
                     {formatReqBadge(currentDetail.job.req_id) && <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">{formatReqBadge(currentDetail.job.req_id)}</span>}
                   </div>
                   <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">{currentDetail.job.title}</h2>
@@ -441,7 +493,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 </div>
 
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                  {currentDetail.job.is_active === false ? (
+                  {effectiveClosed ? (
                     <>
                       <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
                         Expired Role &middot; View Alternatives &rarr;
@@ -467,7 +519,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 </div>
               </div>
 
-              {currentDetail.job.is_active === false && (
+              {effectiveClosed && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-amber-950">This role is expired — open roles matching your queue:</span>
@@ -493,13 +545,13 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
                 <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Compensation</span><span className="mt-0.5 block font-mono font-bold text-emerald-700">{resolvedSalary}</span></div>
                 <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Verification</span><span className="mt-0.5 block font-semibold text-slate-800">{cleanDisplayDate(currentDetail.fit.dates.verifiedDate)}</span></div>
-                <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Authorization</span><span className="mt-0.5 block font-semibold text-slate-800">{currentDetail.fit.workStatusText || "Standard Eligibility"}</span></div>
+                <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Authorization</span><span className={isCitizenOrRestricted ? "mt-0.5 block font-bold text-amber-800" : "mt-0.5 block font-semibold text-slate-800"}>{effectiveSponsorship}</span></div>
               </div>
 
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
                   <span>Full Requisition Description</span>
-                  {hydratingJobId === currentDetail.job.id && <span className="text-[11px] font-semibold text-indigo-600 normal-case animate-pulse">Fetching live ATS description...</span>}
+                  {isHydratingNow && <span className="text-[11px] font-semibold text-indigo-600 normal-case animate-pulse">Fetching live ATS description...</span>}
                 </div>
                 {resolvedDescription.length > 40 ? (
                   <FormattedJobDescription text={resolvedDescription} />
@@ -602,7 +654,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               </div>
               <div>
                 <span className="block text-[10px] font-bold uppercase text-slate-400">Authorization</span>
-                <span className="font-semibold text-slate-800">{currentDetail.fit.workStatusText || "Standard"}</span>
+                <span className={isCitizenOrRestricted ? "font-bold text-amber-800" : "font-semibold text-slate-800"}>{effectiveSponsorship}</span>
               </div>
             </div>
 
@@ -611,7 +663,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 <FormattedJobDescription text={resolvedDescription} />
               ) : (
                 <p className="text-xs text-slate-500">
-                  {hydratingJobId === currentDetail.job.id
+                  {isHydratingNow
                     ? "Loading full requisition details..."
                     : "Verified open requisition. Tap Apply Now below to view full posting on employer ATS."}
                 </p>

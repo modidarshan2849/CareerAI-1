@@ -1,7 +1,9 @@
 import { repairSalaryRange } from "./jobHygiene";
 import { createClient } from "@supabase/supabase-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { readJobsFailoverSnapshot, writeJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
+import { readJobsFailoverSnapshot, writeJobsFailoverSnapshot, markJobsInactiveInFailoverKv } from "@/lib/jobsFailoverLane";
+import { fetchAtsPostingDetails } from "@/lib/atsDetailFetcher";
+import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 import { sanitizeAndValidateJob, isInvalidOrMismatchedJobUrl, detectJobCountry, applyCurrencyForCountry } from "@/lib/jobHygiene";
 import { isValidJobMetadata, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
@@ -232,6 +234,7 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
       .order("last_verified_at", { ascending: true, nullsFirst: true })
       .limit(10);
 
+    const passAClosedIds: Array<string | number> = [];
     for (const row of activeSample || []) {
       checkedCount += 1;
       const cleaned = sanitizeAndValidateJob(row);
@@ -253,7 +256,11 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
           .update({ is_active: false, last_verified_at: nowIso })
           .eq("id", row.id);
         hygieneBlocked += 1;
-        if (row.slug) expiredUrls.push(`${siteBase}/jobs/${row.slug}`);
+        if (row.id !== undefined && row.id !== null) passAClosedIds.push(row.id);
+        if (row.slug) {
+          const cc = String((row as any).country_code || "").toUpperCase();
+          expiredUrls.push(`${siteBase}${cc === "GB" || cc === "UK" ? "/uk/jobs/" : "/jobs/"}${row.slug}`);
+        }
       } else {
         const country = detectJobCountry(cleaned.location, row.country_code);
         const healedSalary = repairSalaryRange(cleaned.salary_range, row.description);
@@ -438,37 +445,81 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
         if (dbActiveCount > 0) {
           parityPct = Number(((relAudit.snapshotRowCount / dbActiveCount) * 100).toFixed(2));
         }
-        const usParity = (usDb || 0) > 20 ? ((relAudit.snapshotByCountry.US || 0) / Number(usDb)) * 100 : 100;
-        const gbParity = (gbDb || 0) > 20 ? ((relAudit.snapshotByCountry.GB || 0) / Number(gbDb)) * 100 : 100;
-        const parityHealthy = parityPct >= PARITY_THRESHOLD_PCT && usParity >= PARITY_THRESHOLD_PCT && gbParity >= PARITY_THRESHOLD_PCT && !relAudit.needsSnapshotRefresh;
+        const MAX_PARITY_PCT = 105;
+        const inParityBand = (pct: number) => pct >= PARITY_THRESHOLD_PCT && pct <= MAX_PARITY_PCT;
+        let usParity = (usDb || 0) > 20 ? ((relAudit.snapshotByCountry.US || 0) / Number(usDb)) * 100 : 100;
+        let gbParity = (gbDb || 0) > 20 ? ((relAudit.snapshotByCountry.GB || 0) / Number(gbDb)) * 100 : 100;
+        let tailStaleCount = 0;
+        let tailCheckedCount = 0;
+        try {
+          const kvSnap = await readJobsFailoverSnapshot(kvBinding);
+          const tailRows = Array.isArray(kvSnap?.jobs) ? kvSnap.jobs.slice(-100) : [];
+          const tailIds = tailRows.map((r: any) => String(r?.id ?? "")).filter(Boolean);
+          if (tailIds.length > 0) {
+            const { data: tailDb } = await admin
+              .from("verified_jobs")
+              .select("id, is_active")
+              .in("id", tailIds);
+            if (Array.isArray(tailDb)) {
+              tailCheckedCount = tailIds.length;
+              const activeSet = new Set(tailDb.filter((r: any) => r?.is_active !== false).map((r: any) => String(r.id)));
+              tailStaleCount = tailIds.filter((id) => !activeSet.has(id)).length;
+            }
+          }
+        } catch {}
+        const parityHealthy =
+          inParityBand(parityPct) &&
+          inParityBand(usParity) &&
+          inParityBand(gbParity) &&
+          tailStaleCount < 3 &&
+          !relAudit.needsSnapshotRefresh;
 
         if (!parityHealthy && kvBinding && typeof kvBinding.get === "function") {
           const lastRebuildRaw = await kvBinding.get("ops:autoheal:last_snapshot_rebuild").catch(() => null);
           const lastRebuildMs = lastRebuildRaw ? Number(lastRebuildRaw) : 0;
           const cooldownElapsed = Date.now() - lastRebuildMs > 15 * 60 * 1000;
           if (cooldownElapsed) {
-            const { data: freshRows } = await admin
-              .from("verified_jobs")
-              .select("*")
-              .eq("is_active", true)
-              .order("first_seen_at", { ascending: false, nullsFirst: false })
-              .limit(15000);
-            if (Array.isArray(freshRows) && freshRows.length > 0) {
-              await writeJobsFailoverSnapshot(freshRows as Array<Record<string, unknown>>, kvBinding);
-              await kvBinding.put("ops:autoheal:last_snapshot_rebuild", String(Date.now()), { expirationTtl: 3600 }).catch(() => {});
-              snapshotAutoHealed = true;
-              relAudit = await auditReliabilityAndSnapshotState(kvBinding);
-              parityPct = dbActiveCount > 0 ? Number(((relAudit.snapshotRowCount / dbActiveCount) * 100).toFixed(2)) : 100;
+            const REBUILD_COLS = "id,req_id,title,company,location,url,is_remote,work_mode,sponsorship_status,salary_range,source,is_active,first_seen_at,country_code,state,job_type,country";
+            const rebuiltRows: Array<Record<string, unknown>> = [];
+            for (let off = 0; off < 20000; off += 1000) {
+              const { data: pageRows, error: pageErr } = await admin
+                .from("verified_jobs")
+                .select(REBUILD_COLS)
+                .eq("is_active", true)
+                .order("first_seen_at", { ascending: false, nullsFirst: false })
+                .order("id", { ascending: true })
+                .range(off, off + 999);
+              if (pageErr || !Array.isArray(pageRows) || pageRows.length === 0) break;
+              rebuiltRows.push(...(pageRows as Array<Record<string, unknown>>));
+              if (pageRows.length < 1000) break;
+            }
+            if (rebuiltRows.length > 0) {
+              const writtenShards = await writeJobsFailoverSnapshot(rebuiltRows, kvBinding);
+              if (writtenShards > 0) {
+                await kvBinding.put("ops:autoheal:last_snapshot_rebuild", String(Date.now()), { expirationTtl: 3600 }).catch(() => {});
+                snapshotAutoHealed = true;
+                tailStaleCount = 0;
+                relAudit = await auditReliabilityAndSnapshotState(kvBinding);
+                parityPct = dbActiveCount > 0 ? Number(((relAudit.snapshotRowCount / dbActiveCount) * 100).toFixed(2)) : 100;
+                usParity = (usDb || 0) > 20 ? ((relAudit.snapshotByCountry.US || 0) / Number(usDb)) * 100 : 100;
+                gbParity = (gbDb || 0) > 20 ? ((relAudit.snapshotByCountry.GB || 0) / Number(gbDb)) * 100 : 100;
+              }
             }
           }
         }
 
+        const parityGateHealthy =
+          inParityBand(parityPct) &&
+          inParityBand(usParity) &&
+          inParityBand(gbParity) &&
+          tailStaleCount < 3 &&
+          !relAudit.needsSnapshotRefresh;
         await recordGateTransitions(admin, [
           {
             gate: "DB_TO_UI_CATALOG_PARITY",
-            name: "DB-to-KV Catalog & Preference-Slice Parity (>= 90%)",
-            healthy: parityPct >= PARITY_THRESHOLD_PCT && !relAudit.needsSnapshotRefresh,
-            status: `parity=${parityPct}% (kv=${relAudit.snapshotRowCount}/db=${dbActiveCount}, US=${relAudit.snapshotByCountry.US}, GB=${relAudit.snapshotByCountry.GB}, healed=${snapshotAutoHealed})`,
+            name: "DB-to-KV Catalog & US/UK Expiry Parity (90%-105%, <3% tail stale)",
+            healthy: parityGateHealthy,
+            status: `parity=${parityPct}% (kv=${relAudit.snapshotRowCount}/db=${dbActiveCount}, US=${usParity.toFixed(1)}%, GB=${gbParity.toFixed(1)}%, tailStale=${tailStaleCount}/${tailCheckedCount}, healed=${snapshotAutoHealed})`,
           },
         ]);
       } catch {}
@@ -482,6 +533,103 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
           status: (relAudit?.reliabilityOk && !relAudit?.needsSnapshotRefresh) ? "OK" : `accuracy=${relAudit?.accuracyPct ?? "n/a"}%, rows=${snapshotRowCount}`,
         },
       ]);
+
+      // Pass C: Auto-heal placeholder descriptions & reclassify unflagged US Citizen/Clearance roles
+      try {
+        const descClosedIds: Array<string | number> = [...passAClosedIds];
+        let hydratedThisRun = 0;
+        let closedThisRun = 0;
+        let sponsorshipFixed = 0;
+        const phFilter = "description.is.null,description.eq.,description.ilike.*Visit the direct employer*,description.ilike.*opportunity with*";
+        const { count: remainingPhCount } = await admin
+          .from("verified_jobs")
+          .select("id", { count: "exact", head: true })
+          .eq("is_active", true)
+          .or(phFilter);
+        let placeholdersRemaining = Number(remainingPhCount || 0);
+
+        const lastDescHealRaw = kvBinding && typeof kvBinding.get === "function"
+          ? await kvBinding.get("ops:autoheal:last_desc_heal").catch(() => null)
+          : null;
+        const descCooldownOk = !lastDescHealRaw || Date.now() - Number(lastDescHealRaw) > 10 * 60 * 1000;
+
+        if (descCooldownOk && placeholdersRemaining > 0) {
+          const { data: phRows } = await admin
+            .from("verified_jobs")
+            .select("id, company, title, location, country_code, url, source, salary_range, work_mode, description")
+            .eq("is_active", true)
+            .or(phFilter)
+            .not("url", "ilike", "%linkedin.com%")
+            .order("first_seen_at", { ascending: false, nullsFirst: false })
+            .limit(40);
+          const orderedPh = [
+            ...(phRows || []).filter((r: any) => ["US", "GB", "UK"].includes(String(r.country_code || "").toUpperCase())),
+            ...(phRows || []).filter((r: any) => !["US", "GB", "UK"].includes(String(r.country_code || "").toUpperCase())),
+          ].slice(0, 12);
+          for (let i = 0; i < orderedPh.length; i += 4) {
+            await Promise.all(
+              orderedPh.slice(i, i + 4).map(async (item: any) => {
+                const ats = await fetchAtsPostingDetails(item.company || "", item.url || "");
+                if (ats.status === "CLOSED") {
+                  await admin.from("verified_jobs").update({ is_active: false, last_verified_at: new Date().toISOString() }).eq("id", item.id);
+                  descClosedIds.push(item.id);
+                  closedThisRun += 1;
+                } else if (ats.status === "OK" && !isPlaceholderDescription(ats.description)) {
+                  const cleaned = sanitizeAndValidateJob({ ...item, description: ats.description, salary_range: ats.salary_range || item.salary_range });
+                  const healedSal = repairSalaryRange(cleaned.salary_range, ats.description);
+                  const country = detectJobCountry(cleaned.location, item.country_code);
+                  const formattedSal = healedSal ? applyCurrencyForCountry(healedSal, country) : healedSal;
+                  await admin
+                    .from("verified_jobs")
+                    .update({
+                      description: ats.description,
+                      work_mode: cleaned.work_mode,
+                      job_type: cleaned.job_type,
+                      sponsorship_status: cleaned.sponsorship_status,
+                      last_verified_at: new Date().toISOString(),
+                      ...(formattedSal ? { salary_range: formattedSal } : {}),
+                    })
+                    .eq("id", item.id);
+                  hydratedThisRun += 1;
+                }
+              })
+            );
+          }
+          placeholdersRemaining = Math.max(0, placeholdersRemaining - hydratedThisRun - closedThisRun);
+          if (kvBinding && typeof kvBinding.put === "function") {
+            await kvBinding.put("ops:autoheal:last_desc_heal", String(Date.now()), { expirationTtl: 3600 }).catch(() => {});
+          }
+        }
+
+        // Also fix unflagged hydrated roles mentioning US Citizenship / Clearance / ITAR / No Sponsorship
+        const { data: unflaggedRows } = await admin
+          .from("verified_jobs")
+          .select("id, title, source, sponsorship_status, description")
+          .eq("is_active", true)
+          .or("sponsorship_status.is.null,sponsorship_status.eq.,sponsorship_status.ilike.*not specified*")
+          .or("description.ilike.*u.s. citizen*,description.ilike.*us citizen*,description.ilike.*citizenship*,description.ilike.*public trust*,description.ilike.*security clearance*,description.ilike.*itar*,description.ilike.*unable to sponsor*,description.ilike.*will not sponsor*,description.ilike.*does not sponsor*")
+          .limit(60);
+        for (const ur of unflaggedRows || []) {
+          const nextSp = sanitizeAndValidateJob({ ...ur, sponsorship_status: null }).sponsorship_status;
+          if (nextSp === "GC / Citizen Required") {
+            await admin.from("verified_jobs").update({ sponsorship_status: nextSp }).eq("id", ur.id);
+            sponsorshipFixed += 1;
+          }
+        }
+
+        if (descClosedIds.length > 0) {
+          await markJobsInactiveInFailoverKv(descClosedIds, kvBinding).catch(() => {});
+        }
+
+        await recordGateTransitions(admin, [
+          {
+            gate: "DESCRIPTION_AND_CITIZENSHIP_HYGIENE",
+            name: "Full ATS Descriptions & US Citizen/Clearance Classification",
+            healthy: placeholdersRemaining < 50,
+            status: `placeholders=${placeholdersRemaining}, hydrated=${hydratedThisRun}, closed=${closedThisRun}, sponsorshipFixed=${sponsorshipFixed}`,
+          },
+        ]);
+      } catch {}
     } catch {}
 
     return {

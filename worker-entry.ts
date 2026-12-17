@@ -152,7 +152,7 @@ export default {
       }
     };
 
-    const refreshFailoverSnapshotLane = async () => {
+    const refreshFailoverSnapshotLane = async (forceFull = false) => {
       // Refresh KV snapshot every 5m even when public Supabase reads are disabled (DISABLE_SUPABASE_READS=true)
       try {
         (globalThis as any).__env = { ...((globalThis as any).__env || {}), ...(env || {}) };
@@ -178,7 +178,7 @@ export default {
               console.error("[Cron Lane: Snapshot-Refresh]", badUrlMsg);
               return;
             }
-            const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc`;
+            const baseRest = `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=${encodeURIComponent(COMPACT_SNAPSHOT_COLS)}&is_active=eq.true&order=first_seen_at.desc,id.asc`;
             const headers = {
               apikey: sbKey,
               Authorization: `Bearer ${sbKey}`,
@@ -191,14 +191,14 @@ export default {
             const normalizeGeo = (row: any) => {
               const loc = String(row.location || "");
               const cc = String(row.country_code || "").toUpperCase();
-              if (cc !== "GB" && NON_US_LOC_RE.test(loc) && !US_LOC_RE.test(loc)) {
+              if (cc !== "GB" && cc !== "UK" && NON_US_LOC_RE.test(loc) && !US_LOC_RE.test(loc)) {
                 return { ...row, country_code: "INTL", industry: row.industry || classifyJobIndustry(row) };
               }
               return { ...row, industry: row.industry || classifyJobIndustry(row) };
             };
 
             const kvBinding = (env as any)?.JOBS_FAILOVER_KV || null;
-            const isFullRebuild = minute % 15 === 0;
+            const isFullRebuild = forceFull || minute % 15 === 0 || minute === 10 || minute === 40;
             const existingSnap = !isFullRebuild ? await readJobsFailoverSnapshot(kvBinding) : null;
             const existingRows = Array.isArray(existingSnap?.jobs) ? existingSnap!.jobs : [];
 
@@ -221,7 +221,21 @@ export default {
                 console.warn("[Cron Lane: Snapshot-Refresh] delta fetch empty/failed:", status, deltaErr, body.slice(0, 200));
                 return;
               }
-              combined = [...deltaRows, ...existingRows];
+              let inactiveIds = new Set<string>();
+              const inactiveRes = await fetch(
+                `${sbUrl.replace(/\/$/, "")}/rest/v1/verified_jobs?select=id&is_active=eq.false&order=last_verified_at.desc.nullslast&limit=500`,
+                { headers, signal: AbortSignal.timeout(10000) }
+              ).catch(() => null);
+              if (inactiveRes && inactiveRes.ok) {
+                const inactiveRows = await inactiveRes.json().catch(() => []);
+                if (Array.isArray(inactiveRows)) {
+                  inactiveIds = new Set(inactiveRows.map((r: any) => String(r?.id ?? "")).filter(Boolean));
+                }
+              }
+              const prunedExisting = existingRows.filter(
+                (r: any) => r && r.is_active !== false && !inactiveIds.has(String(r?.id ?? ""))
+              );
+              combined = [...deltaRows, ...prunedExisting];
             } else {
               // Every 15m (:00, :15, :30, :45) or cold start: full priority rebuild
               const analystFilter = encodeURIComponent("(title.ilike.*analyst*,title.ilike.*analytics*,title.ilike.*business intelligence*,title.ilike.*data engineer*,title.ilike.*snowflake*,title.ilike.*sql*,title.ilike.*dbt*,title.ilike.*etl*)");
@@ -269,7 +283,7 @@ export default {
           }
           const writtenShards = await writeJobsFailoverSnapshot(rows.slice(0, 20000), (env as any)?.JOBS_FAILOVER_KV || null);
           if (writtenShards > 0) trackKvPut("Snapshot-Refresh", writtenShards);
-          const modeLabel = minute % 15 === 0 ? "full-15m" : "delta-500";
+          const modeLabel = (forceFull || minute % 15 === 0 || minute === 10 || minute === 40) ? "full-rebuild" : "delta-500";
           console.log(`[Cron Lane: Snapshot-Refresh] synced ${Math.min(rows.length, 20000)} compact jobs to KV (mode=${modeLabel})`);
           await recordLaneHeartbeat("Snapshot-Refresh", "KV-Snapshot", `Every ${archConfig.snapshotIntervalMin}m`, 200, 0, `Synced ${Math.min(rows.length, 20000)} jobs (${modeLabel})`);
         }
@@ -328,6 +342,25 @@ export default {
           console.log("[Auto-Heal] Triggering overdue recovery run for Hygiene-Alerts lane...");
           await runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m (Overdue-Heal)`);
         }
+        const rawSnap = await kv.get("cron:lane:Snapshot-Refresh").catch(() => null);
+        const parsedSnap = rawSnap ? JSON.parse(rawSnap) : null;
+        const lastSnapMs = parsedSnap?.lastRunAt ? new Date(parsedSnap.lastRunAt).getTime() : 0;
+        const snapStepMs = Math.max(5, Math.round((archConfig.snapshotIntervalMin || 60) / 5) * 5) * 60_000;
+        const snapStuckDelta = String(parsedSnap?.detail || "").includes("delta-500") && Date.now() - lastSnapMs > 30 * 60_000;
+        if (!lastSnapMs || Date.now() - lastSnapMs > snapStepMs + 5 * 60_000 || snapStuckDelta) {
+          console.log("[Auto-Heal] Triggering full recovery rebuild for Snapshot-Refresh lane...");
+          await refreshFailoverSnapshotLane(true);
+        }
+        const rawHydrate = await kv.get("cron:lane:Hydrate-Descriptions").catch(() => null);
+        const parsedHydrate = rawHydrate ? JSON.parse(rawHydrate) : null;
+        const lastHydrateMs = parsedHydrate?.lastRunAt ? new Date(parsedHydrate.lastRunAt).getTime() : 0;
+        const hydrateStepMs = Math.max(5, Math.round((archConfig.hydrateIntervalMin || 60) / 5) * 5) * 60_000;
+        const remMatch = String(parsedHydrate?.detail || "").match(/"remainingPlaceholders"\s*:\s*(\d+)/);
+        const remBacklog = remMatch ? Number(remMatch[1]) : 0;
+        if (!lastHydrateMs || Date.now() - lastHydrateMs > hydrateStepMs + 5 * 60_000 || remBacklog > 0) {
+          console.log("[Auto-Heal] Triggering Hydrate-Descriptions catch-up batch...");
+          await runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions?limit=15", "POST", `Every ${archConfig.hydrateIntervalMin}m (Backlog-Heal)`);
+        }
       } catch {}
     };
 
@@ -343,7 +376,7 @@ export default {
     } else if (shouldRun(archConfig.autoHealIntervalMin, 15)) {
       lanes.push(runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m`));
     } else if (shouldRun(archConfig.hydrateIntervalMin, 20)) {
-      lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions", "POST", `Every ${archConfig.hydrateIntervalMin}m`));
+      lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions?limit=15", "POST", `Every ${archConfig.hydrateIntervalMin}m`));
     } else if (shouldRun(archConfig.sweepIntervalMin, 25)) {
       lanes.push(runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m`));
     } else if (shouldRun(archConfig.hygieneIntervalMin, 55)) {

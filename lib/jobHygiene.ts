@@ -16,7 +16,13 @@ export interface RawJobInput {
 }
 
 export const GC_CITIZEN_STRICT_RX =
-  /\b(u\.?s\.?\s*citizen(s|ship)?\s*(only|required)|must\s+be\s+(a\s+)?u\.?s\.?\s*citizen|green\s*card\s*(only|required|holder)|permanent\s+resident\s*(only|required)|lawful\s+permanent\s+resident|no\s+(visa\s+)?sponsorship|will\s+not\s+sponsor|unable\s+to\s+sponsor|not\s+eligible\s+for\s+(visa\s+)?sponsorship|without\s+(current\s+or\s+future\s+)?(visa\s+)?sponsorship|security\s+clearance|ts\/sci|secret\s+clearance|top\s+secret|itar\s+restricted)\b/i;
+  /\b(u\.?s\.?\s*citizen(?:s|ship)?\s*(?:is\s+|are\s+)?(?:only|required|mandatory)|united\s+states\s+citizen(?:s|ship)?\s*(?:is\s+|are\s+)?(?:only|required|mandatory)|must\s+be\s+(?:a\s+)?(?:u\.?s\.?|united\s+states)\s*citizen|must\s+(?:possess|hold|have)\s+(?:u\.?s\.?|united\s+states)\s*citizenship|only\s+(?:u\.?s\.?|united\s+states)\s*citizens|u\.?s\.?\s*person(?:s)?\s+(?:only|required|as\s+defined\s+by\s+(?:itar|ear|22\s*cfr))|green\s*card\s*(?:only|required|holder)|(?:lawful\s+)?permanent\s+resident(?:s)?\s*(?:is\s+)?(?:only|required)|(?:no|without|not\s+able\s+to|unable\s+to|cannot|can\s*not|will\s+not|does\s+not|do\s+not)\s+(?:offer\s+|provide\s+)?(?:current\s+or\s+future\s+)?(?:visa\s+|work\s+|h[- ]?1b\s+)?sponsor(?:ship)?|not\s+eligible\s+for\s+(?:visa\s+|work\s+)?sponsorship|without\s+(?:current\s+or\s+future\s+)?(?:visa\s+)?sponsorship|(?:active|current|must\s+obtain|ability\s+to\s+obtain|eligible\s+for|possession\s+of)\s+(?:a\s+|an\s+)?(?:u\.?s\.?\s*)?(?:security\s+clearance|public\s+trust|ts\/sci|top\s+secret|secret\s+clearance|secret\b(?!\s*(?:manager|management|key|vault|rotation)))|security\s+clearance\s*(?:is\s+)?(?:required|active|mandatory)|clearance\s+required|public\s+trust\s*(?:clearance|suitability|background)?|ts\/sci|secret\s+clearance|top\s+secret\s*(?:clearance|sci)?|itar\s+(?:restricted|compliance|compliant|controlled|regulations|export)|export\s+control(?:led|s)?\s+under\s+(?:itar|ear)|air\s+force\s+civilian)\b/i;
+
+const EEO_AND_NEGATED_CLEARANCE_RX =
+  /(?:without\s+regard\s+to|regardless\s+of)\s+[^.\n]{0,240}|(?:no|not|without)\s+(?:a\s+)?(?:u\.?s\.?\s*)?(?:security\s+)?clearance(?:\s+is)?\s+required|security\s+clearance\s+is\s+not\s+required|does\s+not\s+require\s+(?:a\s+)?(?:u\.?s\.?\s*)?(?:security\s+)?clearance/gi;
+
+const SPONSORSHIP_FRIENDLY_RX =
+  /\b(visa\s+sponsorship\s+(?:is\s+)?available|will\s+sponsor\s+(?:h[- ]?1b|visas?)|h[- ]?1b\s+sponsorship\s+(?:is\s+)?available|relocation\s+support\s+and\s+visa\s+sponsorship|sponsorship\s+friendly)\b/i;
 
 export function normalizeJobTitle(raw?: string | null): string {
   if (!raw || typeof raw !== "string") return "";
@@ -176,14 +182,17 @@ export function inferSponsorshipStatus(
   source?: string | null
 ): string {
   const cur = (currentStatus || "").trim();
-  const combined = `${title || ""} ${cur} ${description || ""} ${source || ""}`;
+  const sanitizedText = `${title || ""} ${cur} ${description || ""} ${source || ""}`.replace(EEO_AND_NEGATED_CLEARANCE_RX, " ");
 
   if (
     /usajobs|federal/i.test(source || "") ||
     /us\s*citizen|gc\s*\/\s*citizen|no\s*sponsorship|green\s*card/i.test(cur) ||
-    GC_CITIZEN_STRICT_RX.test(combined)
+    GC_CITIZEN_STRICT_RX.test(sanitizedText)
   ) {
     return "GC / Citizen Required";
+  }
+  if (/sponsorship\s+friendly/i.test(cur) || SPONSORSHIP_FRIENDLY_RX.test(sanitizedText)) {
+    return "Sponsorship Friendly";
   }
   return "Not Specified";
 }

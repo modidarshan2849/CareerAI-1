@@ -102,28 +102,35 @@ async function executeVerifiedGet(req: NextRequest) {
     if (snapFirst && snapFirst.jobs.length > 0) {
       const filteredSnap = snapFirst.jobs.filter((row: any) => {
         if (!row || typeof row !== "object") return false;
+        if (!includeExpired && row.is_active === false) return false;
         if (countryFilter === "UK" || countryFilter === "GB") {
-          const cc = String(row.country_code || row.country || "").toUpperCase();
+          const cc = String(row.country_code || row.country || "").trim().toUpperCase();
           const loc = String(row.location || "").toLowerCase();
-          if (cc !== "GB" && cc !== "UK" && !/\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc)) return false;
+          if (cc === "GB" || cc === "UK") {
+            // confirmed UK
+          } else if (cc === "" || cc === "GL") {
+            const isUkLoc = /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc) && !/,\s*(al|ct|oh|ky|va|on|ca|canada)\b/i.test(loc);
+            if (!isUkLoc) return false;
+          } else {
+            return false;
+          }
         } else if (countryFilter === "US") {
-    // Strict US filter removes international boards (e.g. Roma, Abu Dhabi, UK)
-
-          const cc = String(row.country_code || row.country || "").toUpperCase();
-          if (cc === "GB" || cc === "UK") return false;
+          // Strict US filter removes international boards (e.g. Roma, Abu Dhabi, UK)
+          const cc = String(row.country_code || row.country || "").trim().toUpperCase();
+          if (cc === "GB" || cc === "UK" || cc === "INTL") return false;
         }
         if (industryFilter !== "ALL" && row.industry !== industryFilter) return false;
         return true;
       });
-      const strictSnap = (new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? filteredSnap.filter(isStrictUsMatch) : filteredSnap;
+      const strictSnap = countryFilter === "US" ? filteredSnap.filter(isStrictUsMatch) : filteredSnap;
       const slicedSnap = strictSnap.slice(from, from + limitParam);
       return NextResponse.json(slicedSnap, {
         headers: {
           "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
-        "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
           "x-careerai-failover-lane": `${snapFirst.lane}-primary`,
           "x-careerai-supabase-lane": laneMode,
-          "x-careerai-total": String(filteredSnap.length),
+          "x-careerai-total": String(strictSnap.length),
         },
       });
     }
@@ -168,26 +175,33 @@ async function executeVerifiedGet(req: NextRequest) {
     if (fallbackSnap && Array.isArray(fallbackSnap.jobs) && fallbackSnap.jobs.length > 0) {
       const filteredFallback = fallbackSnap.jobs.filter((row: any) => {
         if (!row || typeof row !== "object") return false;
+        if (!includeExpired && row.is_active === false) return false;
         if (countryFilter === "UK" || countryFilter === "GB") {
-          const cc = String(row.country_code || row.country || "").toUpperCase();
+          const cc = String(row.country_code || row.country || "").trim().toUpperCase();
           const loc = String(row.location || "").toLowerCase();
-          const isUkLoc = loc.includes("united kingdom") || loc.includes("london") || loc.includes("england") || loc.includes("scotland") || loc.includes("wales") || loc.includes("manchester") || loc.includes("birmingham") || loc.includes("edinburgh") || loc.includes("glasgow") || loc.includes("bristol") || loc.includes("leeds");
-          if (cc !== "GB" && cc !== "UK" && !isUkLoc) return false;
+          if (cc === "GB" || cc === "UK") {
+            // confirmed UK
+          } else if (cc === "" || cc === "GL") {
+            const isUkLoc = /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc) && !/,\s*(al|ct|oh|ky|va|on|ca|canada)\b/i.test(loc);
+            if (!isUkLoc) return false;
+          } else {
+            return false;
+          }
         } else if (countryFilter === "US") {
-          const cc = String(row.country_code || row.country || "").toUpperCase();
-          if (cc === "GB" || cc === "UK") return false;
+          const cc = String(row.country_code || row.country || "").trim().toUpperCase();
+          if (cc === "GB" || cc === "UK" || cc === "INTL") return false;
         }
         if (industryFilter !== "ALL" && row.industry !== industryFilter) return false;
         return true;
       });
-      const strictFallback = (new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? filteredFallback.filter(isStrictUsMatch) : filteredFallback;
+      const strictFallback = countryFilter === "US" ? filteredFallback.filter(isStrictUsMatch) : filteredFallback;
       const slicedFallback = strictFallback.slice(from, from + limitParam);
       return NextResponse.json(slicedFallback, {
         headers: {
           "Cache-Control": "public, s-maxage=60, stale-while-revalidate=180",
           "x-careerai-failover-lane": String(fallbackSnap.lane || "kv") + "-error-fallback",
           "x-careerai-supabase-lane": laneMode,
-          "x-careerai-total": String(filteredFallback.length),
+          "x-careerai-total": String(strictFallback.length),
         },
       });
     }
@@ -200,14 +214,19 @@ async function executeVerifiedGet(req: NextRequest) {
   }));
   const scoped = deduped.filter((row: any) => {
     if (countryFilter === "GB" || countryFilter === "UK") {
-      const cc = String(row.country_code || row.country || "").toUpperCase();
+      const cc = String(row.country_code || row.country || "").trim().toUpperCase();
       const loc = String(row.location || "").toLowerCase();
-      if (cc !== "GB" && cc !== "UK" && !/\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc)) {
+      if (cc === "GB" || cc === "UK") {
+        // confirmed UK
+      } else if (cc === "" || cc === "GL") {
+        const isUkLoc = /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc) && !/,\s*(al|ct|oh|ky|va|on|ca|canada)\b/i.test(loc);
+        if (!isUkLoc) return false;
+      } else {
         return false;
       }
     } else if (countryFilter === "US") {
-      const cc = String(row.country_code || row.country || "").toUpperCase();
-      if (cc === "GB" || cc === "UK") return false;
+      const cc = String(row.country_code || row.country || "").trim().toUpperCase();
+      if (cc === "GB" || cc === "UK" || cc === "INTL") return false;
     }
     if (industryFilter !== "ALL" && row.industry !== industryFilter) {
       return false;
@@ -215,8 +234,11 @@ async function executeVerifiedGet(req: NextRequest) {
     return true;
   });
   const safeRows = Array.isArray(scoped) ? scoped.filter((r) => r && typeof r === "object") : [];
-  if (safeRows.length > 0 && pageParam === 0 && !expiredOnly) {
-    await writeJobsFailoverSnapshot(safeRows as Array<Record<string, unknown>>).catch(() => {});
+  if (safeRows.length >= 500 && pageParam === 0 && !expiredOnly && !includeExpired && !countryFilter && industryFilter === "ALL") {
+    const existingSnap = await readJobsFailoverSnapshot().catch(() => null);
+    if (!existingSnap || existingSnap.jobs.length <= safeRows.length) {
+      await writeJobsFailoverSnapshot(safeRows as Array<Record<string, unknown>>).catch(() => {});
+    }
   }
   return NextResponse.json(safeRows, {
     headers: {
@@ -232,14 +254,31 @@ async function executeVerifiedGet(req: NextRequest) {
       const pageParam = Math.max(0, Number(req.nextUrl.searchParams.get("page") || "0") || 0);
       const limitParam = Math.min(10000, Math.max(25, Number(req.nextUrl.searchParams.get("limit") || "250") || 250));
       const from = pageParam * limitParam;
-      const strictJobs = (new URL(req.url).searchParams.get("country") || "").toUpperCase() === "US" ? snap.jobs.filter(isStrictUsMatch) : snap.jobs;
+      const reqUrl = new URL(req.url);
+      const reqIncludeExpired = reqUrl.searchParams.get("includeExpired") === "1";
+      const reqCountry = (reqUrl.searchParams.get("country") || "").trim().toUpperCase();
+      const activeOnly = snap.jobs.filter((row: any) => row && typeof row === "object" && (reqIncludeExpired || row.is_active !== false));
+      const strictJobs = reqCountry === "UK" || reqCountry === "GB"
+        ? activeOnly.filter((row: any) => {
+            const cc = String(row.country_code || row.country || "").trim().toUpperCase();
+            if (cc === "GB" || cc === "UK") return true;
+            if (cc !== "" && cc !== "GL") return false;
+            const loc = String(row.location || "").toLowerCase();
+            return /\b(united kingdom|\buk\b|london|england|scotland|wales|manchester|birmingham|edinburgh|glasgow|bristol|leeds)\b/i.test(loc) && !/,\s*(al|ct|oh|ky|va|on|ca|canada)\b/i.test(loc);
+          })
+        : reqCountry === "US"
+          ? activeOnly.filter((row: any) => {
+              const cc = String(row.country_code || row.country || "").trim().toUpperCase();
+              return cc !== "GB" && cc !== "UK" && cc !== "INTL" && isStrictUsMatch(row);
+            })
+          : activeOnly;
       const sliced = strictJobs.slice(from, from + limitParam);
       return NextResponse.json(sliced, {
         headers: {
           "Cache-Control": "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
-        "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
           "x-careerai-failover-lane": String(snap.lane || "kv") + "-guard-fallback",
-          "x-careerai-total": String(snap.jobs.length),
+          "x-careerai-total": String(strictJobs.length),
         },
       });
     }

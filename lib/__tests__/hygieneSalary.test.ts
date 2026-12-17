@@ -329,3 +329,138 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert.ok(vCode.includes("STRICT_NON_US_LOC_RX"), "api/jobs/verified/route.ts must enforce strict US location filtering");
   console.log("US_UK_INTERLEAVE_AND_STRICT_US_LOCK: PASS");
 }
+
+// Automated regression lock: US/UK KV snapshot sync, shard pruning, inactive tombstones & auto-heal parity band
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const laneCode = fs.readFileSync("lib/jobsFailoverLane.ts", "utf8");
+  const workerCode = fs.readFileSync("worker-entry.ts", "utf8");
+  const verifiedCode = fs.readFileSync("app/api/jobs/verified/route.ts", "utf8");
+  const sweepCode = fs.readFileSync("app/api/jobs/sweep-active/route.ts", "utf8");
+  const healCode = fs.readFileSync("lib/autoHealEngine.ts", "utf8");
+
+  assert(
+    laneCode.includes("KV_INACTIVE_IDS_KEY") &&
+      laneCode.includes("markJobsInactiveInFailoverKv") &&
+      laneCode.includes("unmarkJobsInactiveInFailoverKv") &&
+      laneCode.includes(".delete(") &&
+      laneCode.includes("row.is_active === false") &&
+      laneCode.includes("compactSnapshotJobRow(row)"),
+    "jobsFailoverLane must manage tombstones, delete orphaned shards, compact writes, and filter inactive rows"
+  );
+  assert(
+    workerCode.includes("minute === 10 || minute === 40") &&
+      workerCode.includes("order=first_seen_at.desc,id.asc") &&
+      workerCode.includes("is_active=eq.false") &&
+      workerCode.includes('cc !== "UK"') &&
+      workerCode.includes("Snapshot-Refresh") &&
+      workerCode.includes("refreshFailoverSnapshotLane(true)"),
+    "worker-entry must full-rebuild at :10/:40 with deterministic order, prune inactive rows in delta, protect UK geo, and auto-recover Snapshot-Refresh"
+  );
+  assert(
+    verifiedCode.includes("String(strictSnap.length)") &&
+      verifiedCode.includes("String(strictFallback.length)") &&
+      verifiedCode.includes("String(strictJobs.length)") &&
+      verifiedCode.includes("row.is_active === false") &&
+      verifiedCode.includes('!countryFilter && industryFilter === "ALL"'),
+    "verified API must return accurate strict US/UK totals, hide inactive rows, and guard global snapshot writes"
+  );
+  assert(
+    sweepCode.includes("markJobsInactiveInFailoverKv") &&
+      sweepCode.includes("unmarkJobsInactiveInFailoverKv"),
+    "sweep-active must sync expired and reactivated IDs into KV immediately"
+  );
+  assert(
+    healCode.includes("MAX_PARITY_PCT") &&
+      healCode.includes("tailStaleCount") &&
+      healCode.includes('.order("id", { ascending: true })') &&
+      healCode.includes("writtenShards > 0"),
+    "autoHealEngine must enforce upper parity bound, check KV tail staleness, and paginate full rebuilds"
+  );
+  console.log("US_UK_KV_SYNC_AND_AUTOHEAL_PARITY_LOCK: PASS");
+})();
+
+// Automated regression lock: Split-pane layout sync, generic ATS hydration, EEO-safe US citizen/clearance detection & auto-heal
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const { inferSponsorshipStatus } = require("../jobHygiene");
+
+  // Runtime checks: catch real restrictions & reject EEO / tech false positives
+  assert.strictEqual(
+    inferSponsorshipStatus(null, "Data Engineer", "U.S. Citizenship is required. Current possession of a U.S. security clearance.", "ATS Portfolio (greenhouse)"),
+    "GC / Citizen Required"
+  );
+  assert.strictEqual(
+    inferSponsorshipStatus(null, "Senior AWS DevOps Engineer", "Clearance Required Ability to Obtain Public Trust. US Citizenship is required.", "LinkedIn Direct ATS"),
+    "GC / Citizen Required"
+  );
+  assert.strictEqual(
+    inferSponsorshipStatus(null, "Software Engineer", "We are unable to sponsor work visas at this time.", "Greenhouse Direct"),
+    "GC / Citizen Required"
+  );
+  assert.strictEqual(
+    inferSponsorshipStatus(null, "Sr. Consultant", "Equal opportunity employer without regard to race, national origin, age, citizenship, marital status, or veteran status.", "ATS Portfolio (S&P Global)"),
+    "Not Specified"
+  );
+  assert.strictEqual(
+    inferSponsorshipStatus(null, "Open-Source Manager", "Experience with secrets management platforms (HashiCorp Vault, AWS Secrets Manager).", "ATS Portfolio (S&P Global)"),
+    "Not Specified"
+  );
+  assert.strictEqual(
+    inferSponsorshipStatus(null, "Analyst", "No security clearance required for this position.", "Greenhouse Direct"),
+    "Not Specified"
+  );
+  assert.strictEqual(
+    inferSponsorshipStatus(null, "Staff Engineer", "Relocation support and visa sponsorship where applicable. Equal opportunity regardless of citizenship or age.", "ATS Portfolio (ashby)"),
+    "Sponsorship Friendly"
+  );
+
+  // Static architecture locks
+  const atsCode = fs.readFileSync("lib/atsDetailFetcher.ts", "utf8");
+  const hydrateCode = fs.readFileSync("app/api/jobs/hydrate-descriptions/route.ts", "utf8");
+  const splitCode = fs.readFileSync("components/SplitPaneCommandView.tsx", "utf8");
+  const applyCode = fs.readFileSync("app/apply/[id]/page.tsx", "utf8");
+  const healCode = fs.readFileSync("lib/autoHealEngine.ts", "utf8");
+  const workerCode = fs.readFileSync("worker-entry.ts", "utf8");
+
+  assert(
+    atsCode.includes("boards-api.greenhouse.io") &&
+      atsCode.includes("api.smartrecruiters.com") &&
+      atsCode.includes("api.lever.co") &&
+      atsCode.includes("decodeAtsHtml"),
+    "atsDetailFetcher must support generic Greenhouse, SmartRecruiters, and Lever APIs with double-escaped HTML decoding"
+  );
+  assert(
+    hydrateCode.includes("placeholderFilter") &&
+      !hydrateCode.includes(".limit(2000)") &&
+      hydrateCode.includes("allPlaceholders.length === 0") &&
+      hydrateCode.includes("markJobsInactiveInFailoverKv") &&
+      hydrateCode.includes("item.source"),
+    "hydrate-descriptions must filter placeholders directly in Supabase, keep short-circuit, preserve source, and tombstone closed IDs"
+  );
+  assert(
+    splitCode.includes("lg:h-[calc(100vh-116px)]") &&
+      splitCode.includes("detailPaneRef") &&
+      splitCode.includes("effectiveSponsorship") &&
+      splitCode.includes("/api/jobs/hydrate-descriptions"),
+    "SplitPaneCommandView must use viewport-locked independent scrolling, auto-hydrate on selection, and render citizenship status"
+  );
+  assert(
+    applyCode.includes("fetchAtsPostingDetails") &&
+      applyCode.includes("markJobsInactiveInFailoverKv"),
+    "apply/[id] must hydrate placeholder descriptions on demand and tombstone closed IDs"
+  );
+  assert(
+    healCode.includes("DESCRIPTION_AND_CITIZENSHIP_HYGIENE") &&
+      healCode.includes("fetchAtsPostingDetails"),
+    "autoHealEngine must monitor and self-heal placeholder descriptions and citizenship flags"
+  );
+  assert(
+    workerCode.includes("/api/jobs/hydrate-descriptions?limit=15") &&
+      workerCode.includes("remBacklog"),
+    "worker-entry must cap Free-Tier hydration batches to 15 and auto-recover placeholder backlogs"
+  );
+  console.log("DASHBOARD_PANE_HYDRATION_AND_CITIZENSHIP_LOCK: PASS");
+})();

@@ -2,6 +2,10 @@ import { resolveLocationSalary } from "@/lib/resolveLocationSalary";
 import type { Metadata } from "next";
 import { verifyLiveJobStatus } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
+import { fetchAtsPostingDetails } from "@/lib/atsDetailFetcher";
+import { inferJobType, inferSponsorshipStatus, normalizeWorkMode } from "@/lib/jobHygiene";
+import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
+import { markJobsInactiveInFailoverKv } from "@/lib/jobsFailoverLane";
 import React from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -29,6 +33,8 @@ interface VerifiedJobRow {
   first_seen_at?: string | null;
   view_count?: number | null;
   is_active?: boolean | null;
+  source?: string | null;
+  country_code?: string | null;
   skills_extracted?: string[] | null;
 }
 
@@ -295,29 +301,76 @@ export default async function ApplyPreCheckPage({
           }
         }
       } else if (job?.is_active !== false && job?.url) {
-        const liveCheck = await verifyLiveJobStatus(job.url);
-        if (liveCheck.status === "CLOSED") {
-          newlyExpired = true;
-          job.is_active = false;
+        const atsPatch: Record<string, any> = {};
+        if (isPlaceholderDescription(job.description)) {
+          const atsRes = await fetchAtsPostingDetails(job.company || "", job.url);
+          if (atsRes.status === "CLOSED") {
+            newlyExpired = true;
+            job.is_active = false;
+          } else if (atsRes.status === "OK" && !isPlaceholderDescription(atsRes.description)) {
+            job.description = atsRes.description;
+            atsPatch.description = atsRes.description;
+            if (atsRes.salary_range && (!job.salary_range || /not disclosed|not listed/i.test(job.salary_range))) {
+              job.salary_range = atsRes.salary_range;
+              atsPatch.salary_range = atsRes.salary_range;
+            }
+            const nextSponsor = inferSponsorshipStatus(null, job.title, atsRes.description, job.source);
+            const nextType = inferJobType(null, job.title, atsRes.description);
+            const nextMode = normalizeWorkMode(job.work_mode, job.title, job.location || atsRes.description.slice(0, 600));
+            job.sponsorship_status = nextSponsor;
+            job.job_type = nextType;
+            job.work_mode = nextMode;
+            atsPatch.sponsorship_status = nextSponsor;
+            atsPatch.job_type = nextType;
+            atsPatch.work_mode = nextMode;
+            atsPatch.last_verified_at = new Date().toISOString();
+          }
+        } else {
+          const checkedSponsor = inferSponsorshipStatus(job.sponsorship_status, job.title, job.description, job.source);
+          if (checkedSponsor !== job.sponsorship_status && checkedSponsor !== "Not Specified") {
+            job.sponsorship_status = checkedSponsor;
+            atsPatch.sponsorship_status = checkedSponsor;
+          }
+        }
+        if (!newlyExpired && !atsPatch.description) {
+          const liveCheck = await verifyLiveJobStatus(job.url);
+          if (liveCheck.status === "CLOSED") {
+            newlyExpired = true;
+            job.is_active = false;
+          }
+        }
+        if (newlyExpired) {
           const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
           await pingIndexNow([`${siteBase}/apply/${encodeURIComponent(job.id)}`]).catch(() => {});
+          await markJobsInactiveInFailoverKv([job.id]).catch(() => {});
         }
+        await fetch(
+          `${supabaseUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(job!.id)}`,
+          {
+            method: "PATCH",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              view_count: nextViews,
+              ...atsPatch,
+              ...(newlyExpired ? { is_active: false, last_verified_at: new Date().toISOString() } : {}),
+            }),
+          }
+        ).catch(() => {});
       }
-      await fetch(
-        `${supabaseUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(job!.id)}`,
-        {
-          method: "PATCH",
-          headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            view_count: nextViews,
-            ...(reactivated
-              ? { is_active: true, last_verified_at: new Date().toISOString() }
-              : newlyExpired
-              ? { is_active: false, last_verified_at: new Date().toISOString() }
-              : {}),
-          }),
-        }
-      ).catch(() => {});
+      if (reactivated) {
+        await fetch(
+          `${supabaseUrl}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(job!.id)}`,
+          {
+            method: "PATCH",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              view_count: nextViews,
+              is_active: true,
+              last_verified_at: new Date().toISOString(),
+            }),
+          }
+        ).catch(() => {});
+      }
       if (job) job.view_count = nextViews;
     }
 
@@ -495,7 +548,7 @@ export default async function ApplyPreCheckPage({
                 {displayJob.sponsorship_status && (
                   <>
                     <span className="text-slate-300">&bull;</span>
-                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800">
+                    <span className={/citizen|gc\s*\/\s*citizen|no\s*sponsorship|clearance/i.test(String(displayJob.sponsorship_status || "")) ? "rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900" : "rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800"}>
                       {displayJob.sponsorship_status}
                     </span>
                   </>

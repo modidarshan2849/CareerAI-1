@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLiveJobStatus } from "@/lib/jobValidator";
 import { pingIndexNow } from "@/lib/indexNow";
+import { markJobsInactiveInFailoverKv, unmarkJobsInactiveInFailoverKv } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +26,14 @@ async function runSweep(req: NextRequest) {
   let inactiveChecked = 0;
   let reactivatedCount = 0;
   const expiredUrls: string[] = [];
+  const newlyExpiredIds: Array<string | number> = [];
+  const reactivatedIds: Array<string | number> = [];
 
   try {
     // Pass A: Re-verify oldest-checked active jobs (only expire on confirmed CLOSED)
     const { data: activeRows } = await admin
       .from("verified_jobs")
-      .select("id, slug, url")
+      .select("id, slug, url, country_code")
       .eq("is_active", true)
       .order("last_verified_at", { ascending: true, nullsFirst: true })
       .limit(limitParam);
@@ -45,7 +48,12 @@ async function runSweep(req: NextRequest) {
           .update({ is_active: false, last_verified_at: nowIso })
           .eq("id", row.id);
         newlyExpired += 1;
-        if (row.slug) expiredUrls.push(`${siteUrl}/jobs/${row.slug}`);
+        if (row.id !== undefined && row.id !== null) newlyExpiredIds.push(row.id);
+        if (row.slug) {
+          const cc = String((row as any).country_code || "").toUpperCase();
+          const jobPath = cc === "GB" || cc === "UK" ? "/uk/jobs/" : "/jobs/";
+          expiredUrls.push(`${siteUrl}${jobPath}${row.slug}`);
+        }
       } else {
         await admin
           .from("verified_jobs")
@@ -72,6 +80,7 @@ async function runSweep(req: NextRequest) {
           .update({ is_active: true, last_verified_at: nowIso })
           .eq("id", row.id);
         reactivatedCount += 1;
+        if (row.id !== undefined && row.id !== null) reactivatedIds.push(row.id);
       } else {
         await admin
           .from("verified_jobs")
@@ -80,6 +89,12 @@ async function runSweep(req: NextRequest) {
       }
     }
 
+    if (newlyExpiredIds.length > 0) {
+      await markJobsInactiveInFailoverKv(newlyExpiredIds).catch(() => {});
+    }
+    if (reactivatedIds.length > 0) {
+      await unmarkJobsInactiveInFailoverKv(reactivatedIds).catch(() => {});
+    }
     if (expiredUrls.length > 0) {
       await pingIndexNow(expiredUrls).catch(() => {});
     }

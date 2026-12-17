@@ -1,147 +1,53 @@
 import { inferJobType, inferSponsorshipStatus, normalizeWorkMode } from "@/lib/jobHygiene";
-import { hydrateFromKnownApis } from "@/lib/hydrateJobDetails";
+import { fetchAtsPostingDetails, extractAtsSalaryRange } from "@/lib/atsDetailFetcher";
 import { isValidJobMetadata, resolveLinkedInRowToDirectAts, verifyLiveJobStatus } from "@/lib/jobValidator";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { extractSalaryRangeFromText, inspectAndFetchJobPosting, isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 import { CLOSED_POSTING_REGEX, ERROR_REDIRECT_URL_REGEX } from "@/lib/linkValidator";
+import { markJobsInactiveInFailoverKv } from "@/lib/jobsFailoverLane";
 
 export const dynamic = "force-dynamic";
 
-
+function isMissingSalary(val?: string | null): boolean {
+  const s = String(val || "").trim();
+  return !s || /^(salary not disclosed|not available|not specified|n\/a|none|salary not listed)$/i.test(s);
+}
 
 function extractHydrationSalary(text: string): string | null {
   if (!text) return null;
-  const cleaned = String(text)
-    .replace(/&mdash;|&#8212;|&#x2014;/gi, " — ")
-    .replace(/&ndash;|&#8211;|&#x2013;/gi, " – ")
-    .replace(/&amp;/gi, "&");
-  const base = extractSalaryRangeFromText(cleaned);
-  if (base) return base;
-
-  const flexCurrencyRe =
-    /(?:(USD|CAD|AUD|GBP|EUR)\s*)?([\$£€])\s*(\d{2,3}(?:,\d{3})+|\d{5,7})(?:\.\d{1,2})?\s*(?:[-–—]+|\bto\b|\s+and\s+)\s*(?:(USD|CAD|AUD|GBP|EUR)\s*)?([\$£€])?\s*(\d{2,3}(?:,\d{3})+|\d{5,7})(?:\.\d{1,2})?/i;
-  const m1 = cleaned.match(flexCurrencyRe);
-  if (m1) {
-    const code = (m1[1] || m1[4] || "").toUpperCase();
-    const sym = m1[2] || m1[5] || (code === "GBP" ? "£" : code === "EUR" ? "€" : "$");
-    const lo = parseInt(m1[3].replace(/,/g, ""), 10);
-    const hi = parseInt(m1[6].replace(/,/g, ""), 10);
-    if (lo >= 30000 && hi >= lo && hi <= 1500000) {
-      const prefix = code && code !== "USD" ? `${code} ` : "";
-      return `${prefix}${sym}${lo.toLocaleString("en-US")} - ${prefix}${sym}${hi.toLocaleString("en-US")}`;
-    }
-  }
-
-  const noSymbolPayRe =
-    /(?:pay\s+range|salary\s+range|base\s+salary|compensation|annual\s+salary)[^0-9]{0,45}(\d{2,3},\d{3}|\d{5,7})\s*(?:[-–—]+|\bto\b)\s*(\d{2,3},\d{3}|\d{5,7})/i;
-  const m2 = cleaned.match(noSymbolPayRe);
-  if (m2) {
-    const lo = parseInt(m2[1].replace(/,/g, ""), 10);
-    const hi = parseInt(m2[2].replace(/,/g, ""), 10);
-    if (lo >= 30000 && hi >= lo && hi <= 1500000) {
-      return `${lo.toLocaleString("en-US")} - ${hi.toLocaleString("en-US")}`;
-    }
-  }
-
-  return null;
-}
-
-
-async function fetchCustomAtsOrAmazon(company: string, url: string): Promise<{ description: string; salary_range: string | null } | null> {
-  const u = String(url || "").trim();
-  const ghJid = u.match(/[?&]gh_jid=(\d+)/i)?.[1] || u.match(/\/jobs?\/(\d{6,})(?:[/?#]|$)/i)?.[1];
-  const boardMap: Array<[string, string]> = [
-    ["careerpuck.com/job-board/lyft", "lyft"], ["lyft", "lyft"],
-    ["block.xyz", "block"], ["block", "block"], ["square", "block"],
-    ["upstart", "upstart"], ["datadog", "datadog"],
-    ["chime", "chime"], ["stripe", "stripe"], ["mongodb", "mongodb"],
-    ["sofi", "sofi"], ["asana", "asana"], ["brex", "brex"], ["samsara", "samsara"],
-  ];
-  const hay = `${company} ${u}`.toLowerCase();
-  const matchedBoard = boardMap.find(([needle]) => hay.includes(needle))?.[1];
-
-  if (matchedBoard && ghJid) {
-    try {
-      const res = await fetch(
-        `https://boards-api.greenhouse.io/v1/boards/${matchedBoard}/jobs/${ghJid}?pay_transparency=true`,
-        { signal: AbortSignal.timeout(6000) }
-      );
-      if (res.ok) {
-        const j = await res.json();
-        const desc = String(j?.content || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-        let sal: string | null = null;
-        if (Array.isArray(j?.pay_input_ranges) && j.pay_input_ranges[0]?.min_cents && j.pay_input_ranges[0]?.max_cents) {
-          const pr = j.pay_input_ranges[0];
-          const sym = pr.currency_type === "GBP" ? "£" : pr.currency_type === "EUR" ? "€" : "$";
-          sal = `${sym}${Math.round(pr.min_cents / 100).toLocaleString("en-US")} - ${sym}${Math.round(pr.max_cents / 100).toLocaleString("en-US")}`;
-        }
-        if (desc.length >= 160) {
-          return { description: desc.slice(0, 12000), salary_range: sal || extractHydrationSalary(desc) };
-        }
-      }
-    } catch {}
-  }
-
-  const amzMatch = u.match(/amazon\.jobs\/(?:en\/)?jobs\/(\d+)/i);
-  if (amzMatch) {
-    try {
-      const res = await fetch(`https://www.amazon.jobs/en/jobs/${amzMatch[1]}.json`, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) {
-        const j = await res.json();
-        const desc = `${j?.description || ""} ${j?.basic_qualifications || ""} ${j?.preferred_qualifications || ""}`
-          .replace(/<[^>]+>/g, " ")
-          .replace(/\s+/g, " ")
-          .trim();
-        if (desc.length >= 160) {
-          return { description: desc.slice(0, 12000), salary_range: extractHydrationSalary(desc) };
-        }
-      }
-    } catch {}
-  }
-
-  return null;
-}
-
-async function tryHydrateRowWithApi(supabase: any, job: any): Promise<boolean> {
-  if (!job?.id || !job?.url) return false;
-  const apiData = await hydrateFromKnownApis(job.url);
-  if (!apiData || !apiData.description || apiData.description.length < 220) return false;
-  const patch: Record<string, any> = { description: apiData.description };
-  if (apiData.salary_range && (!job.salary_range || /not disclosed/i.test(String(job.salary_range)))) {
-    patch.salary_range = apiData.salary_range;
-  }
-    const { error } = await supabase.from("verified_jobs").update(patch).eq("id", job.id);
-  return !error;
+  return extractSalaryRangeFromText(text) || extractAtsSalaryRange(text);
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const jobId = body?.id ? String(body.id).trim() : "";
-    const requestedIds: string[] = Array.isArray(body?.ids) ? body.ids.map((x: unknown) => String(x || "").trim()).filter(Boolean) : [];
+    const requestedIds: string[] = Array.isArray(body?.ids)
+      ? body.ids.map((x: unknown) => String(x || "").trim()).filter(Boolean)
+      : [];
     const forceClose = Boolean(body?.forceClose);
-    const batchLimit = Math.min(Math.max(Number(body?.limit) || 50, 1), 100);
+    const queryLimit = Number(req.nextUrl.searchParams.get("limit") || 0);
+    // Default 15 keeps Cloudflare Workers Free Tier safely under the 50-subrequest ceiling
+    const batchLimit = Math.min(Math.max(Number(body?.limit || queryLimit) || 15, 1), 100);
     const pruneStoredErrors = body?.pruneStoredErrors !== false;
 
     const supabase = createServiceClient();
 
-    // Single-job on-demand check & hydration
+    // Single-job on-demand check, hydration & sponsorship/salary enrichment
     if (jobId) {
       const { data: row, error } = await supabase
         .from("verified_jobs")
-        .select("id, company, title, url, source, description, salary_range")
+        .select("id, company, title, location, country_code, url, source, description, salary_range, sponsorship_status, job_type, work_mode, is_active")
         .eq("id", jobId)
         .maybeSingle();
 
-      if (forceClose && jobId) {
+      if (forceClose) {
         await supabase
           .from("verified_jobs")
           .update({ is_active: false, last_verified_at: new Date().toISOString() })
           .eq("id", jobId);
+        await markJobsInactiveInFailoverKv([jobId]).catch(() => {});
         return NextResponse.json({ ok: true, id: jobId, status: "CLOSED", closed: true, updated: true });
       }
       if (error || !row) {
@@ -154,10 +60,10 @@ export async function POST(req: NextRequest) {
           .from("verified_jobs")
           .update({ is_active: false, last_verified_at: new Date().toISOString() })
           .eq("id", row.id);
+        await markJobsInactiveInFailoverKv([row.id]).catch(() => {});
         return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
       }
 
-      // Always verify live URL liveness & upgrade LinkedIn external links to direct ATS URLs on selection
       let activeUrl = String(row.url || "").trim();
       let upgradedUrl: string | null = null;
       let upgradedSource: string | null = null;
@@ -173,6 +79,7 @@ export async function POST(req: NextRequest) {
             .from("verified_jobs")
             .update({ is_active: false, last_verified_at: new Date().toISOString() })
             .eq("id", row.id);
+          await markJobsInactiveInFailoverKv([row.id]).catch(() => {});
           return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
         }
         if (resolved.kind === "direct_ats" && resolved.directUrl) {
@@ -182,68 +89,112 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const liveCheck = await verifyLiveJobStatus(activeUrl);
-      if (liveCheck.status === "CLOSED") {
-        await supabase
-          .from("verified_jobs")
-          .update({ is_active: false, last_verified_at: new Date().toISOString() })
-          .eq("id", row.id);
-        return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
-      }
-
-      if (upgradedUrl) {
-        await supabase
-          .from("verified_jobs")
-          .update({
-            url: upgradedUrl,
-            ...(upgradedSource ? { source: upgradedSource } : {}),
-            last_verified_at: new Date().toISOString(),
-          })
-          .eq("id", row.id);
-      }
-
+      // Already hydrated: verify status and re-check salary/sponsorship without re-fetching ATS text
       if (!isPlaceholderDescription(row.description)) {
+        const liveCheck = await verifyLiveJobStatus(activeUrl);
+        if (liveCheck.status === "CLOSED") {
+          await supabase
+            .from("verified_jobs")
+            .update({ is_active: false, last_verified_at: new Date().toISOString() })
+            .eq("id", row.id);
+          await markJobsInactiveInFailoverKv([row.id]).catch(() => {});
+          return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
+        }
+        const patch: Record<string, any> = {};
+        if (upgradedUrl) patch.url = upgradedUrl;
+        if (upgradedSource) patch.source = upgradedSource;
+        const checkedSponsor = inferSponsorshipStatus(row.sponsorship_status, row.title, row.description, upgradedSource || row.source);
+        if (checkedSponsor !== row.sponsorship_status && checkedSponsor !== "Not Specified") {
+          patch.sponsorship_status = checkedSponsor;
+        }
+        if (isMissingSalary(row.salary_range)) {
+          const foundSal = extractHydrationSalary(String(row.description || ""));
+          if (foundSal) patch.salary_range = foundSal;
+        }
+        if (Object.keys(patch).length > 0) {
+          patch.last_verified_at = new Date().toISOString();
+          await supabase.from("verified_jobs").update(patch).eq("id", row.id);
+        }
         return NextResponse.json({
           ok: true,
           id: row.id,
           status: "OK",
           description: row.description,
+          salary_range: patch.salary_range || row.salary_range || null,
+          sponsorship_status: patch.sponsorship_status || row.sponsorship_status || "Not Specified",
+          job_type: row.job_type || null,
+          work_mode: row.work_mode || null,
           url: upgradedUrl || activeUrl,
           source: upgradedSource || row.source,
-          updated: Boolean(upgradedUrl),
+          updated: Object.keys(patch).length > 0,
         });
       }
 
-      const outcome = await inspectAndFetchJobPosting(row.url || "");
+      // Placeholder description: hit fast generic ATS JSON API first, then HTML extractor
+      const atsRes = await fetchAtsPostingDetails(row.company || "", activeUrl);
+      if (atsRes.status === "CLOSED") {
+        await supabase
+          .from("verified_jobs")
+          .update({ is_active: false, last_verified_at: new Date().toISOString() })
+          .eq("id", row.id);
+        await markJobsInactiveInFailoverKv([row.id]).catch(() => {});
+        return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
+      }
+
+      const outcome =
+        atsRes.status === "OK"
+          ? { status: "OK" as const, description: atsRes.description, salary_range: atsRes.salary_range }
+          : { ...(await inspectAndFetchJobPosting(activeUrl)), salary_range: null as string | null };
+
       if (outcome.status === "CLOSED") {
         await supabase
           .from("verified_jobs")
           .update({ is_active: false, last_verified_at: new Date().toISOString() })
           .eq("id", row.id);
+        await markJobsInactiveInFailoverKv([row.id]).catch(() => {});
         return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
       }
 
       if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
-        const isMissingSal = !row.salary_range || /^(salary not disclosed|not available|not specified|n\/a|none|salary not listed)$/i.test(String(row.salary_range).trim());
-        const extractedSalary = isMissingSal ? extractHydrationSalary(outcome.description) : null;
+        const extractedSalary = isMissingSalary(row.salary_range)
+          ? outcome.salary_range || extractHydrationSalary(outcome.description)
+          : null;
         const inferredType = inferJobType(null, row.title, outcome.description);
-        const inferredSponsor = inferSponsorshipStatus(null, row.title, outcome.description, row.source);
-        await supabase
-          .from("verified_jobs")
-          .update({
-            description: outcome.description,
-            job_type: inferredType,
-            sponsorship_status: inferredSponsor,
-            last_verified_at: new Date().toISOString(),
-            ...(extractedSalary ? { salary_range: extractedSalary } : {}),
-          })
-          .eq("id", row.id);
+        const inferredSponsor = inferSponsorshipStatus(null, row.title, outcome.description, upgradedSource || row.source);
+        const inferredMode = normalizeWorkMode(row.work_mode, row.title, row.location || outcome.description.slice(0, 600));
+        const validMeta = isValidJobMetadata({
+          title: row.title || "",
+          company: row.company || "",
+          url: activeUrl,
+          description: outcome.description,
+        });
+        const updatePayload: Record<string, any> = {
+          description: outcome.description,
+          job_type: inferredType,
+          sponsorship_status: inferredSponsor,
+          work_mode: inferredMode,
+          last_verified_at: new Date().toISOString(),
+          ...(upgradedUrl ? { url: upgradedUrl } : {}),
+          ...(upgradedSource ? { source: upgradedSource } : {}),
+          ...(extractedSalary ? { salary_range: extractedSalary } : {}),
+          ...(!validMeta ? { is_active: false } : {}),
+        };
+        await supabase.from("verified_jobs").update(updatePayload).eq("id", row.id);
+        if (!validMeta) {
+          await markJobsInactiveInFailoverKv([row.id]).catch(() => {});
+          return NextResponse.json({ ok: true, id: row.id, status: "CLOSED", closed: true, updated: true });
+        }
         return NextResponse.json({
           ok: true,
           id: row.id,
           status: "OK",
           description: outcome.description,
           salary_range: extractedSalary || row.salary_range || null,
+          sponsorship_status: inferredSponsor,
+          job_type: inferredType,
+          work_mode: inferredMode,
+          url: upgradedUrl || activeUrl,
+          source: upgradedSource || row.source,
           updated: true,
         });
       }
@@ -253,24 +204,58 @@ export async function POST(req: NextRequest) {
         id: row.id,
         status: "UNAVAILABLE",
         description: row.description || "",
+        salary_range: row.salary_range || null,
+        sponsorship_status: row.sponsorship_status || "Not Specified",
         updated: false,
       });
     }
 
-    // Batch mode: query lean columns and short-circuit immediately if no placeholders exist
-    const { data: activeRows, error: listErr } = await supabase
-      .from("verified_jobs")
-      .select("id, title, url, description, salary_range")
-      .eq("is_active", true)
-      .limit(2000);
+    // Batch mode: query placeholders directly in Supabase (no blind cap)
+    const placeholderFilter =
+      "description.is.null,description.eq.,description.ilike.*Visit the direct employer*,description.ilike.*opportunity with*";
 
-    if (listErr || !Array.isArray(activeRows)) {
-      return NextResponse.json({ ok: true, skipped: true, scanned: 0, updated: 0, closed: 0, closedIds: [], hydratedUpdates: [], remainingPlaceholders: 0, error: listErr?.message || "Query skipped" }, { status: 200 });
+    const selectCols = "id, company, title, location, country_code, url, source, description, salary_range, work_mode, sponsorship_status";
+    const fetchPoolSize = Math.min(Math.max(batchLimit * 4, 80), 200);
+
+    const { data: queriedPlaceholders, error: listErr, count: totalPlaceholders } = await supabase
+      .from("verified_jobs")
+      .select(selectCols, { count: "exact" })
+      .eq("is_active", true)
+      .or(placeholderFilter)
+      .not("url", "ilike", "%linkedin.com%")
+      .order("first_seen_at", { ascending: false, nullsFirst: false })
+      .limit(fetchPoolSize);
+
+    if (listErr || !Array.isArray(queriedPlaceholders)) {
+      return NextResponse.json(
+        { ok: true, skipped: true, scanned: 0, updated: 0, closed: 0, closedIds: [], hydratedUpdates: [], remainingPlaceholders: 0, error: listErr?.message || "Query skipped" },
+        { status: 200 }
+      );
+    }
+
+    let requestedRows: any[] = [];
+    if (requestedIds.length > 0) {
+      const { data: reqData } = await supabase
+        .from("verified_jobs")
+        .select(selectCols)
+        .eq("is_active", true)
+        .in("id", requestedIds.slice(0, 20));
+      if (Array.isArray(reqData)) requestedRows = reqData;
+    }
+
+    // Merge requestedIds ahead of US/GB ahead of GL so visible & US/UK placeholders hydrate first
+    const seen = new Set<string>();
+    const mergedCandidates: any[] = [];
+    for (const r of [...requestedRows, ...queriedPlaceholders]) {
+      const idStr = String(r?.id || "");
+      if (!idStr || seen.has(idStr)) continue;
+      seen.add(idStr);
+      mergedCandidates.push(r);
     }
 
     let storedClosedIds: string[] = [];
     if (pruneStoredErrors) {
-      storedClosedIds = activeRows
+      storedClosedIds = mergedCandidates
         .filter(
           (r) =>
             CLOSED_POSTING_REGEX.test(`${r.title || ""} ${String(r.description || "").slice(0, 4000)}`) ||
@@ -290,7 +275,7 @@ export async function POST(req: NextRequest) {
     }
 
     const closedSet = new Set(storedClosedIds);
-    const allPlaceholders = activeRows.filter((r) => {
+    const allPlaceholders = mergedCandidates.filter((r) => {
       if (closedSet.has(r.id) || !r.url || !isPlaceholderDescription(r.description)) return false;
       try {
         const h = new URL(r.url).hostname.toLowerCase();
@@ -300,41 +285,61 @@ export async function POST(req: NextRequest) {
     });
 
     if (allPlaceholders.length === 0) {
+      if (storedClosedIds.length > 0) {
+        await markJobsInactiveInFailoverKv(storedClosedIds).catch(() => {});
+      }
       return NextResponse.json(
         {
           ok: true,
           skipped: true,
-          scanned: activeRows.length,
+          scanned: mergedCandidates.length,
           updated: 0,
           closed: storedClosedIds.length,
           closedIds: storedClosedIds,
           hydratedUpdates: [],
           remainingPlaceholders: 0,
         },
-        { status: 200 },
+        { status: 200 }
       );
     }
-    const prioritized =
-      requestedIds.length > 0
-        ? [
-            ...allPlaceholders.filter((r) => requestedIds.includes(r.id)),
-            ...allPlaceholders.filter((r) => !requestedIds.includes(r.id)),
-          ]
-        : allPlaceholders;
+
+    const reqSet = new Set(requestedIds);
+    const prioritized = [
+      ...allPlaceholders.filter((r) => reqSet.has(r.id)),
+      ...allPlaceholders.filter((r) => !reqSet.has(r.id) && ["US", "GB", "UK"].includes(String(r.country_code || "").toUpperCase())),
+      ...allPlaceholders.filter((r) => !reqSet.has(r.id) && !["US", "GB", "UK"].includes(String(r.country_code || "").toUpperCase())),
+    ];
     const targets = prioritized.slice(0, batchLimit);
 
     let updatedCount = 0;
     const liveClosedIds: string[] = [];
-    const hydratedUpdates: Array<{ id: string; description: string; salary_range: string | null }> = [];
+    const hydratedUpdates: Array<{
+      id: string;
+      description: string;
+      salary_range: string | null;
+      sponsorship_status: string;
+      job_type: string;
+      work_mode: string;
+    }> = [];
 
-    for (let i = 0; i < targets.length; i += 8) {
-      const slice = targets.slice(i, i + 8);
+    for (let i = 0; i < targets.length; i += 6) {
+      const slice = targets.slice(i, i + 6);
       await Promise.all(
         slice.map(async (item) => {
-          const customApi = await fetchCustomAtsOrAmazon("", item.url);
-          const outcome = customApi
-            ? { status: "OK" as const, description: customApi.description }
-            : await inspectAndFetchJobPosting(item.url);
+          const atsRes = await fetchAtsPostingDetails(item.company || "", item.url);
+          if (atsRes.status === "CLOSED") {
+            const { error: closeErr } = await supabase
+              .from("verified_jobs")
+              .update({ is_active: false, last_verified_at: new Date().toISOString() })
+              .eq("id", item.id);
+            if (!closeErr) liveClosedIds.push(item.id);
+            return;
+          }
+          const outcome =
+            atsRes.status === "OK"
+              ? { status: "OK" as const, description: atsRes.description, salary_range: atsRes.salary_range }
+              : { ...(await inspectAndFetchJobPosting(item.url)), salary_range: null as string | null };
+
           if (outcome.status === "CLOSED") {
             const { error: closeErr } = await supabase
               .from("verified_jobs")
@@ -342,11 +347,12 @@ export async function POST(req: NextRequest) {
               .eq("id", item.id);
             if (!closeErr) liveClosedIds.push(item.id);
           } else if (outcome.status === "OK" && !isPlaceholderDescription(outcome.description)) {
-            const isMissingSalBatch = !item.salary_range || /^(salary not disclosed|not available|not specified|n\/a|none|salary not listed)$/i.test(String(item.salary_range).trim());
-            const extractedSalary = isMissingSalBatch ? extractHydrationSalary(outcome.description) : null;
+            const extractedSalary = isMissingSalary(item.salary_range)
+              ? outcome.salary_range || extractHydrationSalary(outcome.description)
+              : null;
             const inferredType = inferJobType(null, item.title, outcome.description);
-            const inferredSponsor = inferSponsorshipStatus(null, item.title, outcome.description, null);
-            const inferredMode = normalizeWorkMode(null, item.title, outcome.description.slice(0, 600));
+            const inferredSponsor = inferSponsorshipStatus(null, item.title, outcome.description, item.source);
+            const inferredMode = normalizeWorkMode(item.work_mode, item.title, item.location || outcome.description.slice(0, 600));
             const { error: updErr } = await supabase
               .from("verified_jobs")
               .update({
@@ -364,6 +370,9 @@ export async function POST(req: NextRequest) {
                 id: item.id,
                 description: outcome.description,
                 salary_range: extractedSalary || item.salary_range || null,
+                sponsorship_status: inferredSponsor,
+                job_type: inferredType,
+                work_mode: inferredMode,
               });
             }
           }
@@ -371,16 +380,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const allClosedIds = [...storedClosedIds, ...liveClosedIds];
+    if (allClosedIds.length > 0) {
+      await markJobsInactiveInFailoverKv(allClosedIds).catch(() => {});
+    }
+
+    const baseRemaining = typeof totalPlaceholders === "number" ? totalPlaceholders : allPlaceholders.length;
     return NextResponse.json({
       ok: true,
       scanned: targets.length,
       updated: updatedCount,
-      closed: storedClosedIds.length + liveClosedIds.length,
-      closedIds: [...storedClosedIds, ...liveClosedIds],
+      closed: allClosedIds.length,
+      closedIds: allClosedIds,
       hydratedUpdates,
-      remainingPlaceholders: Math.max(0, allPlaceholders.length - targets.length),
+      remainingPlaceholders: Math.max(0, baseRemaining - updatedCount - liveClosedIds.length),
     });
   } catch (err: any) {
-    return NextResponse.json({ ok: true, skipped: true, scanned: 0, updated: 0, closed: 0, closedIds: [], hydratedUpdates: [], remainingPlaceholders: 0, error: err?.message || "Hydration skipped" }, { status: 200 });
+    return NextResponse.json(
+      { ok: true, skipped: true, scanned: 0, updated: 0, closed: 0, closedIds: [], hydratedUpdates: [], remainingPlaceholders: 0, error: err?.message || "Hydration skipped" },
+      { status: 200 }
+    );
   }
 }

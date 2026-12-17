@@ -90,7 +90,7 @@ async function getKvBinding(): Promise<{ get: (k: string, t?: string) => Promise
 
 export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unknown>>, explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null): Promise<number> {
   if (!Array.isArray(jobs) || jobs.length === 0) return 0;
-  const capped = jobs.slice(0, 20000);
+  const capped = jobs.slice(0, 20000).map((row) => compactSnapshotJobRow(row));
   const savedAt = new Date().toISOString();
   const payload: FailoverSnapshotPayload = { savedAt, jobs: capped };
   const serialized = JSON.stringify(payload);
@@ -114,12 +114,39 @@ export async function writeJobsFailoverSnapshot(jobs: Array<Record<string, unkno
       const shardSize = 2500;
       const shardCount = Math.min(10, Math.ceil(capped.length / shardSize));
       const writes: Promise<void>[] = [];
+      const deletes: Promise<void>[] = [];
       for (let i = 0; i < shardCount; i++) {
         const slice = capped.slice(i * shardSize, (i + 1) * shardSize);
         const key = i === 0 ? KV_SNAPSHOT_KEY : `${KV_SNAPSHOT_KEY}:shard_${i}`;
         writes.push(kv.put(key, JSON.stringify({ savedAt, jobs: slice }), { expirationTtl: 86400 * 7 }));
       }
-      await Promise.all(writes);
+      if (typeof (kv as any).delete === "function") {
+        for (let i = shardCount; i < 10; i++) {
+          deletes.push((kv as any).delete(`${KV_SNAPSHOT_KEY}:shard_${i}`).catch(() => {}));
+        }
+        deletes.push((kv as any).delete(KV_DELTA_BUFFER_KEY).catch(() => {}));
+      }
+      try {
+        const prevTomb = await kv.get(KV_INACTIVE_IDS_KEY, "json").catch(() => null);
+        const prevIds = prevTomb?.ids && typeof prevTomb.ids === "object" ? prevTomb.ids : null;
+        if (prevIds) {
+          const keep: Record<string, number> = {};
+          const cutoff = nowMs - 120_000;
+          for (const [id, ts] of Object.entries(prevIds)) {
+            if (Number(ts) >= cutoff) keep[id] = Number(ts);
+          }
+          const prevCount = Object.keys(prevIds).length;
+          const keepCount = Object.keys(keep).length;
+          if (keepCount === 0 && typeof (kv as any).delete === "function") {
+            deletes.push((kv as any).delete(KV_INACTIVE_IDS_KEY).catch(() => {}));
+          } else if (keepCount !== prevCount) {
+            writes.push(kv.put(KV_INACTIVE_IDS_KEY, JSON.stringify({ savedAt, ids: keep }), { expirationTtl: 86400 * 2 }));
+          }
+        }
+      } catch {}
+      await Promise.all([...writes, ...deletes]);
+      cachedSnapshot = null;
+      cachedSnapshotExpiry = 0;
       return writes.length;
     } catch {}
   }
@@ -164,7 +191,71 @@ function compactSnapshotJobRow(row: Record<string, unknown>): Record<string, unk
   }
   return out;
 }
+export const KV_INACTIVE_IDS_KEY = "careerai:jobs_inactive_ids_v1";
 const SNAPSHOT_TTL_MS = 15000;
+
+export async function markJobsInactiveInFailoverKv(
+  ids: Array<string | number>,
+  explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null
+): Promise<number> {
+  const cleaned = ids.map((id) => String(id ?? "").trim()).filter(Boolean);
+  if (cleaned.length === 0) return 0;
+  const kv = explicitKv || (await getKvBinding());
+  if (!kv) return 0;
+  try {
+    const nowMs = Date.now();
+    const existing = await kv.get(KV_INACTIVE_IDS_KEY, "json").catch(() => null);
+    const nextMap: Record<string, number> = existing?.ids && typeof existing.ids === "object" ? { ...existing.ids } : {};
+    for (const id of cleaned) nextMap[id] = nowMs;
+    const entries = Object.entries(nextMap)
+      .sort((a, b) => Number(b[1]) - Number(a[1]))
+      .slice(0, 2000);
+    const cappedMap: Record<string, number> = Object.fromEntries(entries.map(([k, v]) => [k, Number(v)]));
+    await kv.put(
+      KV_INACTIVE_IDS_KEY,
+      JSON.stringify({ savedAt: new Date(nowMs).toISOString(), ids: cappedMap }),
+      { expirationTtl: 86400 * 2 }
+    );
+    cachedSnapshot = null;
+    cachedSnapshotExpiry = 0;
+    return cleaned.length;
+  } catch {
+    return 0;
+  }
+}
+
+export async function unmarkJobsInactiveInFailoverKv(
+  ids: Array<string | number>,
+  explicitKv?: { get: (...args: any[]) => Promise<any>; put: (...args: any[]) => Promise<any> } | null
+): Promise<number> {
+  const cleaned = ids.map((id) => String(id ?? "").trim()).filter(Boolean);
+  if (cleaned.length === 0) return 0;
+  const kv = explicitKv || (await getKvBinding());
+  if (!kv) return 0;
+  try {
+    const existing = await kv.get(KV_INACTIVE_IDS_KEY, "json").catch(() => null);
+    if (!existing?.ids || typeof existing.ids !== "object") return 0;
+    const nextMap: Record<string, number> = { ...existing.ids };
+    let removed = 0;
+    for (const id of cleaned) {
+      if (id in nextMap) {
+        delete nextMap[id];
+        removed++;
+      }
+    }
+    if (removed === 0) return 0;
+    await kv.put(
+      KV_INACTIVE_IDS_KEY,
+      JSON.stringify({ savedAt: new Date().toISOString(), ids: nextMap }),
+      { expirationTtl: 86400 * 2 }
+    );
+    cachedSnapshot = null;
+    cachedSnapshotExpiry = 0;
+    return removed;
+  } catch {
+    return 0;
+  }
+}
 let cachedSnapshot: { jobs: Array<Record<string, unknown>>; lane: string; savedAt: string | null } | null = null;
 let cachedSnapshotExpiry = 0;
 
@@ -181,21 +272,38 @@ export async function readJobsFailoverSnapshot(explicitKv?: { get: (...args: any
         KV_DELTA_BUFFER_KEY,
         KV_SNAPSHOT_KEY,
         ...Array.from({ length: 9 }, (_, i) => `${KV_SNAPSHOT_KEY}:shard_${i + 1}`),
+        KV_INACTIVE_IDS_KEY,
       ];
       const shards = await Promise.all(
         shardKeys.map((k, idx) =>
           idx === 1 ? kv.get(k, "json") : kv.get(k, "json").catch(() => null)
         )
       );
-      const s0 = shards[1] || shards[0];
-      const rawMerged = shards.flatMap((s: any) => (Array.isArray(s?.jobs) ? s.jobs : []));
+      const inactiveEntry = shards[shardKeys.length - 1] as { ids?: Record<string, number> } | null;
+      const inactiveMap: Record<string, number> = inactiveEntry?.ids && typeof inactiveEntry.ids === "object" ? inactiveEntry.ids : {};
+      const dataShards = shards.slice(0, shardKeys.length - 1);
+      const s0 = dataShards[1] || dataShards[0];
+      const baseSavedAtMs = dataShards[1]?.savedAt ? Date.parse(String(dataShards[1].savedAt)) : 0;
       const seenKeys = new Set<string>();
       const merged: Array<Record<string, unknown>> = [];
-      for (const row of rawMerged) {
-        const k = String(row?.id ?? row?.url ?? row?.req_id ?? "").trim();
-        if (k && seenKeys.has(k)) continue;
-        if (k) seenKeys.add(k);
-        merged.push(compactSnapshotJobRow(row));
+      for (let idx = 0; idx < dataShards.length; idx++) {
+        const s: any = dataShards[idx];
+        if (!s || !Array.isArray(s.jobs) || s.jobs.length === 0) continue;
+        const shardMs = s.savedAt ? Date.parse(String(s.savedAt)) : 0;
+        if (idx !== 1 && baseSavedAtMs) {
+          if (!shardMs || Number.isNaN(shardMs) || shardMs < baseSavedAtMs - 60_000) continue;
+        }
+        const effectiveShardMs = shardMs && !Number.isNaN(shardMs) ? shardMs : baseSavedAtMs;
+        for (const row of s.jobs) {
+          if (!row || typeof row !== "object" || row.is_active === false) continue;
+          const idStr = String(row?.id ?? "").trim();
+          const tombMs = idStr ? Number(inactiveMap[idStr] || 0) : 0;
+          if (tombMs && (!effectiveShardMs || tombMs >= effectiveShardMs - 5000)) continue;
+          const k = String(row?.id ?? row?.url ?? row?.req_id ?? "").trim();
+          if (k && seenKeys.has(k)) continue;
+          if (k) seenKeys.add(k);
+          merged.push(compactSnapshotJobRow(row));
+        }
       }
       if (merged.length > 0) {
         const kvResult = { jobs: merged, lane: "kv-snapshot", savedAt: s0?.savedAt || null }; if (useCache) { cachedSnapshot = kvResult; cachedSnapshotExpiry = Date.now() + SNAPSHOT_TTL_MS; } return kvResult;
