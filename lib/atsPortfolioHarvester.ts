@@ -710,7 +710,12 @@ export async function runPortfolioSync(options?: {
       .ilike("company", company.company_name)
       .limit(500);
 
-    const existingUrlSet = new Set((existingActiveForCompany || []).map((r) => String(r?.url || "").trim().toLowerCase()));
+    const existingUrlToId = new Map<string, string>();
+    for (const r of existingActiveForCompany || []) {
+      const key = String(r?.url || "").trim().toLowerCase();
+      const rid = String(r?.id || "").trim();
+      if (key && rid) existingUrlToId.set(key, rid);
+    }
     const existingReqIdSet = new Set((existingActiveForCompany || []).map((r) => String(r?.req_id || "").trim().toLowerCase()).filter(Boolean));
     const existingTitleLocSet = new Set(
       (existingActiveForCompany || []).map(
@@ -720,54 +725,68 @@ export async function runPortfolioSync(options?: {
 
     if (matching.length > 0) {
       const seenBatchKeys = new Set<string>();
-      const rowsToUpsert = matching
-        .filter((m) => {
-          const u = String(m.url || "").trim().toLowerCase();
-          const tlKey = `${String(m.title || "").trim().toLowerCase()}::${String(m.location || "").trim().toLowerCase()}`;
-          if (seenBatchKeys.has(tlKey)) return false;
-          // If this exact URL already exists, allow upsert to refresh last_verified_at;
-          // if a different URL has the same title+location for this company, skip to prevent duplicates.
-          const reqKey = extractExternalReqId(m.url, m.external_id).trim().toLowerCase();
-          if (!existingUrlSet.has(u) && existingTitleLocSet.has(tlKey)) return false;
-          if (!existingUrlSet.has(u) && reqKey && existingReqIdSet.has(reqKey)) return false;
+      const idsToRefresh: string[] = [];
+      const newMatches: typeof matching = [];
+      for (const m of matching) {
+        const u = String(m.url || "").trim().toLowerCase();
+        const tlKey = `${String(m.title || "").trim().toLowerCase()}::${String(m.location || "").trim().toLowerCase()}`;
+        if (seenBatchKeys.has(tlKey)) continue;
+        const existingId = existingUrlToId.get(u);
+        if (existingId) {
+          // Refresh timestamp only — never overwrite hydrated description, salary, sponsorship, or first_seen_at
+          idsToRefresh.push(existingId);
           seenBatchKeys.add(tlKey);
-          return true;
-        })
-        .slice(0, 100)
-        .map((m) => {
-          const isRemote = /remote/i.test(`${m.title} ${m.location}`);
-          const isUk = isUkBoardLocation(m.location);
-          return {
-            id: crypto.randomUUID(),
-            req_id: extractExternalReqId(m.url, m.external_id),
-            title: m.title,
-            company: m.company,
-            location: m.location,
-            country_code: resolveCatalogCountry(String(jobs[0]?.location || "United States"), isUk ? "GB" : undefined),
-            url: m.url,
-            score: 88,
-            is_remote: isRemote,
-            work_mode: isRemote ? "Remote" : "Hybrid",
-            sponsorship_code: "NOT_SPECIFIED",
-            description: m.description,
-            salary_range: normalizeUkSalarySymbol(m.salary_range, m.location),
-            source: m.source,
-            is_active: true,
-            applied: false,
-            first_seen_at: nowIso,
-            last_verified_at: nowIso,
-          };
-        });
+          continue;
+        }
+        const reqKey = extractExternalReqId(m.url, m.external_id).trim().toLowerCase();
+        if (existingTitleLocSet.has(tlKey)) continue;
+        if (reqKey && existingReqIdSet.has(reqKey)) continue;
+        seenBatchKeys.add(tlKey);
+        newMatches.push(m);
+      }
 
-      if (rowsToUpsert.length > 0) {
+      if (idsToRefresh.length > 0) {
+        const { error: touchErr } = await sb
+          .from("verified_jobs")
+          .update({ last_verified_at: nowIso })
+          .in("id", idsToRefresh.slice(0, 200));
+        if (touchErr && !upsertError) upsertError = touchErr.message;
+      }
+
+      const rowsToInsert = newMatches.slice(0, 100).map((m) => {
+        const isRemote = /remote/i.test(`${m.title} ${m.location}`);
+        const isUk = isUkBoardLocation(m.location);
+        return {
+          id: crypto.randomUUID(),
+          req_id: extractExternalReqId(m.url, m.external_id),
+          title: m.title,
+          company: m.company,
+          location: m.location,
+          country_code: resolveCatalogCountry(String(jobs[0]?.location || "United States"), isUk ? "GB" : undefined),
+          url: m.url,
+          score: 88,
+          is_remote: isRemote,
+          work_mode: isRemote ? "Remote" : "Hybrid",
+          sponsorship_code: "NOT_SPECIFIED",
+          description: m.description,
+          salary_range: normalizeUkSalarySymbol(m.salary_range, m.location),
+          source: m.source,
+          is_active: true,
+          applied: false,
+          first_seen_at: nowIso,
+          last_verified_at: nowIso,
+        };
+      });
+
+      if (rowsToInsert.length > 0) {
         const { error: upErr } = await sb
           .from("verified_jobs")
-          .upsert(rowsToUpsert, { onConflict: "url", ignoreDuplicates: false });
+          .upsert(rowsToInsert, { onConflict: "url", ignoreDuplicates: true });
         if (upErr) {
           upsertError = upErr.message;
         } else {
-          jobsUpserted += rowsToUpsert.length;
-          deltaBufferBatch.push(...rowsToUpsert);
+          jobsUpserted += rowsToInsert.length;
+          deltaBufferBatch.push(...rowsToInsert);
         }
       }
     }

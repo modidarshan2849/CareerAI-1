@@ -37,10 +37,10 @@ const FAILOVER_MATRIX = [
   },
   {
     subsystem: "Description & Salary Hydration",
-    primary: "Known ATS JSON APIs (hydrateFromKnownApis)",
-    fallback: "HTML Posting Scraper (/api/jobs/hydrate-descriptions)",
-    emergency: "On-Click Single-Job Hydration",
-    laneKey: "Hydrate-Descriptions",
+    primary: "Bulk-Hydrate-Agent (GitHub Actions · Every 4h · $0 · ?content=true)",
+    fallback: "Worker Hydrate-Descriptions (/api/jobs/hydrate-descriptions?limit=15)",
+    emergency: "On-Click Single-Job Hydration & /apply/[id] On-Demand Fetch",
+    laneKey: "Bulk-Hydrate-Agent",
   },
   {
     subsystem: "Link & Expiry Hygiene",
@@ -310,13 +310,14 @@ export default function AdminArchitecturePage() {
               Cron: */5 * * * * (Zero-Touch)
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
               { key: "Live-Discovery", label: "Live Discovery", cadence: "Every 30m (:00/:30)", maxAgeMin: 75, fix: "Run POST /api/jobs/live-sync or check Serper quota." },
               { key: "ATS-Portfolio", label: "ATS Portfolio", cadence: "Every 30m (:05/:35)", maxAgeMin: 75, fix: "Run GET /api/jobs/sync-portfolio to refresh ATS boards." },
               { key: "Snapshot-Refresh", label: "KV Snapshot", cadence: "Every 60m (:10)", maxAgeMin: 120, fix: "Verify JOBS_FAILOVER_KV binding and run /api/admin/heal-gates." },
               { key: "Auto-Heal-26-Gates", label: "Auto-Heal 26 Gates", cadence: "Every 15m (:15/:45)", maxAgeMin: 45, fix: "Trigger GET /api/admin/heal-gates to clear stale gates." },
               { key: "Hydrate-Descriptions", label: "Hydrate Descriptions", cadence: "Every 60m (:20)", maxAgeMin: 120, fix: "Trigger POST /api/jobs/hydrate-descriptions (short-circuits at 0 placeholders)." },
+              { key: "Bulk-Hydrate-Agent", label: "Bulk Hydrate Agent", cadence: "Every 4h (:15 UTC · GH Actions, $0)", maxAgeMin: 300, fix: "Open GitHub Actions -> CareerAI Bulk ATS Hydration Agent -> Run workflow (or npm run agent:hydrate)." },
               { key: "Sweep-Active", label: "Sweep Active", cadence: "Every 60m (:25)", maxAgeMin: 120, fix: "Trigger GET /api/jobs/sweep-active to prune expired roles." },
               { key: "Hygiene-Alerts", label: "Hygiene Alerts", cadence: "Every 60m (:55)", maxAgeMin: 120, fix: "Trigger GET /api/cron/sync-jobs; verify worker-entry.ts :55 slot." },
               { key: "__KV__", label: "KV Failover Binding", cadence: "Always On", maxAgeMin: 9999, fix: "Check wrangler.jsonc JOBS_FAILOVER_KV namespace binding." },
@@ -356,8 +357,21 @@ export default function AdminArchitecturePage() {
                   <div className="mt-2 text-[11px] font-mono text-slate-300">
                     {item.key === "__KV__"
                       ? data?.kvBound ? "Bound & Active" : "Not Bound"
-                      : ageMin !== null ? `Last run: ${ageMin}m ago` : "Awaiting next cron tick"}
+                      : ageMin !== null ? `Last run: ${ageMin}m ago` : item.key === "Bulk-Hydrate-Agent" ? "Awaiting 1st live run" : "Awaiting next cron tick"}
                   </div>
+                  {item.key === "Bulk-Hydrate-Agent" && (
+                    <div className="mt-1 space-y-1 text-[10px] font-mono text-slate-400">
+                      {snap?.detail && <div className="truncate" title={snap.detail}>{snap.detail}</div>}
+                      <a
+                        href="https://github.com/modidarshan2849/CareerAI-1/actions/workflows/bulk-hydrate-agent.yml"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block text-indigo-300 hover:underline"
+                      >
+                        GitHub Actions Workflow ↗
+                      </a>
+                    </div>
+                  )}
                   {!isHealthy && (
                     <div className="mt-2 rounded-lg border border-rose-500/30 bg-rose-950/50 p-2 text-[11px] text-rose-200">
                       <span className="font-semibold">Manual Check: </span>

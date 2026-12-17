@@ -28,6 +28,7 @@ interface TelemetryPayload {
   laneHeartbeats?: Array<{
     label: string;
     path?: string;
+    href?: string;
     cadence: string;
     status: number | null;
     ok: boolean | null;
@@ -297,7 +298,7 @@ export default function AdminTelemetryPage() {
                 return (
                   <tr key={lane.label}>
                     <td className="py-2.5">
-                      <div className="font-semibold text-slate-900">{lane.label}</div>
+                      <div className="font-semibold text-slate-900">{lane.href ? <a href={lane.href} target="_blank" rel="noopener noreferrer" className="text-indigo-700 hover:underline">{lane.label} ↗</a> : lane.label}</div>
                       <div className="font-mono text-[10px] text-slate-400">{lane.path || ""}</div>
                     </td>
                     <td className="py-2.5 font-medium text-slate-700">{lane.cadence}</td>

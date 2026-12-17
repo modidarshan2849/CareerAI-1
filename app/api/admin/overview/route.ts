@@ -610,6 +610,25 @@ export async function GET(request: Request) {
   const egressRemainingPct = Math.max(0, Math.min(100, Math.round((egressRemainingGb / egressLimitGb) * 100)));
   const egressTier = isSupabaseReadsDisabled() ? "GREEN" : egressGbMtd >= 4.5 ? "RED" : egressGbMtd >= 3.5 ? "AMBER" : "GREEN";
 
+  let bulkHydrateHealthy = true;
+  let bulkHydrateMetric = "Awaiting 1st live run · GH Actions every 4h ($0)";
+  try {
+    const { data: bhRows } = await admin
+      .from("api_usage_logs")
+      .select("created_at, endpoint, status_code, user_id")
+      .eq("provider", "bulk_hydrate_agent")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const latestBh = Array.isArray(bhRows) && bhRows[0] ? bhRows[0] : null;
+    if (latestBh) {
+      let p: Record<string, any> = {};
+      try { p = JSON.parse(String(latestBh.endpoint || "{}")); } catch {}
+      const ageMin = Math.max(0, Math.floor((Date.now() - new Date(latestBh.created_at).getTime()) / 60000));
+      bulkHydrateHealthy = (latestBh.status_code ?? 200) < 400 && p.ok !== false && ageMin <= 300;
+      bulkHydrateMetric = `Last ${ageMin}m ago · h=${p.h ?? 0} c=${p.c ?? 0} sal=${p.s ?? 0} cit=${p.f ?? 0} rem=${p.p ?? "?"}`;
+    }
+  } catch {}
+
   const elevenGateMatrix = [
     { gate: "G1", name: "Valid Company & Title", layer: "Hygiene + Validator", progressPct: 100, status: "Automated (100%)", trackedIn: "lib/jobValidator.ts · api_usage_logs", metric: `${loopTelemetry.gateFixed} normalized (24h)` },
     { gate: "G2", name: "Direct Employer / ATS URL", layer: "URL Gate", progressPct: 100, status: "Automated (100%)", trackedIn: "isDirectJobLandingUrl · sync-jobs", metric: `${loopTelemetry.gateDeactivated} blocked (24h)` },
@@ -784,6 +803,16 @@ export async function GET(request: Request) {
       status: "Automated (100%)",
       trackedIn: "autoHealEngine.ts · userFunnel",
       metric: `${Math.round(((salaryJobsRes.count || 0) / Math.max(1, activeJobsRes.count || 1)) * 100)}% salary cov · ${userRows.filter((u) => u.hasResumeOrProfile).length}/${allUsers.length} profiles`,
+    },
+    {
+      gate: "G31",
+      name: "Bulk ATS Hydration & Citizenship Agent",
+      layer: "GH Actions ($0 · Every 4h)",
+      healthy: bulkHydrateHealthy,
+      progressPct: 100,
+      status: "Automated (100%)",
+      trackedIn: "scripts/bulk-hydrate-agent.mjs · api_usage_logs",
+      metric: bulkHydrateMetric,
     },
   ]
 

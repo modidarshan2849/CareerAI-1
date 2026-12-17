@@ -464,3 +464,38 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   );
   console.log("DASHBOARD_PANE_HYDRATION_AND_CITIZENSHIP_LOCK: PASS");
 })();
+
+// Automated regression lock: harvester preserves hydrated rows & Bulk-Hydrate-Agent is surfaced in Admin/Arch/Telemetry
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const harv = fs.readFileSync("lib/atsPortfolioHarvester.ts", "utf8");
+  const agent = fs.readFileSync("scripts/bulk-hydrate-agent.mjs", "utf8");
+  const archApiCode = fs.readFileSync("app/api/admin/architecture/route.ts", "utf8");
+  const archPageCode = fs.readFileSync("app/admin/architecture/page.tsx", "utf8");
+  const telApiCode = fs.readFileSync("app/api/admin/telemetry/route.ts", "utf8");
+  const ovApiCode = fs.readFileSync("app/api/admin/overview/route.ts", "utf8");
+
+  assert(
+    harv.includes("ignoreDuplicates: true") &&
+      harv.includes("idsToRefresh") &&
+      harv.includes("last_verified_at: nowIso") &&
+      !harv.includes("upsert(rowsToUpsert, { onConflict: \"url\", ignoreDuplicates: false })"),
+    "atsPortfolioHarvester must use ignoreDuplicates: true for inserts and timestamp-only refresh for existing URLs"
+  );
+  assert(
+    agent.includes("bulk_hydrate_agent") &&
+      agent.includes("api_usage_logs") &&
+      agent.includes("process.exitCode = 1") &&
+      agent.includes("LEVER_QA_TITLE_RX"),
+    "bulk-hydrate-agent must write api_usage_logs heartbeat, fail loudly on incomplete scan, and close Lever QA fixtures"
+  );
+  assert(
+    archApiCode.includes("Bulk-Hydrate-Agent") &&
+      archPageCode.includes("Bulk-Hydrate-Agent") &&
+      telApiCode.includes("Bulk-Hydrate-Agent") &&
+      ovApiCode.includes('gate: "G31"'),
+    "Bulk-Hydrate-Agent heartbeat must be surfaced across /admin (G31), /admin/architecture, and /admin/telemetry"
+  );
+  console.log("BULK_HYDRATE_ADMIN_AND_NO_CLOBBER_LOCK: PASS");
+})();

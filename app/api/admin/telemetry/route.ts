@@ -270,6 +270,37 @@ export async function GET(request: Request) {
     }
   } catch {}
 
+  try {
+    const { data: bulkHbRows } = await admin
+      .from("api_usage_logs")
+      .select("created_at, endpoint, status_code, user_id")
+      .eq("provider", "bulk_hydrate_agent")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const latest = Array.isArray(bulkHbRows) && bulkHbRows[0] ? bulkHbRows[0] : null;
+    let parsed: Record<string, any> = {};
+    if (latest) {
+      try { parsed = JSON.parse(String(latest.endpoint || "{}")); } catch {}
+    }
+    const ageMin = latest?.created_at
+      ? Math.max(0, Math.floor((Date.now() - new Date(latest.created_at).getTime()) / 60000))
+      : null;
+    laneHeartbeats.push({
+      label: "Bulk-Hydrate-Agent",
+      path: "GitHub Actions · scripts/bulk-hydrate-agent.mjs",
+      href: "https://github.com/modidarshan2849/CareerAI-1/actions/workflows/bulk-hydrate-agent.yml",
+      cadence: "Every 4h (:15 UTC · $0)",
+      status: latest ? (latest.status_code ?? 200) : null,
+      ok: latest ? (latest.status_code ?? 200) < 400 && parsed.ok !== false : null,
+      ageMin,
+      overdue: ageMin !== null && ageMin > 300,
+      durationMs: typeof parsed.ms === "number" ? parsed.ms : undefined,
+      detail: latest
+        ? `h=${parsed.h ?? 0} c=${parsed.c ?? 0} sal=${parsed.s ?? 0} cit=${parsed.f ?? 0} rem=${parsed.p ?? "?"} skip=${parsed.k ?? 0} (${latest.user_id || "gh"})`
+        : "Awaiting first live run heartbeat",
+    });
+  } catch {}
+
   const integrations = [
     {
       name: "Supabase PostgreSQL & Auth",

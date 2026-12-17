@@ -306,7 +306,7 @@ export default function AdminCommandCenterPage() {
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">30-Gate Autonomous Quality, Edge HTTP, AI, Billing, Funnel &amp; &lt;=5m SLA Matrix</h2>
+                    <h2 className="text-sm font-bold text-white">31-Gate Autonomous Quality, Edge HTTP, AI, Billing, Funnel &amp; &lt;=5m SLA Matrix</h2>
                     <p className="text-xs text-slate-400">
                       Autonomous verification &amp; &lt;=5-minute Red-to-Green self-repair across all 30 gates (G1–G30) with incident recovery timestamps
                     </p>

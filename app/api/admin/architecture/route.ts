@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getSupabaseCatalogUsageSummary } from "@/lib/jobsFailoverLane";
 import {
   ArchitectureScheduleConfig,
@@ -60,6 +61,37 @@ export async function GET() {
         })
       );
     }
+
+    // Read external GitHub Actions bulk hydration agent heartbeat from api_usage_logs
+    try {
+      const sbUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+      const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+      if (sbUrl && sbKey) {
+        const sb = createClient(sbUrl, sbKey, { auth: { persistSession: false } });
+        const { data: hbRows } = await sb
+          .from("api_usage_logs")
+          .select("created_at, endpoint, status_code, user_id")
+          .eq("provider", "bulk_hydrate_agent")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        const latest = Array.isArray(hbRows) && hbRows[0] ? hbRows[0] : null;
+        if (latest) {
+          let parsed: Record<string, any> = {};
+          try { parsed = JSON.parse(String(latest.endpoint || "{}")); } catch {}
+          laneSnapshots["Bulk-Hydrate-Agent"] = {
+            label: "Bulk-Hydrate-Agent",
+            ranAt: latest.created_at,
+            timestamp: latest.created_at,
+            status: latest.status_code ?? 200,
+            ok: (latest.status_code ?? 200) < 400 && parsed.ok !== false,
+            durationMs: typeof parsed.ms === "number" ? parsed.ms : null,
+            source: latest.user_id || "github_actions",
+            detail: `h=${parsed.h ?? 0} c=${parsed.c ?? 0} sal=${parsed.s ?? 0} cit=${parsed.f ?? 0} rem=${parsed.p ?? "?"} skip=${parsed.k ?? 0}`,
+            metrics: parsed,
+          };
+        }
+      }
+    } catch {}
 
     const recommendation = buildConfigRecommendation(config, stats);
     const catalogUsage = await getSupabaseCatalogUsageSummary(7).catch(() => null);
