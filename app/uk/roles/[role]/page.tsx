@@ -56,7 +56,7 @@ export default async function UkRoleHubPage({ params }: { params: Promise<{ role
     .neq("is_active", false)
     .ilike("title", `%${phrase}%`)
     .order("last_verified_at", { ascending: false })
-    .limit(150);
+    .limit(400);
 
   const list = (data || [])
     .filter(isUkJob)

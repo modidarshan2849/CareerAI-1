@@ -1896,10 +1896,11 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   return false;
 }
 
-  const roleScopedJobs = useMemo(() => {
-    if (bypassTitleScope) return enriched.filter(({ job }) => showExpiredJobs ? true : job.is_active !== false);
-    return enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false) && (allRolesMode || isJobMatchingRoleScope(job.title, activeTitlesList, search)));
-  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, dashCountryFilter, search, allRolesMode]);
+    const roleScopedJobs = useMemo(() => {
+    const activeOnly = enriched.filter(({ job }) => (showExpiredJobs ? true : job.is_active !== false));
+    if (bypassTitleScope || allRolesMode) return activeOnly;
+    return activeOnly.filter(({ job }) => isJobMatchingRoleScope(job.title, activeTitlesList, search));
+  }, [enriched, activeTitlesList, bypassTitleScope, showExpiredJobs, search, allRolesMode]);
 
   const fortune500Count = useMemo(() => {
     return roleScopedJobs.filter(({ job, fit }) => {

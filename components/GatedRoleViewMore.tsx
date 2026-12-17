@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { HubJobList } from "@/components/HubJobList";
 
-interface RoleJobItem {
+export interface RoleJobItem {
   id: string;
   title: string;
   company: string;
@@ -57,17 +57,18 @@ export function GatedRoleViewMore({
   }, []);
 
   const visibleJobs = expanded ? [...initialJobs, ...extraJobs] : initialJobs;
+  const totalCount = initialJobs.length + extraJobs.length;
 
   return (
     <div className="space-y-4">
       <HubJobList jobs={visibleJobs} />
-      {extraJobs.length > 0 && !expanded && (
+      {totalCount > 0 && !expanded && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
           <div className="text-xs text-slate-600">
             Showing <strong className="text-slate-900">{initialJobs.length}</strong> of{" "}
-            <strong className="text-slate-900">{initialJobs.length + extraJobs.length}</strong> matching roles.{" "}
+            <strong className="text-slate-900">{totalCount}</strong> matching roles.{" "}
             {!canViewMore && checked && (
-              <span>Sign in with an active trial or Pro plan to unlock all openings.</span>
+              <span>Sign in with an active trial or Pro plan to unlock additional openings.</span>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -81,11 +82,11 @@ export function GatedRoleViewMore({
             )}
             <button
               type="button"
-              disabled={!canViewMore}
+              disabled={!canViewMore || extraJobs.length === 0}
               onClick={() => setExpanded(true)}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
             >
-              View More ({extraJobs.length} more)
+              {extraJobs.length > 0 ? `View More (${extraJobs.length} more)` : "View More"}
             </button>
           </div>
         </div>

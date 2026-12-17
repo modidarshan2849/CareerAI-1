@@ -187,36 +187,7 @@ async function fetchWithBackoff(url, timeoutMs = 15000) {
 
 async function fetchPlaceholders() {
   const t0 = Date.now();
-  const found = [];
   const selectCols = "id,title,company,source,url,country_code,salary_range,sponsorship_status,description";
-  const orClause = encodeURIComponent("(description.is.null,description.eq.,description.ilike.*Visit the direct employer*,description.ilike.*opportunity with*)");
-  let fastFailed = false;
-
-  // Single fast pass; fall straight through to lightweight full scan if PostgREST ilike times out
-  for (let off = 0; off < 10000; off += 500) {
-    const r = await fetch(
-      `${SUPABASE_URL}/rest/v1/verified_jobs?select=${selectCols}&is_active=eq.true&or=${orClause}&order=id.asc&limit=500&offset=${off}`,
-      { headers: dbHeaders, signal: AbortSignal.timeout(12000) }
-    ).catch(() => null);
-    if (!r || !r.ok) {
-      const errBody = r ? (await r.text().catch(() => "")).slice(0, 120) : "timeout";
-      console.warn(`WARN: Fast placeholder query HTTP ${r?.status || 0} at offset=${off} (${errBody}); switching to id+desc scan.`);
-      fastFailed = true;
-      break;
-    }
-    const rows = await r.json().catch(() => null);
-    if (!Array.isArray(rows)) {
-      fastFailed = true;
-      break;
-    }
-    for (const row of rows) {
-      if (isPlaceholder(row.description)) found.push(row);
-    }
-    if (rows.length < 500) break;
-  }
-
-  if (!fastFailed) return { rows: found, complete: true, scanMs: Date.now() - t0 };
-
   const matchedIds = [];
   let scanComplete = true;
   for (let off = 0; off < 30000; off += 1000) {
