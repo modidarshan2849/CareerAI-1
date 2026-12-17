@@ -1,0 +1,42 @@
+name: CareerAI Bulk ATS Hydration Agent
+
+on:
+  schedule:
+    # Runs every 4 hours at :15 UTC (offset away from Worker :10/:40 snapshot rebuilds)
+    - cron: "15 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview only (do not write to Supabase)"
+        required: false
+        default: false
+        type: boolean
+      reclassify:
+        description: "Also re-scan all 'Not Specified' rows for US Citizen/Clearance"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: bulk-hydrate-agent
+  cancel-in-progress: false
+
+jobs:
+  hydrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Bulk Hydration Agent
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SITE_URL: https://careerai.careerai-intel.workers.dev
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then FLAGS="$FLAGS --dry-run"; fi
+          if [ "${{ inputs.reclassify }}" = "true" ]; then FLAGS="$FLAGS --reclassify"; fi
+          node scripts/bulk-hydrate-agent.mjs $FLAGS

@@ -15,7 +15,9 @@
     "deploy:cf": "npx opennextjs-cloudflare build && node -e \"const fs=require('fs');const p='.open-next/server-functions/default/handler.mjs';fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace('function setNextjsServerWorkingDirectory(){process.chdir(\\\"\\\")}','function setNextjsServerWorkingDirectory(){try{if(process.cwd())process.chdir(process.cwd())}catch{}}'))\" && npx wrangler deploy",
     "cf:deploy": "NODE_OPTIONS=\"--no-deprecation\" npx tsc --noEmit && npm run test:logic && NODE_OPTIONS=\"--no-deprecation\" npx opennextjs-cloudflare build && NODE_OPTIONS=\"--no-deprecation\" node scripts/patch-opennext.mjs && NODE_OPTIONS=\"--no-deprecation\" npx opennextjs-cloudflare deploy",
     "verify:gates": "npx tsc --noEmit && npm run test:logic",
-    "cf:deploy:safe": "git tag -f predeploy-$(date +%Y%m%d-%H%M%S) && npm run cf:deploy"
+    "cf:deploy:safe": "git tag -f predeploy-$(date +%Y%m%d-%H%M%S) && npm run cf:deploy",
+    "agent:hydrate": "node scripts/bulk-hydrate-agent.mjs",
+    "agent:hydrate:dry": "node scripts/bulk-hydrate-agent.mjs --dry-run"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1166.0",
