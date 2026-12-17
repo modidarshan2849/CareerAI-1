@@ -136,8 +136,9 @@ export function resolveCatalogCountry(
     return "GL";
   }
   const usGeoRx = /\b(united\s+states|usa|u\.s\.|remote\s*-\s*us|us\s*-\s*remote|remote,\s*us|new\s+york|nyc|los\s+angeles|san\s+francisco|chicago|seattle|austin|boston|denver|atlanta|dallas|houston|miami|washington,\s*dc|virginia|california|texas|florida|illinois|massachusetts|washington|colorado|georgia|north\s+carolina|new\s+jersey|maryland|pennsylvania|arizona|la\s+costa|woodbury)\b/i;
+  const usStateAbbrRx = /[,;]\s*(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)(?:\b|$)/;
   const streetOrZipRx = /\b(ave|avenue|blvd|boulevard|st|street|rd|road|dr|drive|suite|ste)\b/i;
-  if (rawCc === "US" || String(zone || "").toUpperCase() === "VA_DMV" || /^remote$/i.test(loc) || usGeoRx.test(locLower) || streetOrZipRx.test(locLower)) {
+  if (rawCc === "US" || String(zone || "").toUpperCase() === "VA_DMV" || /^remote$/i.test(loc) || usStateAbbrRx.test(loc) || usGeoRx.test(locLower) || streetOrZipRx.test(locLower)) {
     return "US";
   }
   return loc ? "GL" : "US";
