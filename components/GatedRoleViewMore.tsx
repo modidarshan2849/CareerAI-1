@@ -45,11 +45,12 @@ export function GatedRoleViewMore({
         }
         const { data: profile } = await sb
           .from("profiles")
-          .select("is_pro, subscription_status")
+          .select("is_pro, subscription_status, is_admin, role")
           .eq("id", user.id)
           .maybeSingle();
         const status = String(profile?.subscription_status || "").toLowerCase();
-        const allowed = Boolean(profile?.is_pro) || status === "active" || status === "trialing";
+        const role = String(profile?.role || "").toLowerCase();
+        const allowed = Boolean(profile?.is_pro) || Boolean(profile?.is_admin) || role === "admin" || status === "active" || status === "trialing";
         setCanViewMore(allowed);
         setChecked(true);
       })

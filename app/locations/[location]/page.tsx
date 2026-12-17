@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { AdSlot } from "@/components/AdSlot";
-import { HubJobList } from "@/components/HubJobList";
+import { GatedRoleViewMore } from "@/components/GatedRoleViewMore";
 import { absoluteUrl, cleanPageTitle } from "@/lib/seo";
 import { formatSalaryDisplay, normalizeLocationDisplay } from "@/lib/displayFormat";
 
@@ -88,7 +88,7 @@ export default async function LocationHubPage({ params }: { params: Promise<{ lo
       </header>
 
       <AdSlot slotId="location-hub-top" format="horizontal" />
-      <HubJobList jobs={list} />
+      <GatedRoleViewMore initialJobs={(list).slice(0, 10)} extraJobs={(list).slice(10)} />
     </main>
   );
 }

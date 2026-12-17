@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { AdSlot } from "@/components/AdSlot";
-import { HubJobList } from "@/components/HubJobList";
+import { GatedRoleViewMore } from "@/components/GatedRoleViewMore";
 
 export const revalidate = 3600;
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
@@ -82,7 +82,7 @@ export default async function VisaHubPage({ params }: { params: Promise<{ catego
       </header>
 
       <AdSlot slotId="visa-hub-top" format="horizontal" />
-      <HubJobList jobs={list} />
+      <GatedRoleViewMore initialJobs={(list).slice(0, 10)} extraJobs={(list).slice(10)} />
     </main>
   );
 }

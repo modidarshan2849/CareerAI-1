@@ -3,7 +3,7 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { buildCompanySlug, buildJobSlug, sanitizeJobTitle } from "@/lib/jobSlug";
 import { AdSlot } from "@/components/AdSlot";
-import { HubJobList } from "@/components/HubJobList";
+import { GatedRoleViewMore } from "@/components/GatedRoleViewMore";
 
 export const revalidate = 3600;
 
@@ -132,7 +132,7 @@ export default async function CompanyHubPage({
 
       <AdSlot slotId="company-hub-top" format="horizontal" />
 
-      <HubJobList jobs={jobs} emptyMessage={`No active roles currently listed for ${displayName}.`} />
+      <GatedRoleViewMore initialJobs={(jobs).slice(0, 10)} extraJobs={(jobs).slice(10)} />
     </main>
   );
 }

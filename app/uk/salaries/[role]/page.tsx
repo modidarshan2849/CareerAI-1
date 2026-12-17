@@ -1,4 +1,4 @@
-import { HubJobList } from "@/components/HubJobList";
+import { GatedRoleViewMore } from "@/components/GatedRoleViewMore";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
@@ -82,7 +82,7 @@ export default async function UkSalaryHubPage({ params }: { params: Promise<{ ro
         </p>
       </header>
 
-      <HubJobList jobs={jobs.map((j) => ({ ...j, location: j.cleanLocation, salary_range: j.cleanSalary }))} />
+      <GatedRoleViewMore initialJobs={(jobs.map((j) => ({ ...j, location: j.cleanLocation, salary_range: j.cleanSalary }))).slice(0, 10)} extraJobs={(jobs.map((j) => ({ ...j, location: j.cleanLocation, salary_range: j.cleanSalary }))).slice(10)} />
     </main>
   );
 }

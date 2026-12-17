@@ -1,4 +1,4 @@
-import { HubJobList } from "@/components/HubJobList";
+import { GatedRoleViewMore } from "@/components/GatedRoleViewMore";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
@@ -72,7 +72,7 @@ export default async function SkillHubPage({ params }: { params: Promise<{ skill
 
       <AdSlot slotId="skill-hub-top" format="horizontal" />
 
-      <HubJobList jobs={jobs} />
+      <GatedRoleViewMore initialJobs={(jobs).slice(0, 10)} extraJobs={(jobs).slice(10)} />
     </main>
   );
 }
