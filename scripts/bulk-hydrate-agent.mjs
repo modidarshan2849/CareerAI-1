@@ -400,7 +400,18 @@ async function run() {
             const j = await r.json().catch(() => ({}));
             const desc = decodeHtml(j.content || "");
             const pr = Array.isArray(j.pay_input_ranges) ? j.pay_input_ranges.find((p) => p && Number(p.min_cents) > 0 && Number(p.max_cents) >= Number(p.min_cents)) : null;
-            const apiSal = pr ? formatRange(Number(pr.min_cents) / 100, Number(pr.max_cents) / 100, pr.currency_type) : null;
+            let metaSal = null;
+            if (Array.isArray(j.metadata)) {
+              for (const m of j.metadata) {
+                if (!m || !/(pay|salary|compensation)\s*(range|transparency)?/i.test(String(m.name || ""))) continue;
+                if (typeof m.value === "string") { metaSal = extractSal(m.value); if (metaSal) break; }
+                else if (m.value && typeof m.value === "object" && Number(m.value.min_value) > 0 && Number(m.value.max_value) >= Number(m.value.min_value)) {
+                  metaSal = formatRange(m.value.min_value, m.value.max_value, m.value.unit || "USD");
+                  if (metaSal) break;
+                }
+              }
+            }
+            const apiSal = (pr ? formatRange(Number(pr.min_cents) / 100, Number(pr.max_cents) / 100, pr.currency_type) : null) || metaSal;
             if (desc.length >= 160) {
               const res = await saveHydrated(item, desc, apiSal);
               if (res.ok) {

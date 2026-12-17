@@ -212,7 +212,22 @@ export async function fetchAtsPostingDetails(company: string, url: string): Prom
       if (res.ok) {
         const j: any = await res.json();
         const desc = decodeAtsHtml(j?.content || "");
-        const apiSalary = formatGreenhousePayRanges(j?.pay_input_ranges);
+        let metaSalary: string | null = null;
+        if (Array.isArray(j?.metadata)) {
+          for (const m of j.metadata) {
+            if (!m || !/(pay|salary|compensation)\s*(range|transparency)?/i.test(String(m.name || ""))) continue;
+            if (typeof m.value === "string") {
+              metaSalary = extractAtsSalaryRange(m.value);
+              if (metaSalary) break;
+            } else if (m.value && typeof m.value === "object" && Number(m.value.min_value) > 0 && Number(m.value.max_value) >= Number(m.value.min_value)) {
+              const cur = String(m.value.unit || "USD").toUpperCase();
+              const sym = cur === "GBP" ? "£" : cur === "EUR" ? "€" : "$";
+              metaSalary = `${sym}${Math.round(Number(m.value.min_value)).toLocaleString("en-US")} - ${sym}${Math.round(Number(m.value.max_value)).toLocaleString("en-US")}`;
+              break;
+            }
+          }
+        }
+        const apiSalary = formatGreenhousePayRanges(j?.pay_input_ranges) || metaSalary;
         if (desc.length >= 160) {
           return {
             status: "OK",
