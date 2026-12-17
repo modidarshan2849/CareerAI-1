@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
-import { HubJobList } from "@/components/HubJobList";
+import { GatedRoleViewMore } from "@/components/GatedRoleViewMore";
 import { absoluteUrl, cleanPageTitle } from "@/lib/seo";
 import { formatSalaryDisplay, normalizeLocationDisplay } from "@/lib/displayFormat";
 import { isUkJob } from "@/lib/regionFilters";
@@ -95,7 +95,7 @@ export default async function UkRoleHubPage({ params }: { params: Promise<{ role
         </div>
       </header>
 
-      <HubJobList jobs={list} />
+      <GatedRoleViewMore initialJobs={list.slice(0, 10)} extraJobs={list.slice(10)} />
     </main>
   );
 }
