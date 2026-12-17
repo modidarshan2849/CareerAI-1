@@ -762,7 +762,7 @@ export async function runPortfolioSync(options?: {
           title: m.title,
           company: m.company,
           location: m.location,
-          country_code: resolveCatalogCountry(String(jobs[0]?.location || "United States"), isUk ? "GB" : undefined),
+          country_code: resolveCatalogCountry(String(m.location || "United States"), isUk ? "GB" : undefined),
           url: m.url,
           score: 88,
           is_remote: isRemote,
