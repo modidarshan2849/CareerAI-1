@@ -1006,5 +1006,107 @@
     "ats_provider": "greenhouse",
     "board_slug": "monzo",
     "discovery_source": "manual-uk-board"
+  },
+  {
+    "company_name": "Ibotta",
+    "board_slug": "ibotta",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-17T17:09:50.688Z"
+  },
+  {
+    "company_name": "Reddit",
+    "board_slug": "reddit",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:50.688Z"
+  },
+  {
+    "company_name": "Scaleai",
+    "board_slug": "scaleai",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:50.688Z"
+  },
+  {
+    "company_name": "Juniper Square",
+    "board_slug": "junipersquare",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-17T17:09:50.688Z"
+  },
+  {
+    "company_name": "General Dynamics Ordnance and Tactical Systems",
+    "board_slug": "general",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:50.688Z"
+  },
+  {
+    "company_name": "Plaid",
+    "board_slug": "plaid",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-17T17:09:50.688Z"
+  },
+  {
+    "company_name": "Octave",
+    "board_slug": "octave",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:50.688Z"
+  },
+  {
+    "company_name": "Circle",
+    "board_slug": "circle",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-17T17:09:52.336Z"
+  },
+  {
+    "company_name": "Esri",
+    "board_slug": "esri",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:52.336Z"
+  },
+  {
+    "company_name": "Blue Mantis",
+    "board_slug": "blue-mantis",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-17T17:09:52.336Z"
+  },
+  {
+    "company_name": "Blue Mantis",
+    "board_slug": "blue",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-17T17:09:52.336Z"
+  },
+  {
+    "company_name": "Air Force Civilian Career Training",
+    "board_slug": "air",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:52.955Z"
+  },
+  {
+    "company_name": "Rigetti Computing",
+    "board_slug": "rigetti",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-17T17:09:52.955Z"
+  },
+  {
+    "company_name": "Anthropic",
+    "board_slug": "anthropic",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:52.955Z"
+  },
+  {
+    "company_name": "Baseten",
+    "board_slug": "baseten",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-17T17:09:52.955Z"
+  },
+  {
+    "company_name": "Veterans Benefits Administration",
+    "board_slug": "veterans",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:09:55.306Z"
+  },
+  {
+    "company_name": "Block",
+    "board_slug": "block",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-17T17:10:01.350Z"
   }
 ]
