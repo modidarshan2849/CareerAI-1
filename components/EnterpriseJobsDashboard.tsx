@@ -1800,7 +1800,7 @@ function buildRoleAlignedSummary(
     const out: Array<{ job: JobRecord; fit: ReturnType<typeof evaluateCandidateScore> }> = [];
     for (const j of liveJobs || []) {
       if (/\bjobs\s*$/i.test((j.title || "").trim())) continue;
-      if ((dashCountryFilter === "ALL" || dashCountryFilter === "US") && (isNonUsJobLocation(j) || resolveCatalogCountry(`${j.location || ""} ${j.salary_range || ""}`, (j as any).country_code, j.zone) === "GL")) continue;
+      if ((dashCountryFilter === "ALL" || dashCountryFilter === "US") && isNonUsJobLocation(j)) continue;
       const normUrl = String(j.url || "")
         .trim()
         .toLowerCase()
