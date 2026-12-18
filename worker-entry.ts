@@ -340,6 +340,15 @@ export default {
             await runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m (Overdue-Heal)`);
           }
         }
+        // Priority 1: Auto-Heal-26-Gates runs first on idle recovery ticks so it never starves
+        const rawAutoHeal = await kv.get("cron:lane:Auto-Heal-26-Gates").catch(() => null);
+        const parsedAutoHeal = rawAutoHeal ? JSON.parse(rawAutoHeal) : null;
+        const lastAutoHealMs = parsedAutoHeal?.lastRunAt ? new Date(parsedAutoHeal.lastRunAt).getTime() : 0;
+        const autoHealStepMs = Math.max(5, Math.round((archConfig.autoHealIntervalMin || 15) / 5) * 5) * 60_000;
+        if (!lastAutoHealMs || Date.now() - lastAutoHealMs > autoHealStepMs + 5 * 60_000) {
+          console.log("[Auto-Heal] Triggering overdue recovery run for Auto-Heal-26-Gates lane...");
+          await runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m (Overdue-Heal)`);
+        }
         const rawHygiene = await kv.get("cron:lane:Hygiene-Alerts").catch(() => null);
         const parsedHygiene = rawHygiene ? JSON.parse(rawHygiene) : null;
         const lastHygieneMs = parsedHygiene?.lastRunAt ? new Date(parsedHygiene.lastRunAt).getTime() : 0;
@@ -356,14 +365,6 @@ export default {
         if (!lastSnapMs || Date.now() - lastSnapMs > snapStepMs + 5 * 60_000 || snapStuckDelta) {
           console.log("[Auto-Heal] Triggering full recovery rebuild for Snapshot-Refresh lane...");
           await refreshFailoverSnapshotLane(true);
-        }
-        const rawAutoHeal = await kv.get("cron:lane:Auto-Heal-26-Gates").catch(() => null);
-        const parsedAutoHeal = rawAutoHeal ? JSON.parse(rawAutoHeal) : null;
-        const lastAutoHealMs = parsedAutoHeal?.lastRunAt ? new Date(parsedAutoHeal.lastRunAt).getTime() : 0;
-        const autoHealStepMs = Math.max(5, Math.round((archConfig.autoHealIntervalMin || 15) / 5) * 5) * 60_000;
-        if (!lastAutoHealMs || Date.now() - lastAutoHealMs > autoHealStepMs + 5 * 60_000) {
-          console.log("[Auto-Heal] Triggering overdue recovery run for Auto-Heal-26-Gates lane...");
-          await runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m (Overdue-Heal)`);
         }
         const rawHydrate = await kv.get("cron:lane:Hydrate-Descriptions").catch(() => null);
         const parsedHydrate = rawHydrate ? JSON.parse(rawHydrate) : null;

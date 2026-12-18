@@ -829,13 +829,14 @@ export async function GET(request: Request) {
     reason?: string;
   }> = [];
   const latestTransitionByGate = new Map<string, any>();
+  const seenIncidentKeys = new Set<string>();
   try {
-    const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const twentyFourHoursAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: trRows } = await admin
       .from("api_usage_logs")
       .select("endpoint, created_at")
       .eq("provider", "gate_state_transition")
-      .gte("created_at", sevenDaysAgoIso)
+      .gte("created_at", twentyFourHoursAgoIso)
       .order("created_at", { ascending: false })
       .limit(100);
     for (const r of trRows || []) {

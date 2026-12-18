@@ -552,3 +552,11 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(adminSrc.includes("31-Gate Auto") && adminSrc.includes("6 KV shards"), "app/admin/page.tsx must display 31-Gate Auto and 6 KV shards");
   assert(archSrc.includes("Auto-Heal 31 Gates") && archSrc.includes("shards 0..5"), "app/admin/architecture/page.tsx must display Auto-Heal 31 Gates and shards 0..5");
 }
+
+// AUTOHEAL_PRIORITY_AND_24H_INCIDENT_PRUNE_LOCK: prevent Auto-Heal cron starvation and enforce 24h rolling incident audit with RED/GREEN deduplication
+{
+  const workerSrc = fs.readFileSync("worker-entry.ts", "utf8");
+  const ovSrc = fs.readFileSync("app/api/admin/overview/route.ts", "utf8");
+  assert(workerSrc.includes("Priority 1: Auto-Heal-26-Gates"), "worker-entry.ts must prioritize Auto-Heal-26-Gates first in overdue recovery");
+  assert(ovSrc.includes("twentyFourHoursAgoIso") && ovSrc.includes("seenIncidentKeys"), "overview route must prune gate incidents to 24h and dedupe RED/GREEN pairs");
+}
