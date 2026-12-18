@@ -433,7 +433,7 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
     "atsDetailFetcher must support generic Greenhouse, SmartRecruiters, and Lever APIs with double-escaped HTML decoding"
   );
   assert(
-    hydrateCode.includes("placeholderFilter") &&
+    hydrateCode.includes('or("description.is.null,description.eq.")') &&
       !hydrateCode.includes(".limit(2000)") &&
       hydrateCode.includes("allPlaceholders.length === 0") &&
       hydrateCode.includes("markJobsInactiveInFailoverKv") &&
