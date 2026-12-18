@@ -493,7 +493,8 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
               rebuiltRows.push(...(pageRows as Array<Record<string, unknown>>));
               if (pageRows.length < 1000) break;
             }
-            if (rebuiltRows.length > 0) {
+            const minSafeRebuild = Math.floor(dbActiveCount * 0.75);
+            if (rebuiltRows.length > 0 && (rebuiltRows.length >= minSafeRebuild || rebuiltRows.length > relAudit.snapshotRowCount)) {
               const writtenShards = await writeJobsFailoverSnapshot(rebuiltRows, kvBinding);
               if (writtenShards > 0) {
                 await kvBinding.put("ops:autoheal:last_snapshot_rebuild", String(Date.now()), { expirationTtl: 3600 }).catch(() => {});

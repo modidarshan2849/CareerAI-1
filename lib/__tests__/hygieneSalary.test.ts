@@ -519,3 +519,11 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   }
   console.log("MAIN_PAGE_ACTIVE_AND_1K_HYDRATION_LOCK: PASS");
 }
+
+// KV_SNAPSHOT_SHRINK_GUARD_LOCK: prevent partial Worker/AutoHeal fetches from truncating JOBS_FAILOVER_KV shards
+{
+  const workerSrc = fs.readFileSync("worker-entry.ts", "utf8");
+  const healSrc = fs.readFileSync("lib/autoHealEngine.ts", "utf8");
+  assert(workerSrc.includes("Snapshot-Shrink-Guard"), "worker-entry.ts must guard against truncated KV snapshot overwrites");
+  assert(healSrc.includes("minSafeRebuild"), "autoHealEngine.ts must guard against truncated KV snapshot rebuilds");
+}

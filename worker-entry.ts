@@ -281,6 +281,12 @@ export default {
             kvStats.lastError = { message: `Soft cap reached (${kvStats.todayPuts}/${archConfig.dailyKvPutSoftCap})`, lane: "Snapshot-Refresh", at: nowDate.toISOString() };
             return;
           }
+          const preWriteSnap = await readJobsFailoverSnapshot((env as any)?.JOBS_FAILOVER_KV || null).catch(() => null);
+          const preWriteCount = Array.isArray(preWriteSnap?.jobs) ? preWriteSnap!.jobs.length : 0;
+          if (preWriteCount >= 3000 && rows.length < Math.floor(preWriteCount * 0.75)) {
+            console.warn(`[Snapshot-Shrink-Guard] Blocked truncated KV write (${rows.length} < 75% of ${preWriteCount})`);
+            return;
+          }
           const writtenShards = await writeJobsFailoverSnapshot(rows.slice(0, 20000), (env as any)?.JOBS_FAILOVER_KV || null);
           if (writtenShards > 0) trackKvPut("Snapshot-Refresh", writtenShards);
           const modeLabel = (forceFull || minute % 15 === 0 || minute === 10 || minute === 40) ? "full-rebuild" : "delta-500";
