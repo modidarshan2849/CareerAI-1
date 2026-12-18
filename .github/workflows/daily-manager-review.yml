@@ -1,0 +1,58 @@
+name: Daily Manager Agent Review
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # Daily at 7:00 AM EST (12:00 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  daily-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Daily Manager Agent Review
+        env:
+          CAREERAI_BASE_URL: https://careerai.careerai-intel.workers.dev
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npm run agents:daily-review
+
+      - name: Open or update Daily Review Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TODAY=$(date -u +%Y-%m-%d)
+          BRANCH="agent/daily-review-${TODAY}"
+          git config user.name "CareerAI Manager Agent"
+          git config user.email "agent@careerai.local"
+          git checkout -B "$BRANCH"
+          git add docs/daily-reviews/
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(agent): daily manager review for ${TODAY}"
+          git push -u origin "$BRANCH" --force
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "Daily Manager Agent Review — ${TODAY}" \
+            --body-file docs/daily-reviews/LATEST.md \
+            || gh pr edit "$BRANCH" --body-file docs/daily-reviews/LATEST.md

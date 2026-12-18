@@ -17,7 +17,8 @@
     "verify:gates": "npx tsc --noEmit && npm run test:logic",
     "cf:deploy:safe": "git tag -f predeploy-$(date +%Y%m%d-%H%M%S) && npm run cf:deploy",
     "agent:hydrate": "node scripts/bulk-hydrate-agent.mjs",
-    "agent:hydrate:dry": "node scripts/bulk-hydrate-agent.mjs --dry-run"
+    "agent:hydrate:dry": "node scripts/bulk-hydrate-agent.mjs --dry-run",
+    "agents:daily-review": "node scripts/daily-manager-review.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1166.0",
