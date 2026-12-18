@@ -2198,8 +2198,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       }
       if (activeKpiFilter === "FORTUNE_500" && !fit.isFortune500) return false;
 
-      if (minSalaryFloor > 0 && !q) {
-        if (fit.minSalaryAnnual && fit.minSalaryAnnual < minSalaryFloor) return false;
+      if (minSalaryFloor > 0) {
+        if (!fit.minSalaryAnnual || fit.minSalaryAnnual < minSalaryFloor) return false;
       }
 
       if (maxMiles > 0 && !q) {

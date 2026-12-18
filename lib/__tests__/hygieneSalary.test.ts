@@ -527,3 +527,12 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(workerSrc.includes("Snapshot-Shrink-Guard"), "worker-entry.ts must guard against truncated KV snapshot overwrites");
   assert(healSrc.includes("minSafeRebuild"), "autoHealEngine.ts must guard against truncated KV snapshot rebuilds");
 }
+
+// COMPENSATION_FILTER_KPI_LOCK: minSalaryFloor must strictly exclude unlisted/below-floor roles so KPIs update accurately
+{
+  const dashSrc = fs.readFileSync("components/EnterpriseJobsDashboard.tsx", "utf8");
+  assert(
+    dashSrc.includes("if (!fit.minSalaryAnnual || fit.minSalaryAnnual < minSalaryFloor) return false;"),
+    "EnterpriseJobsDashboard must exclude unlisted and below-floor salaries when minSalaryFloor > 0"
+  );
+}
