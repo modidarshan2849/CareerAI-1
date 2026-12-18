@@ -544,3 +544,11 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(hydSrc.includes("Avoid unindexed ILIKE + count:exact"), "hydrate-descriptions must not run unindexed ILIKE + count:exact");
   assert(liveSrc.includes("Subrequest budget guard"), "live-sync must cap stale-sweep subrequests under Cloudflare 50-subrequest limit");
 }
+
+// ADMIN_31_GATE_AND_6_SHARD_PARITY_LOCK: keep admin overview & architecture UI aligned on 31 gates and 6 KV shards
+{
+  const adminSrc = fs.readFileSync("app/admin/page.tsx", "utf8");
+  const archSrc = fs.readFileSync("app/admin/architecture/page.tsx", "utf8");
+  assert(adminSrc.includes("31-Gate Auto") && adminSrc.includes("6 KV shards"), "app/admin/page.tsx must display 31-Gate Auto and 6 KV shards");
+  assert(archSrc.includes("Auto-Heal 31 Gates") && archSrc.includes("shards 0..5"), "app/admin/architecture/page.tsx must display Auto-Heal 31 Gates and shards 0..5");
+}

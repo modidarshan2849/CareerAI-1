@@ -153,7 +153,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.8 • 30-Gate Auto</span>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.8 • 31-Gate Auto</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
@@ -281,7 +281,7 @@ export default function AdminCommandCenterPage() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
                 <div className="mt-0.5 text-xs text-slate-300">
-                  {data?.automationGating?.policy || "Autonomous 30-gate verification (G1-G30) with <=5m Red-to-Green self-repair & automated SEO hub pruning"}
+                  {data?.automationGating?.policy || "Autonomous 31-gate verification (G1-G31) with <=5m Red-to-Green self-repair & automated SEO hub pruning"}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -308,7 +308,7 @@ export default function AdminCommandCenterPage() {
                   <div>
                     <h2 className="text-sm font-bold text-white">31-Gate Autonomous Quality, Edge HTTP, AI, Billing, Funnel &amp; &lt;=5m SLA Matrix</h2>
                     <p className="text-xs text-slate-400">
-                      Autonomous verification &amp; &lt;=5-minute Red-to-Green self-repair across all 30 gates (G1–G30) with incident recovery timestamps
+                      Autonomous verification &amp; &lt;=5-minute Red-to-Green self-repair across all 31 gates (G1–G31) with incident recovery timestamps
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -587,7 +587,7 @@ export default function AdminCommandCenterPage() {
                     </p>
                   </div>
                   <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-3 py-1 font-mono text-[11px] font-bold text-indigo-200">
-                    Self-Evolving Daily • 30/30 Gates
+                    Self-Evolving Daily • 31/31 Gates
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -934,7 +934,7 @@ export default function AdminCommandCenterPage() {
       <section className="rounded-xl border border-slate-700/60 bg-slate-900/70 p-4 my-4">
         <h2 className="text-base font-semibold text-white">Failover Lanes &amp; Free-Tier Guardrails</h2>
         <p className="text-xs text-slate-300 mt-1">
-          KV Namespace <code>a0968eb320314aa39cb84a5b6b92baf4</code> (<code>careerai:jobs_snapshot_v1</code>, up to 12,500 jobs across 5 KV shards + delta buffer) + Edge Cache primary · Supabase active in <strong>Lane-X</strong> (toggleable live in <a href="/admin/architecture" className="underline text-indigo-300 hover:text-indigo-200">Architecture &amp; Quotas</a>).
+          KV Namespace <code>a0968eb320314aa39cb84a5b6b92baf4</code> (<code>careerai:jobs_snapshot_v1</code>, up to 15,000 jobs across 6 KV shards + delta buffer) + Edge Cache primary · Supabase active in <strong>Lane-X</strong> (toggleable live in <a href="/admin/architecture" className="underline text-indigo-300 hover:text-indigo-200">Architecture &amp; Quotas</a>).
         </p>
         <ul className="text-xs text-slate-300 mt-2 space-y-1 list-disc pl-4">
           <li><strong>CPU Guardrail:</strong> 10 ms Free Worker CPU limit per request — keep public limits bounded and rely on edge cache (<code>s-maxage=120</code>).</li>

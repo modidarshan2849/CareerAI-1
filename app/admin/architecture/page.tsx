@@ -23,7 +23,7 @@ interface ArchResponse {
 const FAILOVER_MATRIX = [
   {
     subsystem: "Job Catalog Read (/api/jobs/verified)",
-    primary: "Cloudflare Workers KV (JOBS_FAILOVER_KV shards 0..4)",
+    primary: "Cloudflare Workers KV (JOBS_FAILOVER_KV shards 0..5)",
     fallback: "Supabase Postgres (verified_jobs via service role)",
     emergency: "Browser localStorage + SSR initialJobs",
     laneKey: "Snapshot-Refresh",
@@ -45,7 +45,7 @@ const FAILOVER_MATRIX = [
   {
     subsystem: "Link & Expiry Hygiene",
     primary: "Sweep-Active (/api/jobs/sweep-active)",
-    fallback: "Auto-Heal-26-Gates (/api/admin/heal-gates)",
+    fallback: "Auto-Heal 31 Gates (/api/admin/heal-gates)",
     emergency: "Hygiene-Alerts (/api/cron/sync-jobs)",
     laneKey: "Auto-Heal-26-Gates",
   },
@@ -315,7 +315,7 @@ export default function AdminArchitecturePage() {
               { key: "Live-Discovery", label: "Live Discovery", cadence: "Every 30m (:00/:30)", maxAgeMin: 75, fix: "Run POST /api/jobs/live-sync or check Serper quota." },
               { key: "ATS-Portfolio", label: "ATS Portfolio", cadence: "Every 30m (:05/:35)", maxAgeMin: 75, fix: "Run GET /api/jobs/sync-portfolio to refresh ATS boards." },
               { key: "Snapshot-Refresh", label: "KV Snapshot", cadence: "Every 60m (:10)", maxAgeMin: 120, fix: "Verify JOBS_FAILOVER_KV binding and run /api/admin/heal-gates." },
-              { key: "Auto-Heal-26-Gates", label: "Auto-Heal 26 Gates", cadence: "Every 15m (:15/:45)", maxAgeMin: 45, fix: "Trigger GET /api/admin/heal-gates to clear stale gates." },
+              { key: "Auto-Heal-26-Gates", label: "Auto-Heal 31 Gates", cadence: "Every 15m (:15/:45)", maxAgeMin: 45, fix: "Trigger GET /api/admin/heal-gates to clear stale gates." },
               { key: "Hydrate-Descriptions", label: "Hydrate Descriptions", cadence: "Every 60m (:20)", maxAgeMin: 120, fix: "Trigger POST /api/jobs/hydrate-descriptions (short-circuits at 0 placeholders)." },
               { key: "Bulk-Hydrate-Agent", label: "Bulk Hydrate Agent", cadence: "Every 4h (:15 UTC · GH Actions, $0)", maxAgeMin: 300, fix: "Open GitHub Actions -> CareerAI Bulk ATS Hydration Agent -> Run workflow (or npm run agent:hydrate)." },
               { key: "Sweep-Active", label: "Sweep Active", cadence: "Every 60m (:25)", maxAgeMin: 120, fix: "Trigger GET /api/jobs/sweep-active to prune expired roles." },
@@ -703,7 +703,7 @@ export default function AdminArchitecturePage() {
             {(
               [
                 ["snapshotIntervalMin", "Snapshot-Refresh (min)"],
-                ["autoHealIntervalMin", "Auto-Heal-26-Gates (min)"],
+                ["autoHealIntervalMin", "Auto-Heal 31 Gates (min)"],
                 ["liveDiscoveryIntervalMin", "Live-Discovery (min)"],
                 ["atsPortfolioIntervalMin", "ATS-Portfolio (min)"],
                 ["hydrateIntervalMin", "Hydrate-Descriptions (min)"],
