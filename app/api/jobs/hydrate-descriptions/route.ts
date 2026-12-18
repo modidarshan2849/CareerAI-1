@@ -211,20 +211,18 @@ export async function POST(req: NextRequest) {
     }
 
     // Batch mode: query placeholders directly in Supabase (no blind cap)
-    const placeholderFilter =
-      "description.is.null,description.eq.,description.ilike.*Visit the direct employer*,description.ilike.*opportunity with*";
-
     const selectCols = "id, company, title, location, country_code, url, source, description, salary_range, work_mode, sponsorship_status";
-    const fetchPoolSize = Math.min(Math.max(batchLimit * 4, 80), 200);
+    const fetchPoolSize = Math.min(Math.max(batchLimit * 4, 60), 120);
 
-    const { data: queriedPlaceholders, error: listErr, count: totalPlaceholders } = await supabase
+    // Avoid unindexed ILIKE + count:exact full-table scans that trigger Postgres statement timeouts
+    const { data: queriedPlaceholders, error: listErr } = await supabase
       .from("verified_jobs")
-      .select(selectCols, { count: "exact" })
+      .select(selectCols)
       .eq("is_active", true)
-      .or(placeholderFilter)
-      .not("url", "ilike", "%linkedin.com%")
+      .or("description.is.null,description.eq.")
       .order("first_seen_at", { ascending: false, nullsFirst: false })
       .limit(fetchPoolSize);
+    const totalPlaceholders = Array.isArray(queriedPlaceholders) ? queriedPlaceholders.length : 0;
 
     if (listErr || !Array.isArray(queriedPlaceholders)) {
       return NextResponse.json(

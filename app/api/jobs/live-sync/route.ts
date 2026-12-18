@@ -1349,7 +1349,8 @@ export async function POST(req: NextRequest) {
   const removedUrls: string[] = [];
   const verifiedIds: string[] = [];
 
-  const queue = staleCandidates || [];
+  // Subrequest budget guard: Sweep-Active lane handles expiry checks; keep live-sync under 50 subrequests
+  const queue = (bulkItSweep ? (staleCandidates || []).slice(0, 5) : []);
   for (let i = 0; i < queue.length; i += 25) {
     const batch = queue.slice(i, i + 25);
     await Promise.all(
@@ -1384,7 +1385,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-    const liveSweep = await runTwoStrikeSweep(supabase, 75).catch(() => null);
+    const liveSweep = bulkItSweep ? await runTwoStrikeSweep(supabase, 10).catch(() => null) : null;
   return NextResponse.json({
     ok: !insertError,
     success: !insertError,

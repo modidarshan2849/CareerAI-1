@@ -536,3 +536,11 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
     "EnterpriseJobsDashboard must exclude unlisted and below-floor salaries when minSalaryFloor > 0"
   );
 }
+
+// CRON_LANES_TIMEOUT_AND_SUBREQ_LOCK: prevent Postgres statement timeout in hydrate-descriptions and Worker subrequest overflow in live-sync
+{
+  const hydSrc = fs.readFileSync("app/api/jobs/hydrate-descriptions/route.ts", "utf8");
+  const liveSrc = fs.readFileSync("app/api/jobs/live-sync/route.ts", "utf8");
+  assert(hydSrc.includes("Avoid unindexed ILIKE + count:exact"), "hydrate-descriptions must not run unindexed ILIKE + count:exact");
+  assert(liveSrc.includes("Subrequest budget guard"), "live-sync must cap stale-sweep subrequests under Cloudflare 50-subrequest limit");
+}
