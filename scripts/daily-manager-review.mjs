@@ -23,7 +23,7 @@ async function probe(name, endpoint, opts = {}) {
         ...(process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {}),
       },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(opts.timeoutMs || 15000),
     });
     const text = await res.text();
     const ms = Date.now() - start;
@@ -116,7 +116,7 @@ async function main() {
     p0.push(`**Catalog Shrink Alert**: \`x-careerai-total\` is \`${verified.totalHeader}\` (expected >= 1000).`);
   }
   await probe("Hydrate-Descriptions (POST)", "/api/jobs/hydrate-descriptions?limit=5", { method: "POST", body: {} });
-  await probe("ATS-Portfolio (GET)", "/api/jobs/sync-portfolio");
+  await probe("ATS-Portfolio (GET)", "/api/jobs/sync-portfolio", { timeoutMs: 35000 });
   await probe("Admin Telemetry", "/api/admin/telemetry");
   await probe("Admin Overview", "/api/admin/overview");
 
