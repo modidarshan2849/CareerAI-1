@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 interface PreviewJob {
   id: string;
@@ -33,18 +33,19 @@ async function getLandingMetrics() {
         sb
           .from("verified_jobs")
           .select("id", { count: "exact", head: true })
-          .neq("is_active", false),
+          .eq("is_active", true),
         sb
           .from("verified_jobs")
           .select("id", { count: "exact", head: true })
-          .neq("is_active", false)
+          .eq("is_active", true)
           .or(
             "title.ilike.%analyst%,title.ilike.%analytics%,title.ilike.%data%,title.ilike.%business intelligence%"
           ),
         sb
           .from("verified_jobs")
           .select("id, company, title, location, work_mode, salary_range")
-          .neq("is_active", false)
+          .eq("is_active", true)
+          .not("description", "ilike", "%Visit the direct employer application link%")
           .order("first_seen_at", { ascending: false, nullsFirst: false })
           .limit(6),
       ]);

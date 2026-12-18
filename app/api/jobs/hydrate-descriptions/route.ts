@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Already hydrated: verify status and re-check salary/sponsorship without re-fetching ATS text
-      if (!isPlaceholderDescription(row.description)) {
+      if (!isPlaceholderDescription(row.description) && String(row.description || "").trim().length >= 1000) {
         const liveCheck = await verifyLiveJobStatus(activeUrl);
         if (liveCheck.status === "CLOSED") {
           await supabase

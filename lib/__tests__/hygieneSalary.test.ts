@@ -499,3 +499,23 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   );
   console.log("BULK_HYDRATE_ADMIN_AND_NO_CLOBBER_LOCK: PASS");
 })();
+
+// Pre-deploy lock: Main page strict active/freshness + 1,000-char description hydration gate
+{
+  const fsSync = require("fs");
+  const homeSrc = fsSync.readFileSync("app/page.tsx", "utf8");
+  if (homeSrc.includes('.neq("is_active", false)')) {
+    throw new Error("app/page.tsx must use .eq('is_active', true), not .neq('is_active', false)");
+  }
+  if (!homeSrc.includes("export const revalidate = 300;")) {
+    throw new Error("app/page.tsx revalidate must be <= 300s to prevent stale expired jobs");
+  }
+  if (!homeSrc.includes("Visit the direct employer application link")) {
+    throw new Error("app/page.tsx preview query must exclude placeholder descriptions");
+  }
+  const hydSrc = fsSync.readFileSync("app/api/jobs/hydrate-descriptions/route.ts", "utf8");
+  if (!hydSrc.includes(".trim().length >= 1000")) {
+    throw new Error("hydrate-descriptions must enforce >= 1000 char description threshold");
+  }
+  console.log("MAIN_PAGE_ACTIVE_AND_1K_HYDRATION_LOCK: PASS");
+}
