@@ -1,4 +1,4 @@
-# CareerAI Daily Manager Review — 2026-12-18
+# CareerAI Daily Manager Review — 2026-12-19
 
 **Status:** GREEN (0 P0 issues)  
 **Target:** `https://careerai.careerai-intel.workers.dev`  
@@ -9,11 +9,11 @@
 ## 1. Live Production & Payload Probes
 | Check | Endpoint | HTTP | Latency | Catalog Total | Masked Failure |
 |---|---|---:|---:|---:|---|
-| Verified Jobs Catalog | `/api/jobs/verified?page=0&limit=25` | 200 | 1189ms | 12732 | No |
-| Hydrate-Descriptions (POST) | `/api/jobs/hydrate-descriptions?limit=5` | 200 | 2210ms | — | No |
-| ATS-Portfolio (GET) | `/api/jobs/sync-portfolio` | 200 | 15477ms | — | No |
-| Admin Telemetry | `/api/admin/telemetry` | 401 | 385ms | — | No |
-| Admin Overview | `/api/admin/overview` | 401 | 347ms | — | No |
+| Verified Jobs Catalog | `/api/jobs/verified?page=0&limit=25` | 200 | 1022ms | 13059 | No |
+| Hydrate-Descriptions (POST) | `/api/jobs/hydrate-descriptions?limit=5` | 200 | 1692ms | — | No |
+| ATS-Portfolio (GET) | `/api/jobs/sync-portfolio` | 200 | 5212ms | — | No |
+| Admin Telemetry | `/api/admin/telemetry` | 401 | 128ms | — | No |
+| Admin Overview | `/api/admin/overview` | 401 | 510ms | — | No |
 
 ## 2. Findings
 ### P0 — Runtime / Data / Build Blockers (0)
@@ -27,6 +27,9 @@
 
 ## 4. Recent Changes Reviewed
 ```
+a587188 chore(ingest): auto-add discovered ATS boards [skip ci]
+6146be0 Merge pull request #1 from modidarshan2849/agent/daily-review-2026-12-18
+dc058d9 chore(agent): daily manager review for 2026-12-18
 c4c0935 fix(agent): raise ATS-Portfolio probe timeout to 35s to prevent false P0s
 d1eba89 fix(ci): use --legacy-peer-deps for Capacitor peer mismatch in daily review
 de2d6fa feat(agent): add autonomous daily manager reviewer and GitHub PR workflow
@@ -36,7 +39,4 @@ ed3f71b test: align hydrate-descriptions gate with timeout-safe null/empty filte
 f994335 fix: eliminate hydrate-descriptions timeout and live-sync subrequest overflow
 83c8f19 fix: strict compensation filter KPI update + lock
 aae3138 fix: add 75% KV snapshot shrink-guard to worker-entry and autoHealEngine
-0489d79 Enforce strict active/5m main page gate, 1000-char hydration threshold, and pre-deploy validation lock
-a3db014 Use matched job location m.location in runPortfolioSync country resolution
-c9cf6d9 Allow GL-tagged jobs through isStrictUsMatch on /api/jobs/verified
 ```
