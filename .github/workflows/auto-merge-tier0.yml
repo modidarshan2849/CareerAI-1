@@ -1,0 +1,59 @@
+name: Tier-0 Safe Auto-Merge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  tier0-check:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify PR Risk Tier
+        id: tier
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          echo "Changed files:"
+          echo "$CHANGED"
+          IS_TIER0="true"
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              docs/daily-reviews/*|docs/seo-audits/*|docs/employer-growth/*|data/ats-portfolio.json|app/sitemap.ts)
+                ;;
+              *)
+                IS_TIER0="false"
+                echo "Non-Tier-0 file detected: $file"
+                ;;
+            esac
+          done <<< "$CHANGED"
+          echo "is_tier0=$IS_TIER0" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        if: steps.tier.outputs.is_tier0 == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify TypeScript & 38-Gate Logic Suite
+        if: steps.tier.outputs.is_tier0 == 'true'
+        run: npm ci --no-audit --no-fund && npx tsc --noEmit && npm run test:logic
+
+      - name: Squash & Merge Tier-0 PR
+        if: steps.tier.outputs.is_tier0 == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr merge ${{ github.event.pull_request.number }} --squash --auto || \
+          gh pr merge ${{ github.event.pull_request.number }} --squash

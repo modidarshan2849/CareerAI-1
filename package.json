@@ -21,7 +21,8 @@
     "agents:daily-review": "node scripts/agents/manager-orchestrator.mjs",
     "agents:seo": "node scripts/agents/seo-growth-agent.mjs",
     "agents:employers": "node scripts/agents/employer-growth-agent.mjs",
-    "agents:pr-review": "node scripts/agents/pr-code-reviewer.mjs"
+    "agents:pr-review": "node scripts/agents/pr-code-reviewer.mjs",
+    "agents:canary-smoke": "node scripts/agents/canary-smoke.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1166.0",
