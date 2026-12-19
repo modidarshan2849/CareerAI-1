@@ -6,30 +6,12 @@ import type { Metadata, Viewport } from "next";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { LegalFooter } from "@/components/LegalFooter";
 import { SeoHubDirectory } from "@/components/SeoHubDirectory";
-import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-mono",
-  display: "swap",
-});
+const plusJakarta = { variable: "" };
+const inter = { variable: "" };
+const jetbrainsMono = { variable: "" };
 
 const baseSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
 
