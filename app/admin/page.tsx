@@ -153,7 +153,7 @@ export default function AdminCommandCenterPage() {
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <h1 className="text-xl font-extrabold tracking-tight text-white">CareerAI Admin</h1>
-              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v4.8 • 31-Gate Auto</span>
+              <span className="rounded-full bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">v5.0 • 38-Gate Auto</span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
               Clean operational overview, live ATS ingestion &amp; Page-1 SEO readiness
@@ -306,9 +306,9 @@ export default function AdminCommandCenterPage() {
               <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-bold text-white">31-Gate Autonomous Quality, Edge HTTP, AI, Billing, Funnel &amp; &lt;=5m SLA Matrix</h2>
+                    <h2 className="text-sm font-bold text-white">38-Gate Autonomous Quality, Edge HTTP, SEO, Employer Growth, AI &amp; &lt;=5m SLA Matrix</h2>
                     <p className="text-xs text-slate-400">
-                      Autonomous verification &amp; &lt;=5-minute Red-to-Green self-repair across all 31 gates (G1–G31) with incident recovery timestamps
+                      Autonomous verification &amp; &lt;=5-minute Red-to-Green self-repair across all 38 gates (G1–G38: SRE, Hygiene, UI, SEO &amp; Weekly US/UK Employer Growth) with incident recovery timestamps
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -587,7 +587,7 @@ export default function AdminCommandCenterPage() {
                     </p>
                   </div>
                   <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-3 py-1 font-mono text-[11px] font-bold text-indigo-200">
-                    Self-Evolving Daily • 31/31 Gates
+                    Self-Evolving Daily • 38/38 Gates
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

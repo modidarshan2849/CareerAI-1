@@ -7,11 +7,11 @@ export async function runUiMobileAgent() {
 
   const adminPage = fs.readFileSync("app/admin/page.tsx", "utf8");
   const archPage = fs.readFileSync("app/admin/architecture/page.tsx", "utf8");
-  if (!adminPage.includes("31-Gate Auto") || !adminPage.includes("6 KV shards")) {
-    p1.push("**[G29] Admin Overview Parity**: `app/admin/page.tsx` missing `31-Gate Auto` or `6 KV shards` copy.");
+  if (!adminPage.includes("38-Gate Auto") || !adminPage.includes("6 KV shards")) {
+    p1.push("**[G29] Admin Overview Parity**: `app/admin/page.tsx` missing `38-Gate Auto` or `6 KV shards` copy.");
   }
-  if (!archPage.includes("Auto-Heal 31 Gates") || !archPage.includes("shards 0..5")) {
-    p1.push("**[G29] Admin Architecture Parity**: `app/admin/architecture/page.tsx` missing `Auto-Heal 31 Gates` or `shards 0..5` copy.");
+  if (!archPage.includes("Auto-Heal 38 Gates") || !archPage.includes("shards 0..5")) {
+    p1.push("**[G29] Admin Architecture Parity**: `app/admin/architecture/page.tsx` missing `Auto-Heal 38 Gates` or `shards 0..5` copy.");
   }
 
   const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));

@@ -549,8 +549,8 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
 {
   const adminSrc = fs.readFileSync("app/admin/page.tsx", "utf8");
   const archSrc = fs.readFileSync("app/admin/architecture/page.tsx", "utf8");
-  assert(adminSrc.includes("31-Gate Auto") && adminSrc.includes("6 KV shards"), "app/admin/page.tsx must display 31-Gate Auto and 6 KV shards");
-  assert(archSrc.includes("Auto-Heal 31 Gates") && archSrc.includes("shards 0..5"), "app/admin/architecture/page.tsx must display Auto-Heal 31 Gates and shards 0..5");
+  assert(adminSrc.includes("38-Gate Auto") && adminSrc.includes("6 KV shards"), "app/admin/page.tsx must display 38-Gate Auto and 6 KV shards");
+  assert(archSrc.includes("Auto-Heal 38 Gates") && archSrc.includes("shards 0..5"), "app/admin/architecture/page.tsx must display Auto-Heal 38 Gates and shards 0..5");
 }
 
 // AUTOHEAL_PRIORITY_AND_24H_INCIDENT_PRUNE_LOCK: prevent Auto-Heal cron starvation and enforce 24h rolling incident audit with RED/GREEN deduplication
