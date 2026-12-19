@@ -494,7 +494,8 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
     archApiCode.includes("Bulk-Hydrate-Agent") &&
       archPageCode.includes("Bulk-Hydrate-Agent") &&
       telApiCode.includes("Bulk-Hydrate-Agent") &&
-      ovApiCode.includes('gate: "G31"'),
+      ovApiCode.includes('gate: "G31"') &&
+      ovApiCode.includes('gate: "G38"'),
     "Bulk-Hydrate-Agent heartbeat must be surfaced across /admin (G31), /admin/architecture, and /admin/telemetry"
   );
   console.log("BULK_HYDRATE_ADMIN_AND_NO_CLOBBER_LOCK: PASS");
