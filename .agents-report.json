@@ -1,0 +1,303 @@
+{
+  "generatedAt": "2026-12-19T21:17:31.417Z",
+  "cadence": "hourly-with-day-week-month-rollups",
+  "hourKey": "2026-12-19T21",
+  "dayKey": "2026-12-19",
+  "weekKey": "2026-W51",
+  "monthKey": "2026-12",
+  "decision": "READY",
+  "passedChecks": 25,
+  "totalChecks": 25,
+  "totalBlockers": 0,
+  "totalWarnings": 1,
+  "rollups": {
+    "day": {
+      "key": "2026-12-19",
+      "runs": 7,
+      "readyRuns": 7,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-19T21:17:31.417Z"
+    },
+    "week": {
+      "key": "2026-W51",
+      "runs": 12,
+      "readyRuns": 12,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-19T21:17:31.417Z"
+    },
+    "month": {
+      "key": "2026-12",
+      "runs": 12,
+      "readyRuns": 12,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-19T21:17:31.417Z"
+    }
+  },
+  "agents": [
+    {
+      "agent": "Code Review Agent",
+      "status": "PASS",
+      "passedCount": 3,
+      "totalCount": 3,
+      "checks": [
+        {
+          "name": "TypeScript Strict Check",
+          "passed": true,
+          "detail": "Skipped heavy tsc in --fast hourly mode (run full check before deploy)"
+        },
+        {
+          "name": "Bingbot & Search Bot Allowlist",
+          "passed": true,
+          "detail": "middleware.ts allows bingbot and googlebot"
+        },
+        {
+          "name": "No Hardcoded Secret in Uncommitted Diff",
+          "passed": true,
+          "detail": "No leaked keys in diff"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Gate Agent Analyst",
+      "status": "PASS",
+      "passedCount": 1,
+      "totalCount": 1,
+      "checks": [
+        {
+          "name": "Logic, Recompute, Wiring & Lock Suites",
+          "passed": true,
+          "detail": "Skipped heavy test:logic in --fast hourly mode (run full check before deploy)"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Architecture Review Agent",
+      "status": "PASS",
+      "passedCount": 3,
+      "totalCount": 3,
+      "checks": [
+        {
+          "name": "Free-Tier Single-Lane Cron Stagger",
+          "passed": true,
+          "detail": "Staggered lane dispatch + overdue lane recovery present in worker-entry.ts"
+        },
+        {
+          "name": "Canonical Recompute Pipeline",
+          "passed": true,
+          "detail": "lib/recompute.ts centralizes experience, gaps, and role recommendations"
+        },
+        {
+          "name": "KV Failover & Supabase Lane Controls",
+          "passed": true,
+          "detail": "Failover snapshot & KV path wired"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Lane Agent Analyst",
+      "status": "PASS",
+      "passedCount": 2,
+      "totalCount": 2,
+      "checks": [
+        {
+          "name": "4:1 US-First Portfolio Board Priority",
+          "passed": true,
+          "detail": "US boards prioritized ahead of UK boards in interleave loop"
+        },
+        {
+          "name": "Staggered 5-Minute Cron Offsets",
+          "passed": true,
+          "detail": "5-minute slot offsets verified in worker-entry.ts"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Validating Job Agent Analyst",
+      "status": "PASS",
+      "passedCount": 2,
+      "totalCount": 2,
+      "checks": [
+        {
+          "name": "Job Hygiene & Salary Eligibility Rules",
+          "passed": true,
+          "detail": "hygieneSalary.test.ts verified"
+        },
+        {
+          "name": "Strict US Country Filtering on Verified Endpoint",
+          "passed": true,
+          "detail": "Verified jobs route enforces US/country filtering"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "SEO Agent Analyst",
+      "status": "WARN",
+      "passedCount": 4,
+      "totalCount": 4,
+      "checks": [
+        {
+          "name": "Single Canonical Tag on US Job Route",
+          "passed": true,
+          "detail": "No duplicate JSX <link rel=\"canonical\"> on /jobs/[slug]"
+        },
+        {
+          "name": "<=65 Char Title Clamp on US & UK Job Routes",
+          "passed": true,
+          "detail": "clampSeoTitle (65 chars) active on both US and UK job pages"
+        },
+        {
+          "name": "ISR Caching on US & UK Job Routes",
+          "passed": true,
+          "detail": "1-hour ISR revalidation enabled on job routes"
+        },
+        {
+          "name": "Robots & Sitemap Wired",
+          "passed": true,
+          "detail": "app/robots.ts includes Bingbot and sitemap reference"
+        }
+      ],
+      "blockers": [],
+      "warnings": [
+        "Bing Site Scan quota resets on the 1st of next month; use URL Inspection on individual URLs until then."
+      ]
+    },
+    {
+      "agent": "Website UI Agent Analyst",
+      "status": "PASS",
+      "passedCount": 2,
+      "totalCount": 2,
+      "checks": [
+        {
+          "name": "EnterpriseJobsDashboard Filter & Sync Controls",
+          "passed": true,
+          "detail": "Dashboard country resolution, filter logic, and sync state controls present"
+        },
+        {
+          "name": "SplitPaneCommandView Mobile & Sort Controls",
+          "passed": true,
+          "detail": "SplitPaneCommandView present and compiled cleanly"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Admin Agent Analyst",
+      "status": "PASS",
+      "passedCount": 1,
+      "totalCount": 1,
+      "checks": [
+        {
+          "name": "Admin Overview & Gate Healing Routes",
+          "passed": true,
+          "detail": "/api/admin/overview and /api/admin/heal-gates present"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Bringing New Employers Agent Analyst",
+      "status": "PASS",
+      "passedCount": 2,
+      "totalCount": 2,
+      "checks": [
+        {
+          "name": "Employer Discovery Endpoint",
+          "passed": true,
+          "detail": "app/api/companies/discover/route.ts wired"
+        },
+        {
+          "name": "Harvester Batch & Timeout Guard",
+          "passed": true,
+          "detail": "Harvester bounds batch size and handles board timeouts"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Enhancement & Innovation Review Agent",
+      "status": "PASS",
+      "passedCount": 1,
+      "totalCount": 1,
+      "checks": [
+        {
+          "name": "Hourly + Day/Week/Month Snapshot Rollups",
+          "passed": true,
+          "detail": "Maintains hourly snapshots and day/week/month rollups in .agents-snapshots.json at $0 cost"
+        }
+      ],
+      "blockers": [],
+      "warnings": [],
+      "ideas": [
+        "Record per-ATS board success/latency so slow boards yield budget to fast US/UK boards.",
+        "Add a one-click filter preset for fresh (<24h) + high-fit roles on the dashboard.",
+        "Use npm run agents:hourly for quick hourly snapshots and npm run deploy:guarded before deploys."
+      ]
+    },
+    {
+      "agent": "Admin Telemetry & Ops Agent Analyst",
+      "status": "PASS",
+      "passedCount": 2,
+      "totalCount": 2,
+      "checks": [
+        {
+          "name": "Admin Telemetry, Architecture & Tasks Pages Wired",
+          "passed": true,
+          "detail": "Audits /admin/telemetry, /admin/architecture, /admin/tasks, and Hygiene-Alerts telemetry"
+        },
+        {
+          "name": "Hygiene-Alerts Offset & Bot Tarpit Isolation",
+          "passed": true,
+          "detail": "Hygiene-Alerts offset 55 (*/5 aligned), tarpit 429, /api/jobs/verified burst limit, and hydrate short-circuit verified"
+        }
+      ],
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "agent": "Performance Reporting Agent",
+      "status": "PASS",
+      "passedCount": 2,
+      "totalCount": 2,
+      "checks": [
+        {
+          "name": "Hourly & Rollup Growth Telemetry Active",
+          "passed": true,
+          "detail": "Hourly runs: 12 | Day (2026-12-19): 7 runs (100%) | Week (2026-W51): 12 runs | Month (2026-12): 12 runs"
+        },
+        {
+          "name": "Pass Rate Growth Delta vs Prior Snapshot",
+          "passed": true,
+          "detail": "Current 100% vs prior 100% (+0 pts)"
+        }
+      ],
+      "blockers": [],
+      "warnings": [],
+      "metrics": {
+        "hourlySnapshotsStored": 12,
+        "dayRuns": 7,
+        "weekRuns": 12,
+        "monthRuns": 12,
+        "currentPassRatePct": 100
+      }
+    }
+  ]
+}

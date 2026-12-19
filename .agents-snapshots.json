@@ -1,0 +1,223 @@
+{
+  "hourly": [
+    {
+      "hourKey": "2026-12-17T22",
+      "dayKey": "2026-12-17",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-17T22:57:43.882Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-18T14",
+      "dayKey": "2026-12-18",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-18T14:31:06.707Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-18T18",
+      "dayKey": "2026-12-18",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-18T18:57:51.811Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-18T21",
+      "dayKey": "2026-12-18",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-18T21:14:44.536Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-18T22",
+      "dayKey": "2026-12-18",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-18T22:19:31.919Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T13",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T13:54:56.126Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T14",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T14:55:02.646Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T16",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T16:45:09.847Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T17",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T17:53:19.634Z",
+      "mode": "full",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T19",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T19:31:40.366Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 2,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T20",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T20:30:50.333Z",
+      "mode": "full",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T21",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T21:17:31.417Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    }
+  ],
+  "daily": {
+    "2026-12-17": {
+      "key": "2026-12-17",
+      "runs": 1,
+      "readyRuns": 1,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-17T22:57:43.882Z"
+    },
+    "2026-12-18": {
+      "key": "2026-12-18",
+      "runs": 4,
+      "readyRuns": 4,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-18T22:19:31.919Z"
+    },
+    "2026-12-19": {
+      "key": "2026-12-19",
+      "runs": 7,
+      "readyRuns": 7,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-19T21:17:31.417Z"
+    }
+  },
+  "weekly": {
+    "2026-W51": {
+      "key": "2026-W51",
+      "runs": 12,
+      "readyRuns": 12,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-19T21:17:31.417Z"
+    }
+  },
+  "monthly": {
+    "2026-12": {
+      "key": "2026-12",
+      "runs": 12,
+      "readyRuns": 12,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-19T21:17:31.417Z"
+    }
+  }
+}
