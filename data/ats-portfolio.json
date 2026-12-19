@@ -1108,5 +1108,11 @@
     "board_slug": "block",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-17T17:10:01.350Z"
+  },
+  {
+    "company_name": "Axle Energy",
+    "board_slug": "axle",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-19T15:46:33.971Z"
   }
 ]
