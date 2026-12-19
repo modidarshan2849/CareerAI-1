@@ -1,3 +1,4 @@
+import { isReadOnlyAdminAgentToken, READ_ONLY_ADMIN_AGENT_USER } from "@/lib/adminAgentAuth";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
@@ -58,7 +59,9 @@ export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
-  if (token && anonKey) {
+  if (isReadOnlyAdminAgentToken(token)) {
+    authedUser = { ...READ_ONLY_ADMIN_AGENT_USER };
+  } else if (token && anonKey) {
     const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } });
     const { data: userData, error: userErr } = await authClient.auth.getUser(token);
     if (!userErr && userData?.user) {

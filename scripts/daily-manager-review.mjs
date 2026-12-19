@@ -3,12 +3,13 @@ import path from "node:path";
 import { execSync } from "node:child_process";
 
 const BASE_URL = process.env.CAREERAI_BASE_URL || "https://careerai.careerai-intel.workers.dev";
-const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const TODAY = new Date().toISOString().slice(0, 10);
 
 const p0 = [];
 const p1 = [];
-const p2 = [];
 const probeResults = [];
 
 async function probe(name, endpoint, opts = {}) {
@@ -31,14 +32,24 @@ async function probe(name, endpoint, opts = {}) {
     const laneHeader = res.headers.get("x-careerai-failover-lane");
 
     let json = null;
-    try { json = JSON.parse(text); } catch {}
+    try {
+      json = JSON.parse(text);
+    } catch {}
 
     const maskedFailure =
       (json && json.ok === false) ||
       /statement timeout|Too many subrequests|no such file or directory/i.test(text);
 
     if (res.status >= 500 || maskedFailure) {
-      p0.push(`**${name}** (\`${endpoint}\`): HTTP ${res.status} (${ms}ms) — masked/runtime error detected: \`${text.slice(0, 180)}\``);
+      p0.push(
+        `**${name}** (\`${endpoint}\`): HTTP ${res.status} (${ms}ms) — masked/runtime error detected: \`${text.slice(0, 180)}\``
+      );
+    } else if (opts.requireAuthOk && (res.status === 401 || res.status === 403)) {
+      p0.push(
+        `**${name}** (\`${endpoint}\`): HTTP ${res.status} (${ms}ms) — agent auth rejected (verify \`CRON_SECRET\` matches Cloudflare Worker and GitHub Secrets).`
+      );
+    } else if (opts.requireJson && res.status === 200 && !json) {
+      p0.push(`**${name}** (\`${endpoint}\`): HTTP 200 returned non-JSON payload.`);
     } else if (res.status >= 400 && res.status !== 401 && res.status !== 403) {
       p1.push(`**${name}** (\`${endpoint}\`): unexpected HTTP ${res.status} (${ms}ms)`);
     }
@@ -56,7 +67,14 @@ async function probe(name, endpoint, opts = {}) {
     return { status: res.status, json, text, totalHeader };
   } catch (err) {
     p0.push(`**${name}** (\`${endpoint}\`): network/timeout error — ${err?.message || err}`);
-    probeResults.push({ name, endpoint, status: "ERR", ms: Date.now() - start, maskedFailure: true, snippet: String(err?.message || err) });
+    probeResults.push({
+      name,
+      endpoint,
+      status: "ERR",
+      ms: Date.now() - start,
+      maskedFailure: true,
+      snippet: String(err?.message || err),
+    });
     return null;
   }
 }
@@ -70,57 +88,142 @@ function runCmd(cmd) {
   }
 }
 
+function summarizeAdminSnapshots(overview, telemetry, architecture) {
+  const lines = [];
+
+  if (overview?.status === 200 && overview.json) {
+    const o = overview.json;
+    const gates = Array.isArray(o.gates) ? o.gates : Array.isArray(o.gateStatuses) ? o.gateStatuses : null;
+    if (gates) {
+      const redGates = gates.filter((g) => String(g?.status || "").toUpperCase() === "RED");
+      lines.push(`- **Overview Gates:** ${gates.length - redGates.length}/${gates.length} GREEN (${redGates.length} RED)`);
+      if (redGates.length > 0) {
+        p1.push(
+          `**Admin Overview Red Gates (${redGates.length})**: ${redGates
+            .slice(0, 5)
+            .map((g) => g.id || g.name || "unknown")
+            .join(", ")}`
+        );
+      }
+    }
+    const incidents = Array.isArray(o.incidents24h)
+      ? o.incidents24h.length
+      : Array.isArray(o.gateIncidents)
+        ? o.gateIncidents.length
+        : null;
+    if (incidents !== null) {
+      lines.push(`- **24h Gate Incidents:** ${incidents}`);
+    }
+    const activeJobs = o.activeJobs ?? o.totalActiveJobs ?? o.catalog?.active ?? null;
+    if (activeJobs !== null) {
+      lines.push(`- **Overview Active Jobs:** ${activeJobs}`);
+    }
+  }
+
+  if (telemetry?.status === 200 && telemetry.json) {
+    const t = telemetry.json;
+    const providers = Array.isArray(t.providers) ? t.providers : [];
+    const unhealthy = providers.filter(
+      (p) => p?.status && !["healthy", "ok", "active"].includes(String(p.status).toLowerCase())
+    );
+    if (providers.length > 0) {
+      lines.push(
+        `- **Telemetry Providers:** ${providers.length - unhealthy.length}/${providers.length} healthy` +
+          (unhealthy.length ? ` (attention: ${unhealthy.map((u) => `${u.name || u.key}:${u.status}`).join(", ")})` : "")
+      );
+    }
+  }
+
+  if (architecture?.status === 200 && architecture.json) {
+    const a = architecture.json;
+    const lanes = a.laneSnapshots ? Object.keys(a.laneSnapshots) : [];
+    if (lanes.length > 0) {
+      lines.push(`- **Architecture Cron Lanes Tracked:** ${lanes.length} (${lanes.join(", ")})`);
+    }
+  }
+
+  return lines.length ? lines.join("\n") : "- Admin snapshots unavailable (check probe status above).";
+}
+
 async function generateAiSuggestions(contextText) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) {
-    return [
-      "- **Set `GEMINI_API_KEY` in GitHub Repo Secrets** to enable AI-authored code diffs and daily product improvement proposals.",
-      "- **Rotate `SERPER_API_KEY`** when ready to restore Google Search discovery credits alongside the $0 direct ATS lanes.",
-      "- **Review `p0`/`p1` items above** and convert any recurring runtime anomaly into a permanent lock in `lib/__tests__/hygieneSalary.test.ts`.",
-    ].join("\n");
+    p1.push("**Gemini Reviewer Missing Key**: `GEMINI_API_KEY` is not configured in environment/GitHub Secrets.");
+    return "- **Set `GEMINI_API_KEY` in GitHub Repo Secrets** to enable AI-authored code diffs and daily product improvement proposals.";
   }
 
   const prompt = `You are the Principal Staff Engineer & Product Reviewer for CareerAI (Next.js + Cloudflare Workers KV + Supabase).
-Review today's live production audit and recent git commits below.
+Review today's live production audit, authenticated admin telemetry, and recent git commits below.
 Provide:
 1. Top 3 concrete engineering or reliability improvements (with exact file paths).
-2. Top 2 high-leverage product/UX improvements for job seekers.
+2. Top 2 high-leverage product/UX or SEO improvements for US & UK job seekers.
 Keep it concise, actionable, and grounded strictly in the provided data.
 
 ${contextText}`;
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(25000),
       }
     );
     const data = await res.json();
+    if (!res.ok) {
+      const msg = data?.error?.message || `HTTP ${res.status}`;
+      p1.push(`**Gemini Reviewer API Error**: HTTP ${res.status} — ${msg}`);
+      return `- Gemini API error (HTTP ${res.status}): ${msg}`;
+    }
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return text ? text.trim() : "- Gemini API returned an empty suggestion payload.";
+    if (!text || !text.trim()) {
+      p1.push("**Gemini Reviewer Empty Payload**: Gemini returned HTTP 200 with no candidate text.");
+      return "- Gemini API returned an empty suggestion payload.";
+    }
+    return text.trim();
   } catch (err) {
-    return `- Gemini suggestion step skipped (${err?.message || err}).`;
+    const msg = err?.message || String(err);
+    p1.push(`**Gemini Reviewer Request Failed**: ${msg}`);
+    return `- Gemini suggestion step failed (${msg}).`;
   }
 }
 
 async function main() {
-  console.log(`[Daily Manager Review] Auditing ${BASE_URL} for ${TODAY}...`);
+  console.log(`[Daily Manager Review] Auditing ${BASE_URL} for ${TODAY} (model=${GEMINI_MODEL})...`);
 
-  // 1. Live production probes
+  if (!process.env.CRON_SECRET) {
+    p0.push("**Missing `CRON_SECRET`**: Environment variable `CRON_SECRET` is empty; authenticated admin probes cannot run.");
+  }
+
   const verified = await probe("Verified Jobs Catalog", "/api/jobs/verified?page=0&limit=25");
   if (verified?.totalHeader && Number(verified.totalHeader) < 1000) {
     p0.push(`**Catalog Shrink Alert**: \`x-careerai-total\` is \`${verified.totalHeader}\` (expected >= 1000).`);
   }
   await probe("Hydrate-Descriptions (POST)", "/api/jobs/hydrate-descriptions?limit=5", { method: "POST", body: {} });
   await probe("ATS-Portfolio (GET)", "/api/jobs/sync-portfolio", { timeoutMs: 35000 });
-  await probe("Admin Telemetry", "/api/admin/telemetry");
-  await probe("Admin Overview", "/api/admin/overview");
+  const telemetry = await probe("Admin Telemetry", "/api/admin/telemetry", {
+    requireAuthOk: true,
+    requireJson: true,
+    timeoutMs: 25000,
+  });
+  const overview = await probe("Admin Overview", "/api/admin/overview", {
+    requireAuthOk: true,
+    requireJson: true,
+    timeoutMs: 25000,
+  });
+  const architecture = await probe("Admin Architecture", "/api/admin/architecture", {
+    requireAuthOk: true,
+    requireJson: true,
+    timeoutMs: 20000,
+  });
 
-  // 2. Cross-page & architecture consistency checks
+  const adminSnapshotSummary = summarizeAdminSnapshots(overview, telemetry, architecture);
+
   const adminPage = fs.readFileSync("app/admin/page.tsx", "utf8");
   const archPage = fs.readFileSync("app/admin/architecture/page.tsx", "utf8");
   if (!adminPage.includes("31-Gate Auto") || !adminPage.includes("6 KV shards")) {
@@ -130,20 +233,25 @@ async function main() {
     p1.push("**Admin Architecture Parity**: `app/admin/architecture/page.tsx` is missing `Auto-Heal 31 Gates` or `shards 0..5` copy.");
   }
 
-  // 3. Static typecheck & logic/gate test suite
   const tsc = runCmd("npx tsc --noEmit");
-  if (!tsc.ok) p0.push(`**TypeScript Build Failure**: \`npx tsc --noEmit\` failed.\n\`\`\`\n${tsc.out.slice(0, 500)}\n\`\`\``);
+  if (!tsc.ok) {
+    p0.push(`**TypeScript Build Failure**: \`npx tsc --noEmit\` failed.\n\`\`\`\n${tsc.out.slice(0, 500)}\n\`\`\``);
+  }
 
   const tests = runCmd("npm run test:logic");
-  if (!tests.ok) p0.push(`**Test Suite Failure**: \`npm run test:logic\` failed.\n\`\`\`\n${tests.out.slice(-500)}\n\`\`\``);
+  if (!tests.ok) {
+    p0.push(`**Test Suite Failure**: \`npm run test:logic\` failed.\n\`\`\`\n${tests.out.slice(-500)}\n\`\`\``);
+  }
 
-  // 4. Recent commits for product review context
   const recentCommits = runCmd("git log -n 12 --oneline").out.trim();
 
   const summaryContext = [
     `Date: ${TODAY}`,
     `P0 Count: ${p0.length}, P1 Count: ${p1.length}`,
-    `Probes:\n${probeResults.map((r) => `- ${r.name}: HTTP ${r.status} (${r.ms}ms) total=${r.totalHeader || "n/a"} maskedFail=${r.maskedFailure}`).join("\n")}`,
+    `Probes:\n${probeResults
+      .map((r) => `- ${r.name}: HTTP ${r.status} (${r.ms}ms) total=${r.totalHeader || "n/a"} maskedFail=${r.maskedFailure}`)
+      .join("\n")}`,
+    `Authenticated Admin Telemetry:\n${adminSnapshotSummary}`,
     `Recent Commits:\n${recentCommits}`,
   ].join("\n\n");
 
@@ -160,19 +268,27 @@ async function main() {
 ## 1. Live Production & Payload Probes
 | Check | Endpoint | HTTP | Latency | Catalog Total | Masked Failure |
 |---|---|---:|---:|---:|---|
-${probeResults.map((r) => `| ${r.name} | \`${r.endpoint}\` | ${r.status} | ${r.ms}ms | ${r.totalHeader || "—"} | ${r.maskedFailure ? "YES" : "No"} |`).join("\n")}
+${probeResults
+  .map(
+    (r) =>
+      `| ${r.name} | \`${r.endpoint}\` | ${r.status} | ${r.ms}ms | ${r.totalHeader || "—"} | ${r.maskedFailure ? "YES" : "No"} |`
+  )
+  .join("\n")}
 
-## 2. Findings
+## 2. Authenticated Admin Telemetry Snapshot
+${adminSnapshotSummary}
+
+## 3. Findings
 ### P0 — Runtime / Data / Build Blockers (${p0.length})
 ${p0.length ? p0.map((x) => `- ${x}`).join("\n") : "- None detected."}
 
-### P1 — UI / Parity Mismatches (${p1.length})
+### P1 — UI / Parity / AI Warnings (${p1.length})
 ${p1.length ? p1.map((x) => `- ${x}`).join("\n") : "- None detected."}
 
-## 3. Daily Product & Engineering Suggestions
+## 4. Daily Product & Engineering Suggestions
 ${aiSuggestions}
 
-## 4. Recent Changes Reviewed
+## 5. Recent Changes Reviewed
 \`\`\`
 ${recentCommits}
 \`\`\`

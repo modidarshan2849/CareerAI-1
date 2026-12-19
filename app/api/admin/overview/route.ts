@@ -1,3 +1,4 @@
+import { isReadOnlyAdminAgentToken, READ_ONLY_ADMIN_AGENT_USER } from "@/lib/adminAgentAuth";
 import { isJobMatchingRoleScope } from "@/lib/unifiedCatalog";
 import { executeFullAppHeal, recordGateTransitions } from "@/lib/autoHealEngine";
 import atsPortfolioJson from "@/data/ats-portfolio.json";
@@ -60,8 +61,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Supabase service credentials missing." }, { status: 503 });
   }
 
-  const authClient = createClient(supabaseUrl, anonKey);
-  const { data: userData, error: userErr } = await authClient.auth.getUser(token);
+  const isAgentToken = isReadOnlyAdminAgentToken(token);
+  let userData: { user: { id: string; email?: string } | null } = { user: null };
+  let userErr: unknown = null;
+  if (isAgentToken) {
+    userData = { user: { ...READ_ONLY_ADMIN_AGENT_USER } };
+  } else {
+    const authClient = createClient(supabaseUrl, anonKey);
+    const authRes = await authClient.auth.getUser(token);
+    userData = authRes.data;
+    userErr = authRes.error;
+  }
   if (userErr || !userData?.user) {
     return NextResponse.json({ error: "Invalid or expired session." }, { status: 401 });
   }
