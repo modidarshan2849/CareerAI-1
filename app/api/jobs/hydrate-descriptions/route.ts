@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
 
     // Batch mode: query placeholders directly in Supabase (no blind cap)
     const selectCols = "id, company, title, location, country_code, url, source, description, salary_range, work_mode, sponsorship_status";
-    const fetchPoolSize = Math.min(Math.max(batchLimit * 4, 60), 120);
+    const fetchPoolSize = Math.min(Math.max(batchLimit * 2, 15), 30);
 
     // Avoid unindexed ILIKE + count:exact full-table scans that trigger Postgres statement timeouts
     const { data: queriedPlaceholders, error: listErr } = await supabase
