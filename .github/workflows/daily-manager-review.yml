@@ -43,7 +43,7 @@ jobs:
           git config user.name "CareerAI Manager Agent"
           git config user.email "agent@careerai.local"
           git checkout -B "$BRANCH"
-          git add docs/daily-reviews/
+          git add docs/daily-reviews/ docs/seo-audits/ docs/employer-growth/
           if git diff --cached --quiet; then
             echo "No changes to commit."
             exit 0
