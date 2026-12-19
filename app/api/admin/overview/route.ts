@@ -851,7 +851,7 @@ export async function GET(request: Request) {
       healthy: true,
       progressPct: 100,
       status: "Automated (100%)",
-      trackedIn: "SeoHubDirectory · /jobs/remote · /jobs/uk",
+      trackedIn: "SeoHubDirectory · /jobs/[slug] · /sitemap.xml",
       metric: "US/UK role, geo & salary hubs synced",
     },
     {
@@ -1142,14 +1142,14 @@ export async function GET(request: Request) {
     dailyEvolutionInsights,
     userFunnel,
     c2c3Status: {
-      c2CronTelemetry: "Active (8-lane */5m Worker + autonomous 30-gate heal)",
+      c2CronTelemetry: "Active (8-lane */5m Worker + autonomous 38-gate heal)",
       c3SeoPruning: "Active (noindex < 3 roles + exact hub counts)",
       g16AtsResumeGate: `Active (${healthyGateCount}/${enrichedGateMatrix.length} gates healthy)`,
     },
     automationGating: {
       cronSchedule: "*/5 * * * *",
       autoHealArmed: true,
-      policy: "Autonomous 30-gate verification (G1-G30) with <=5m Red-to-Green self-repair & automated SEO hub pruning",
+      policy: "Autonomous 38-gate verification (G1-G38) with <=5m Red-to-Green self-repair & automated SEO hub pruning",
     },
     triggeredBackgroundHeal,
     aiTelemetry,
