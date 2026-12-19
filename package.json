@@ -20,11 +20,12 @@
     "agent:hydrate:dry": "node scripts/bulk-hydrate-agent.mjs --dry-run",
     "agents:daily-review": "node scripts/agents/manager-orchestrator.mjs",
     "agents:seo": "node scripts/agents/seo-growth-agent.mjs",
-    "agents:employers": "node scripts/agents/employer-growth-agent.mjs"
+    "agents:employers": "node scripts/agents/employer-growth-agent.mjs",
+    "agents:pr-review": "node scripts/agents/pr-code-reviewer.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1166.0",
-    "@capacitor/android": "^9.1.1",
+    "@capacitor/android": "^7.6.11",
     "@capacitor/browser": "^7.0.5",
     "@capacitor/cli": "^7.6.11",
     "@capacitor/core": "^7.6.11",
