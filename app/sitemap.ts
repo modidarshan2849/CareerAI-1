@@ -44,10 +44,15 @@ const HUB_PATHS = [
   "/companies/deliveroo",
   "/companies/palantir",
   "/companies/gitlab",
+  "/companies/monzo-bank",
+  "/companies/modal",
+  "/companies/canonical",
+  "/companies/axon",
+  "/companies/brex",
+  "/companies/anthropic",
   "/skills/sql",
   "/skills/snowflake",
   "/salaries/data-analyst",
-  "/visa/h1b-sponsorship",
   "/visa/green-card-citizen",
 ];
 

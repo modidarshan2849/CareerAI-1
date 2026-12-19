@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 
 export const revalidate = 300;
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
+export const metadata: Metadata = {
+  alternates: { canonical: `${SITE_URL}/` },
+};
+
 
 interface PreviewJob {
   id: string;
