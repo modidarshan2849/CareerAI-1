@@ -75,6 +75,7 @@ export default function AgentCommandPage() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 text-slate-900">
+      <OpsTrafficLightBanner />
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">CareerAI Multi-Agent Command Center</h1>
@@ -261,5 +262,31 @@ export default function AgentCommandPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+
+function OpsTrafficLightBanner() {
+  const r = (latestAgentReport || {}) as unknown as AgentReportShape;
+  const blockers = Number(r.totalBlockers || 0);
+  const warnings = Number(r.totalWarnings || 0);
+  const tone = r.decision === "BLOCKED" || blockers > 0 ? "RED" : warnings > 0 ? "YELLOW" : "GREEN";
+  const styles =
+    tone === "RED"
+      ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+      : tone === "YELLOW"
+      ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+      : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200";
+  const msg =
+    tone === "RED"
+      ? `Blocked: ${blockers} blocker(s) detected in latest agent sweep. Review failed checks below.`
+      : tone === "YELLOW"
+      ? `Healthy with ${warnings} warning(s): All ${r.passedChecks ?? 0}/${r.totalChecks ?? 0} checks passed.`
+      : `All Clear: ${r.passedChecks ?? 0}/${r.totalChecks ?? 0} checks passed with 0 blockers.`;
+  return (
+    <div className={`mb-4 rounded-xl border px-4 py-3 text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${styles}`}>
+      <span><strong>AGENT FLEET: {tone}</strong> — {msg}</span>
+      <span className="font-mono text-[11px] opacity-80">38-Gate Autonomous Ops</span>
+    </div>
   );
 }

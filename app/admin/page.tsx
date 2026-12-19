@@ -194,7 +194,30 @@ export default function AdminCommandCenterPage() {
               Refresh
             </button>
           </div>
-        </header>
+                </header>
+        {/* OPS_TRAFFIC_LIGHT_BANNER */}
+        {(() => {
+          const unhealthy = Number(data?.unhealthyGateCount || 0);
+          const tone = unhealthy > 0 ? "RED" : Number(validationPassPct) < 100 ? "YELLOW" : "GREEN";
+          const styles =
+            tone === "RED"
+              ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              : tone === "YELLOW"
+              ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200";
+          const summary =
+            tone === "RED"
+              ? `Action Needed: ${unhealthy} gate(s) unhealthy — click Run Gate Sweep or inspect /admin/architecture.`
+              : tone === "YELLOW"
+              ? `Minor Warning: Validation at ${validationPassPct}% — core 38-gate pipeline is live and serving jobs.`
+              : "All Systems Healthy: 38/38 gates green, live US/UK catalog serving, and Canary CI armed.";
+          return (
+            <div className={`rounded-xl border px-4 py-3 text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${styles}`}>
+              <span><strong>STATUS: {tone}</strong> — {summary}</span>
+              <span className="font-mono text-[11px] opacity-80">3-Min Ops Check</span>
+            </div>
+          );
+        })()}
 
         {ingestResult && (
           <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">

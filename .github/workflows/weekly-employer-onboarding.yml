@@ -1,0 +1,47 @@
+name: Weekly Employer Auto-Onboarding (G38)
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  onboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Run G38 Employer Onboarding Probe
+        run: node scripts/agents/onboard-employers.mjs
+
+      - name: Open Tier-0 PR if New Employers Verified
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet data/ats-portfolio.json; then
+            echo "No new verified employers to onboard this week."
+            exit 0
+          fi
+          BRANCH="auto/g38-employers-$(date -u +%Y%m%d)"
+          git config user.name "careerai-bot"
+          git config user.email "bot@careerai.local"
+          git checkout -b "$BRANCH"
+          git add data/ats-portfolio.json docs/employer-growth/
+          git commit -m "chore(g38): weekly auto-onboard verified US/UK ATS employers"
+          git push -u origin "$BRANCH" --force
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "chore(g38): weekly auto-onboard verified US/UK ATS employers" \
+            --body-file docs/employer-growth/LATEST.md || true
