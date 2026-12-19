@@ -72,6 +72,14 @@ export async function findJobBySlugResilient(slug: string): Promise<any | null> 
     } catch {}
   }
 
-  const all = await loadCatalogJobsForSeo(undefined, 1000);
-  return all.find((j: any) => String(j?.id) === String(jobId) || String(j?.slug || "") === slug) || null;
+  const all = await loadCatalogJobsForSeo(undefined, 2500);
+  const tail = slug.includes("-") ? slug.split("-").pop() || "" : "";
+  return (
+    all.find(
+      (j: any) =>
+        String(j?.id) === String(jobId) ||
+        String(j?.slug || "") === slug ||
+        (tail.length >= 6 && String(j?.id || "").startsWith(tail))
+    ) || null
+  );
 }

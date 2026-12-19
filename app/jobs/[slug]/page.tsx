@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { buildCompanySlug, buildJobSlug, extractJobIdFromSlug, sanitizeJobTitle } from "@/lib/jobSlug";
+import { findJobBySlugResilient } from "@/lib/kvJobLookup";
 import { extractJobSkillsAndCourses } from "@/lib/courseRecommendations";
 import { AdSlot } from "@/components/AdSlot";
 
@@ -18,17 +19,7 @@ function getServerSupabase() {
 }
 
 async function getJobBySlug(slug: string) {
-  const jobId = extractJobIdFromSlug(slug);
-  const supabase = getServerSupabase();
-
-  const { data, error } = await supabase
-    .from("verified_jobs")
-    .select("*")
-    .eq("id", jobId)
-    .maybeSingle();
-
-  if (error || !data) return null;
-  return data;
+  return findJobBySlugResilient(slug);
 }
 
 async function getSimilarActiveJobs(currentId: string | number, cleanTitle: string) {

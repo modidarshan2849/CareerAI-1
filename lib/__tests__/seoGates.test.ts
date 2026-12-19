@@ -41,4 +41,5 @@ for (const gate of ["G32", "G33", "G34", "G35", "G36", "G37"]) {
   assert.ok(seoAgent.includes(gate), `SEO Growth Agent must enforce ${gate}`);
 }
 
+assert.match(usJob, /findJobBySlugResilient/, "G32: US job page must use resilient KV+DB lookup");
 console.log("SEO_AND_EXPANSION_GATES_G32_G37_LOCK: PASS");
