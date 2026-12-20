@@ -372,7 +372,7 @@ export default {
         const hydrateStepMs = Math.max(5, Math.round((archConfig.hydrateIntervalMin || 60) / 5) * 5) * 60_000;
         const remMatch = String(parsedHydrate?.detail || "").match(/"remainingPlaceholders"\s*:\s*(\d+)/);
         const remBacklog = remMatch ? Number(remMatch[1]) : 0;
-        if (!lastHydrateMs || Date.now() - lastHydrateMs > hydrateStepMs + 5 * 60_000 || remBacklog > 0) {
+        if (!lastHydrateMs || Date.now() - lastHydrateMs > hydrateStepMs * 2 + 5 * 60_000) {
           console.log("[Auto-Heal] Triggering Hydrate-Descriptions catch-up batch...");
           await runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions?limit=15", "POST", `Every ${archConfig.hydrateIntervalMin}m (Backlog-Heal)`);
         }

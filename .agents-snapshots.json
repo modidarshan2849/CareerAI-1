@@ -167,6 +167,34 @@
       "blockersCount": 0,
       "warningsCount": 1,
       "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-19T23",
+      "dayKey": "2026-12-19",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-19T23:03:39.821Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-20T18",
+      "dayKey": "2026-12-20",
+      "weekKey": "2026-W51",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-20T18:01:07.037Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
     }
   ],
   "daily": {
@@ -190,34 +218,43 @@
     },
     "2026-12-19": {
       "key": "2026-12-19",
-      "runs": 7,
-      "readyRuns": 7,
+      "runs": 8,
+      "readyRuns": 8,
       "blockedRuns": 0,
       "avgPassRatePct": 100,
       "latestDecision": "READY",
-      "lastUpdated": "2026-12-19T21:17:31.417Z"
+      "lastUpdated": "2026-12-19T23:03:39.821Z"
+    },
+    "2026-12-20": {
+      "key": "2026-12-20",
+      "runs": 1,
+      "readyRuns": 1,
+      "blockedRuns": 0,
+      "avgPassRatePct": 100,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-20T18:01:07.037Z"
     }
   },
   "weekly": {
     "2026-W51": {
       "key": "2026-W51",
-      "runs": 12,
-      "readyRuns": 12,
+      "runs": 14,
+      "readyRuns": 14,
       "blockedRuns": 0,
       "avgPassRatePct": 100,
       "latestDecision": "READY",
-      "lastUpdated": "2026-12-19T21:17:31.417Z"
+      "lastUpdated": "2026-12-20T18:01:07.037Z"
     }
   },
   "monthly": {
     "2026-12": {
       "key": "2026-12",
-      "runs": 12,
-      "readyRuns": 12,
+      "runs": 14,
+      "readyRuns": 14,
       "blockedRuns": 0,
       "avgPassRatePct": 100,
       "latestDecision": "READY",
-      "lastUpdated": "2026-12-19T21:17:31.417Z"
+      "lastUpdated": "2026-12-20T18:01:07.037Z"
     }
   }
 }
