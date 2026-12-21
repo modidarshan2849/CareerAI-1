@@ -1,12 +1,12 @@
-# CareerAI SEO & Indexing Audit (Gates G32–G37) — 2026-12-19
+# CareerAI SEO & Indexing Audit (Gates G32–G37) — 2026-12-21
 
-**Status:** PASS (P0=0, P1=0, P2=1)  
+**Status:** PASS (P0=0, P1=0, P2=0)  
 **Target:** `https://careerai.careerai-intel.workers.dev`
 
 ## 1. SEO Scorecard
 | Metric | Result |
 |---|---|
-| Sitemap Total URLs (`G33`) | 1,093 |
+| Sitemap Total URLs (`G33`) | 1,081 |
 | Sitemap Sample Broken Links (`G33`) | 0 / 8 |
 | Indexability Passed (`G32`) | 15 / 15 |
 | Valid `JobPosting` JSON-LD (`G35`) | 8 / 8 |
@@ -20,4 +20,4 @@
 - None detected.
 
 ### P2 Gap-Driven Page Expansion Proposals (`G37`)
-- **[G37] US Hub Expansion Candidates (1)**: `/companies/perplexity-ai` (98 in sample)
+- No new high-density hub gaps detected in current sample.
