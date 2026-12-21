@@ -302,6 +302,17 @@ export default {
       const kv = (env as any)?.JOBS_FAILOVER_KV;
       if (!kv || typeof kv.get !== "function") return;
       try {
+        let overdueHealBudget = 2;
+        const canHealLane = (parsed: any, stepMs: number) => {
+          const lastMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
+          const ageMs = lastMs ? Date.now() - lastMs : Number.POSITIVE_INFINITY;
+          const isOverdue = !lastMs || ageMs > stepMs + 5 * 60_000;
+          const isFailed = parsed?.ok === false;
+          const inCooldown = lastMs > 0 && ageMs < 10 * 60_000;
+          if (overdueHealBudget <= 0 || inCooldown) return false;
+          if (isOverdue || isFailed) { overdueHealBudget -= 1; return true; }
+          return false;
+        };
         if (!shouldRun(archConfig.atsPortfolioIntervalMin, 0)) {
           const rawPort = await kv.get("cron:lane:ATS-Portfolio").catch(() => null);
           if (rawPort) {
@@ -310,7 +321,7 @@ export default {
             const lastPortMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
             const portStepMs = Math.max(5, Math.round((archConfig.atsPortfolioIntervalMin || 30) / 5) * 5) * 60_000;
             const portOverdue = !lastPortMs || Date.now() - lastPortMs > portStepMs + 5 * 60_000;
-            if (parsed?.ok === false || detailStr.includes("Too many subrequests") || portOverdue) {
+            if ((parsed?.ok === false || detailStr.includes("Too many subrequests") || portOverdue) && canHealLane(parsed, portStepMs)) {
               console.log(`[Auto-Heal] Triggering recovery run for ${portOverdue ? "overdue" : "failed"} ATS-Portfolio lane...`);
               await runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m (${portOverdue ? "Overdue-Heal" : "Auto-Heal"})`);
             }
@@ -324,7 +335,7 @@ export default {
             const lastLiveMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
             const liveStepMs = Math.max(5, Math.round((archConfig.liveDiscoveryIntervalMin || 30) / 5) * 5) * 60_000;
             const liveOverdue = !lastLiveMs || Date.now() - lastLiveMs > liveStepMs + 5 * 60_000;
-            if (parsed?.ok === false || detailStr.includes("\"ok\":false") || detailStr.includes("Too many subrequests") || liveOverdue) {
+            if ((parsed?.ok === false || detailStr.includes("\"ok\":false") || detailStr.includes("Too many subrequests") || liveOverdue) && canHealLane(parsed, liveStepMs)) {
               console.log(`[Auto-Heal] Triggering recovery run for ${liveOverdue ? "overdue" : "failed"} Live-Discovery lane...`);
               await runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m (${liveOverdue ? "Overdue-Heal" : "Auto-Heal"})`);
             }
@@ -335,7 +346,7 @@ export default {
           const parsedSweep = JSON.parse(rawSweep);
           const lastMs = parsedSweep?.lastRunAt ? new Date(parsedSweep.lastRunAt).getTime() : 0;
           const sweepStepMs = Math.max(5, Math.round((archConfig.sweepIntervalMin || 30) / 5) * 5) * 60_000;
-          if (!lastMs || Date.now() - lastMs > sweepStepMs + 5 * 60_000) {
+          if (canHealLane(parsedSweep, sweepStepMs)) {
             console.log("[Auto-Heal] Triggering overdue recovery run for Sweep-Active lane...");
             await runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m (Overdue-Heal)`);
           }
@@ -345,7 +356,7 @@ export default {
         const parsedAutoHeal = rawAutoHeal ? JSON.parse(rawAutoHeal) : null;
         const lastAutoHealMs = parsedAutoHeal?.lastRunAt ? new Date(parsedAutoHeal.lastRunAt).getTime() : 0;
         const autoHealStepMs = Math.max(5, Math.round((archConfig.autoHealIntervalMin || 15) / 5) * 5) * 60_000;
-        if (!lastAutoHealMs || Date.now() - lastAutoHealMs > autoHealStepMs + 5 * 60_000) {
+        if (canHealLane(parsedAutoHeal, autoHealStepMs)) {
           console.log("[Auto-Heal] Triggering overdue recovery run for Auto-Heal-26-Gates lane...");
           await runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m (Overdue-Heal)`);
         }
@@ -353,7 +364,7 @@ export default {
         const parsedHygiene = rawHygiene ? JSON.parse(rawHygiene) : null;
         const lastHygieneMs = parsedHygiene?.lastRunAt ? new Date(parsedHygiene.lastRunAt).getTime() : 0;
         const hygieneStepMs = Math.max(5, Math.round((archConfig.hygieneIntervalMin || 60) / 5) * 5) * 60_000;
-        if (!lastHygieneMs || Date.now() - lastHygieneMs > hygieneStepMs + 5 * 60_000) {
+        if (canHealLane(parsedHygiene, hygieneStepMs)) {
           console.log("[Auto-Heal] Triggering overdue recovery run for Hygiene-Alerts lane...");
           await runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m (Overdue-Heal)`);
         }
@@ -362,7 +373,7 @@ export default {
         const lastSnapMs = parsedSnap?.lastRunAt ? new Date(parsedSnap.lastRunAt).getTime() : 0;
         const snapStepMs = Math.max(5, Math.round((archConfig.snapshotIntervalMin || 60) / 5) * 5) * 60_000;
         const snapStuckDelta = String(parsedSnap?.detail || "").includes("delta-500") && Date.now() - lastSnapMs > 30 * 60_000;
-        if (!lastSnapMs || Date.now() - lastSnapMs > snapStepMs + 5 * 60_000 || snapStuckDelta) {
+        if ((canHealLane(parsedSnap, snapStepMs) || snapStuckDelta) && overdueHealBudget >= 0) {
           console.log("[Auto-Heal] Triggering full recovery rebuild for Snapshot-Refresh lane...");
           await refreshFailoverSnapshotLane(true);
         }
