@@ -1114,5 +1114,29 @@
     "board_slug": "axle",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-19T15:46:33.971Z"
+  },
+  {
+    "company_name": "Notion",
+    "ats_provider": "ashby",
+    "board_slug": "notion",
+    "discovery_source": "g38_weekly_auto"
+  },
+  {
+    "company_name": "Snowflake",
+    "ats_provider": "ashby",
+    "board_slug": "snowflake",
+    "discovery_source": "g38_weekly_auto"
+  },
+  {
+    "company_name": "Wise",
+    "ats_provider": "greenhouse",
+    "board_slug": "wise",
+    "discovery_source": "g38_weekly_auto"
+  },
+  {
+    "company_name": "Octopus Energy",
+    "ats_provider": "lever",
+    "board_slug": "octoenergy",
+    "discovery_source": "g38_weekly_auto"
   }
 ]
