@@ -828,7 +828,13 @@ async function main() {
   );
 
   if (warnings.length > 0) {
-    await logUsage("supabase", "plan_b_warn:" + warnings.join(" | ").slice(0, 95), 207, 0, "request");
+    const warnText = warnings.join(" | ");
+    const isBotOnly = warnText.length > 0 && warnText.split(" | ").every((part) => /\b(403|429)\b/.test(part) && !/\b(5\d\d|timeout|fetch failed|econn|enotfound)\b/i.test(part));
+    if (isBotOnly) {
+      await logUsage("supabase", "plan_b_bot_skip:" + warnText.slice(0, 90), 200, 0, "request");
+    } else {
+      await logUsage("supabase", "plan_b_warn:" + warnText.slice(0, 95), 207, 0, "request");
+    }
   }
 
   console.log(
