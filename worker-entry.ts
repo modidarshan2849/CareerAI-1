@@ -131,7 +131,7 @@ export default {
           new Request(`https://careerai.internal${path}`, {
             method,
             headers: internalHeaders,
-            signal: AbortSignal.timeout(12000),
+            signal: AbortSignal.timeout(25000),
           }),
           env,
           ctx
@@ -302,7 +302,7 @@ export default {
       const kv = (env as any)?.JOBS_FAILOVER_KV;
       if (!kv || typeof kv.get !== "function") return;
       try {
-        let overdueHealBudget = 2;
+        let overdueHealBudget = 3;
         const canHealLane = (parsed: any, stepMs: number) => {
           const lastMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
           const ageMs = lastMs ? Date.now() - lastMs : Number.POSITIVE_INFINITY;
