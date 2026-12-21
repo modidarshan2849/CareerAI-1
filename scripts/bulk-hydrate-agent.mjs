@@ -17,6 +17,7 @@ const DRY_RUN = args.has("--dry-run");
 const RECLASSIFY_ALL = args.has("--reclassify");
 const NO_HEAL = args.has("--no-heal");
 const STATUS_ONLY = args.has("--status");
+const FULL_SCAN = args.has("--full-scan");
 
 function loadEnvLocal() {
   const envPath = path.join(process.cwd(), ".env.local");
@@ -188,6 +189,29 @@ async function fetchWithBackoff(url, timeoutMs = 15000) {
 async function fetchPlaceholders() {
   const t0 = Date.now();
   const selectCols = "id,title,company,source,url,country_code,salary_range,sponsorship_status,description";
+  if (!FULL_SCAN) {
+    const fastRows = [];
+    let scanComplete = true;
+    const filter = "or=(description.is.null,description.eq.)";
+    for (let off = 0; off < 10000; off += 500) {
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/verified_jobs?select=${selectCols}&is_active=eq.true&${filter}&order=first_seen_at.desc&limit=500&offset=${off}`,
+        { headers: dbHeaders, signal: AbortSignal.timeout(20000) }
+      ).catch(() => null);
+      if (!r || !r.ok) {
+        console.error(`WARN: Indexed placeholder query failed HTTP ${r?.status || 0} at offset=${off}`);
+        scanComplete = false;
+        break;
+      }
+      const rows = await r.json().catch(() => null);
+      if (!Array.isArray(rows) || rows.length === 0) break;
+      fastRows.push(...rows);
+      if (rows.length < 500) break;
+    }
+    if (scanComplete) {
+      return { rows: fastRows, complete: true, scanMs: Date.now() - t0 };
+    }
+  }
   const matchedIds = [];
   let scanComplete = true;
   for (let off = 0; off < 30000; off += 1000) {
@@ -207,7 +231,6 @@ async function fetchPlaceholders() {
     }
     if (rows.length < 1000) break;
   }
-
   const fullRows = [];
   const uniqueIds = [...new Set(matchedIds)];
   for (let i = 0; i < uniqueIds.length; i += 100) {

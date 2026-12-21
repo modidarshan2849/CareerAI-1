@@ -7,7 +7,7 @@ const US_SIGNAL_RX =
   /\b(united states|u\.s\.a?\.?|remote\s*(?:\(\s*us\s*\)|-\s*us|\bus\b)|new york|san francisco|seattle|austin|chicago|boston|atlanta|dallas|denver|los angeles|miami|washington,?\s*d\.?c\.?|virginia|california|texas|florida|illinois|massachusetts|north carolina|georgia|colorado|new jersey|pennsylvania|ohio|michigan|minnesota|arizona|maryland|oregon|utah|tennessee|indiana|missouri|wisconsin|connecticut|richmond)\b|,\s*(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b/i;
 const NON_US_LOC_RX =
   /\b(united kingdom|\buk\b|london|manchester|birmingham|leeds|edinburgh|glasgow|bristol|dublin|ireland|roma|rome|italy|milan|paris|france|berlin|munich|germany|amsterdam|netherlands|madrid|barcelona|spain|abu dhabi|dubai|uae|singapore|hong kong|tokyo|japan|sydney|melbourne|australia|toronto|vancouver|ottawa|montreal|calgary|canada|bengaluru|bangalore|mumbai|hyderabad|india|warsaw|poland|lisbon|portugal|zurich|switzerland|stockholm|sweden|taiwan|hsinchu|taipei|china|beijing|shanghai|shenzhen|korea|seoul|brazil|sao paulo|mexico|israel|tel aviv|belgium|brussels|austria|vienna|denmark|copenhagen|norway|oslo|finland|helsinki|prague|czech|romania|bucharest|philippines|manila|vietnam|malaysia|kuala lumpur|indonesia|jakarta|thailand|bangkok|new zealand|auckland|emea|apac|europe|\beu\b|latam)\b/i;
-const QA_TEST_TITLE_RX = /(?:bug[\s_-]*bash|^bo\s+prim$|^test\s+job\b|^rf_test)/i;
+const QA_TEST_TITLE_RX = /(?:bug[\s_-]*bash|^bo\s+prim(?:ary)?(?:\s*\d+)?$|^test\s+job\b|^rf_test)/i;
 
 export function isUuidOrHexJunk(raw?: string | null): boolean {
   const s = String(raw || "").trim();
@@ -114,4 +114,19 @@ export function hasSupabaseAuthCookie(
         c.name === "sb-access-token" ||
         c.name === "careerai_session")
   );
+}
+
+export function isQaOrJunkJob(job: {
+  title?: string | null;
+  company?: string | null;
+  url?: string | null;
+  description?: string | null;
+}): boolean {
+  const title = String(job?.title || "").trim();
+  if (isUuidOrHexJunk(title) || isUuidOrHexJunk(job?.company)) return true;
+  if (QA_TEST_TITLE_RX.test(title)) return true;
+  const u = String(job?.url || "").toLowerCase();
+  const descLen = String(job?.description || "").trim().length;
+  if (u.includes("jobs.lever.co/linkedin/") && descLen < 200) return true;
+  return false;
 }

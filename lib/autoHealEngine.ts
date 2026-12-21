@@ -1,3 +1,4 @@
+import { isQaOrJunkJob } from "./gateHardening";
 import { repairSalaryRange } from "./jobHygiene";
 import { createClient } from "@supabase/supabase-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -287,12 +288,12 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
     // Pass B: Parallel batch check on inactive jobs to recover false-expired OPEN roles quickly
     const { data: inactiveSample } = await admin
       .from("verified_jobs")
-      .select("id, url")
+      .select("id, url, title, company, description")
       .eq("is_active", false)
       .order("last_verified_at", { ascending: false, nullsFirst: true })
       .limit(12);
 
-    const validInactive = (inactiveSample || []).filter((item: any) => item?.url && /^https?:\/\//i.test(item.url));
+    const validInactive = (inactiveSample || []).filter((item: any) => item?.url && /^https?:\/\//i.test(item.url) && !isQaOrJunkJob(item));
     await Promise.allSettled(
       validInactive.map(async (item: any) => {
         checkedCount += 1;

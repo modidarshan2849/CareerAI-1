@@ -1,3 +1,4 @@
+import { isQaOrJunkJob } from "@/lib/gateHardening";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyLiveJobStatus } from "@/lib/jobValidator";
@@ -65,13 +66,14 @@ async function runSweep(req: NextRequest) {
     // Pass B: Bulk False-Expiry Recovery on recently-expired / oldest-verified inactive jobs
     const { data: inactiveRows } = await admin
       .from("verified_jobs")
-      .select("id, slug, url")
+      .select("id, slug, url, title, company, description")
       .eq("is_active", false)
       .order("last_verified_at", { ascending: false, nullsFirst: true })
       .limit(limitParam);
 
     for (const row of inactiveRows || []) {
       if (!row?.url || !/^https?:\/\//i.test(row.url)) continue;
+      if (isQaOrJunkJob(row)) continue;
       inactiveChecked += 1;
       const res = await verifyLiveJobStatus(row.url);
       if (res.status === "OPEN") {
