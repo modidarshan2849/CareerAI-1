@@ -20,6 +20,13 @@ export function middleware(request: NextRequest) {
   const cfCountry = (request.headers.get("cf-ipcountry") || request.headers.get("x-vercel-ip-country") || "").toUpperCase();
   const nextHeaders = new Headers(request.headers);
   if (cfCountry) nextHeaders.set("x-user-country", cfCountry);
+  const mwPath = request.nextUrl?.pathname || "";
+  const hasAuthCookie = request.cookies.getAll().some((c) => Boolean(c.value) && (/^sb-[a-z0-9_-]+-auth-token(?:\.\d+)?$/i.test(c.name) || c.name === "sb-access-token" || c.name === "careerai_session"));
+  const hasAuthHeader = (request.headers.get("authorization") || "").startsWith("Bearer ");
+  const isInternalGate = request.headers.get("x-health-gate") === "1" || request.headers.get("x-cloudflare-cron") === "1";
+  if ((mwPath.startsWith("/api/jobs/verified") || mwPath === "/dashboard" || mwPath.startsWith("/dashboard/")) && !hasAuthCookie && !hasAuthHeader && !isInternalGate) {
+    nextHeaders.set("x-careerai-preview-only", "1");
+  }
   if (request.nextUrl?.pathname?.endsWith(".html") && request.nextUrl?.pathname?.includes("google")) return NextResponse.next({ request: { headers: nextHeaders } });
   if (request.nextUrl?.pathname?.startsWith("/api/cron/") || request.headers.get("x-cloudflare-cron") === "1") return NextResponse.next({ request: { headers: nextHeaders } });
   const { pathname, hostname } = request.nextUrl;

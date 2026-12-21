@@ -158,7 +158,7 @@ async function tryFetchAshbyPosting(u: URL): Promise<JobFetchOutcome | null> {
 
   try {
     const res = await fetch(
-      `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(boardSlug)}/postings`,
+      `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(boardSlug)}?includeCompensation=true`,
       { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(4000) }
     );
     if (!res.ok) return null;

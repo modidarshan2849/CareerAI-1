@@ -1,3 +1,4 @@
+import { extractAshbyCompensation, isUuidOrHexJunk } from "@/lib/gateHardening";
 import { resolveCatalogCountry } from "@/lib/unifiedCatalog";
 import { appendJobsToDeltaBuffer } from "@/lib/jobsFailoverLane";
 import { checkCronEgressBudget } from "@/lib/egressGuard";
@@ -412,7 +413,7 @@ async function fetchAshbyBoardsDirect(
   await Promise.all(
     boards.map(async ({ slug, name }) => {
       try {
-        const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${slug}`, {
+        const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${slug}?includeCompensation=true`, {
           headers: { "User-Agent": UA, Accept: "application/json" },
           signal: AbortSignal.timeout(6500),
         });
@@ -423,7 +424,7 @@ async function fetchAshbyBoardsDirect(
           const title = String(j?.title || "").trim();
           const url = String(j?.jobUrl || "").trim();
           const loc = String(j?.location || "United States").trim();
-          if (!title || !url) continue;
+          if (!title || !url || isUuidOrHexJunk(title)) continue;
           if (NON_US_REGEX.test(`${title} ${loc}`) || EXCLUDE_TITLE_REGEX.test(title)) continue;
           if (!IT_AND_PRO_ROLE_REGEX.test(title)) continue;
           if (roleRx && !roleRx.test(title)) continue;
@@ -443,7 +444,7 @@ async function fetchAshbyBoardsDirect(
             sponsorship_status: "Not Specified",
             sponsorship_code: "NOT_SPECIFIED",
             posted_label: "Ashby Live",
-            salary_range: null,
+            salary_range: extractAshbyCompensation(j) || null,
             keywords: extractKeywords(`${title} ${String(j?.descriptionPlain || "").slice(0, 1200)}`),
             source: "Ashby Direct",
             country_code: resolveCatalogCountry(loc, /\b(united\s+kingdom|\buk\b|england|scotland|wales|london|manchester|birmingham|edinburgh|bristol|leeds|glasgow|oxford|cambridge|reading)\b/i.test(loc) ? "GB" : undefined),

@@ -1,3 +1,4 @@
+import { extractAshbyCompensation, isUuidOrHexJunk, cleanDescriptionMarkdown } from "./gateHardening";
 import { resolveCatalogCountry } from "./unifiedCatalog";
 import { appendJobsToDeltaBuffer } from "./jobsFailoverLane";
 import { isValidJobMetadata } from "@/lib/jobValidator";
@@ -114,7 +115,7 @@ async function probeGreenhouseSlug(slug: string): Promise<boolean> {
 
 async function probeAshbySlug(slug: string): Promise<boolean> {
   try {
-    const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}`, {
+    const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`, {
       headers: { "User-Agent": UA, Accept: "application/json" },
       signal: AbortSignal.timeout(3000),
     });
@@ -383,7 +384,7 @@ export async function harvestBoardJobs(
 
     if (company.ats_provider === "ashby") {
       const res = await fetch(
-        `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(company.board_slug)}`,
+        `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(company.board_slug)}?includeCompensation=true`,
         { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(5500) }
       );
       if (!res.ok) return { ok: false, jobs: [] };
@@ -392,8 +393,8 @@ export async function harvestBoardJobs(
       const jobs: HarvestedBoardJob[] = [];
       for (const j of list) {
         const rawApply = String(j?.jobUrl || j?.applyUrl || "");
-        if (!j?.title || !rawApply) continue;
-        const cleanDesc = decodeHtmlToCleanText(j.descriptionPlain || j.descriptionHtml || "");
+        if (!j?.title || !rawApply || isUuidOrHexJunk(j.title)) continue;
+        const cleanDesc = cleanDescriptionMarkdown(decodeHtmlToCleanText(j.descriptionPlain || j.descriptionHtml || ""));
         const loc = typeof j.location === "string" ? j.location : String(j.locationName || "United States");
         const urlWithSource =
           company.discovery_source === "linkedin" ? appendSourceParam(rawApply, "LinkedIn") : rawApply;
@@ -404,7 +405,7 @@ export async function harvestBoardJobs(
           location: loc,
           url: urlWithSource,
           description: cleanDesc.slice(0, 15000),
-          salary_range: extractSalaryRangeFromText(cleanDesc),
+          salary_range: extractAshbyCompensation(j) || extractSalaryRangeFromText(cleanDesc),
           source: sourceLabel,
         });
       }

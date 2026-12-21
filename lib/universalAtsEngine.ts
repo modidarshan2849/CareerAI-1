@@ -1027,7 +1027,7 @@ async function fetchLeverBoard(target: AtsBoardTarget): Promise<Partial<Verified
 
 async function fetchAshbyBoard(target: AtsBoardTarget): Promise<Partial<VerifiedJobPosting>[]> {
   if (!target.boardToken) return [];
-  const url = `https://api.ashbyhq.com/posting-api/job-board/${target.boardToken}`;
+  const url = `https://api.ashbyhq.com/posting-api/job-board/${target.boardToken}?includeCompensation=true`;
 
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(5500) });

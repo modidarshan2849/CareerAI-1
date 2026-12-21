@@ -1003,7 +1003,15 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
         }
         if (batch.length < 500) break;
       }
-      for (let gbPage = 0; gbPage < 6; gbPage++) {
+      const savedInitCountry = (() => {
+        try {
+          const full = JSON.parse(localStorage.getItem("careerai_full_prefs_v1") || "{}");
+          return String(full?.country || localStorage.getItem("careerai_country") || "US").toUpperCase();
+        } catch {
+          return "US";
+        }
+      })();
+      for (let gbPage = 0; savedInitCountry === "GB" && gbPage < 6; gbPage++) {
         if (cancelled) break;
         try {
           const gbRes = await fetch(`/api/jobs/verified?country=GB&page=${gbPage}&limit=500`);
@@ -3030,6 +3038,42 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
 
         {!isPro && topView === "ROLE_COMMAND" && process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID && (
           <AdSlot slotId="dashboard-feed-banner" format="horizontal" isProUser={isPro} />
+        )}
+
+        {!isPro && Array.isArray(liveJobs) && liveJobs.some((j: any) => Boolean((j as any)?.preview_locked)) && (
+          <div
+            data-testid="careerai-preview-gate-banner"
+            className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
+              <div className="font-semibold text-white">
+                Top 10 US Preview Active — Unlock Full Verified Feed &amp; Direct Apply Links
+              </div>
+              <p className="mt-0.5 text-xs text-amber-100/80">
+                Create your free-trial profile or sign in to access all verified US roles, full ATS descriptions, salary intelligence, and direct employer apply links.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <a
+                href="/register"
+                className="rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+              >
+                Start Free Trial &amp; Profile →
+              </a>
+              <a
+                href="/login"
+                className="rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+              >
+                Sign In
+              </a>
+              <a
+                href="/pricing"
+                className="rounded-lg border border-amber-300/30 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/10"
+              >
+                Pro Plans
+              </a>
+            </div>
+          </div>
         )}
 
         {validationMessage && (

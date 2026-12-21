@@ -237,8 +237,117 @@ async function patchJob(id, patch) {
   return Boolean(r && r.ok);
 }
 
+function parseAshby(url) {
+  const m = String(url || "").match(/jobs\.ashbyhq\.com\/([^/?#]+)\/([a-f0-9-]{8,})/i);
+  return m ? { board: decodeURIComponent(m[1]), id: m[2] } : null;
+}
+function extractAshbyComp(j) {
+  const comp = j && j.compensation;
+  if (!comp || typeof comp !== "object") return null;
+  const summary = comp.compensationTierSummary || comp.scrapeableCompensationSalarySummary;
+  if (typeof summary === "string" && summary.trim()) {
+    return summary.replace(/\$\s*(\d+(?:\.\d+)?)\s*[kK]\b/g, (_, n) => "$" + Math.round(Number(n) * 1000).toLocaleString("en-US")).replace(/\s*[•·]\s*offers\s+equity/i, "").replace(/\s*[–—]\s*/g, " - ").trim();
+  }
+  const list = Array.isArray(comp.summaryComponents) ? comp.summaryComponents : [];
+  for (const c of list) {
+    if (!c || typeof c !== "object") continue;
+    const min = Number(c.minValue), max = Number(c.maxValue);
+    if (Number.isFinite(min) && Number.isFinite(max) && min >= 20000 && max >= min && max <= 2500000) {
+      const cur = String(c.currencyCode || "USD").toUpperCase();
+      const sym = cur === "GBP" ? "£" : cur === "EUR" ? "€" : "$";
+      return sym + Math.round(min).toLocaleString("en-US") + " - " + sym + Math.round(max).toLocaleString("en-US");
+    }
+  }
+  return null;
+}
+async function fetchFast(url, ms = 5000, asJson = false) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  try {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: asJson ? "application/json" : "text/html,application/xhtml+xml,*/*;q=0.8",
+      },
+      redirect: "follow",
+      signal: ac.signal,
+    });
+    if (res.status === 404 || res.status === 410) return { status: res.status, data: null };
+    if (!res.ok) return { status: res.status, data: null };
+    const data = await Promise.race([
+      asJson ? res.json().catch(() => null) : res.text().catch(() => ""),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("body_timeout")), ms)),
+    ]);
+    return { status: res.status, data };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function hydrateWorkdayCxs(url) {
+  try {
+    const u = new URL(url);
+    if (!u.hostname.toLowerCase().includes("myworkdayjobs.com")) return null;
+    const tenant = u.hostname.split(".")[0];
+    const parts = u.pathname.split("/").filter(Boolean);
+    const jobIdx = parts.findIndex((x) => x.toLowerCase() === "job");
+    if (!tenant || jobIdx < 1 || jobIdx + 1 >= parts.length) return null;
+    const site = parts[jobIdx - 1];
+    let slugParts = parts.slice(jobIdx + 1);
+    const applyIdx = slugParts.findIndex((x) => x.toLowerCase() === "apply");
+    if (applyIdx !== -1) slugParts = slugParts.slice(0, applyIdx);
+    const apiUrl = `${u.origin}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/job/${slugParts.join("/")}`;
+    const r = await fetchFast(apiUrl, 5000, true);
+    if (!r) return null;
+    if (r.status === 404 || r.status === 410) return { closed: true };
+    const rawDesc = r.data && r.data.jobPostingInfo && r.data.jobPostingInfo.jobDescription;
+    if (!rawDesc) return null;
+    const desc = decodeHtml(rawDesc);
+    return desc.length >= 160 ? { desc, apiSal: null } : null;
+  } catch { return null; }
+}
+async function hydrateGenericJsonLd(url) {
+  try {
+    const r = await fetchFast(url, 5000, false);
+    if (!r) return null;
+    if (r.status === 404 || r.status === 410) return { closed: true };
+    const html = String(r.data || "");
+    if (!html) return null;
+    const matches = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || [];
+    for (const block of matches) {
+      const rawJson = block.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
+      try {
+        const parsed = JSON.parse(rawJson);
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed["@graph"]) ? parsed["@graph"] : [parsed]);
+        for (const node of arr) {
+          if (node && String(node["@type"] || "").toLowerCase().includes("jobposting") && node.description) {
+            const desc = decodeHtml(node.description);
+            if (desc.length >= 160) return { desc, apiSal: null };
+          }
+        }
+      } catch {}
+    }
+    return null;
+  } catch { return null; }
+}
+async function hydrateRipplingApi(url) {
+  try {
+    const m = String(url || "").match(/ats\.rippling\.com\/([^/?#]+)\/jobs\/([a-f0-9-]{8,})/i);
+    if (!m) return null;
+    const r = await fetchFast(`https://api.rippling.com/platform/api/ats/v1/board/${encodeURIComponent(m[1])}/jobs/${encodeURIComponent(m[2])}`, 5000, true);
+    if (!r) return null;
+    if (r.status === 404 || r.status === 410) return { closed: true };
+    const j = r.data;
+    const parts = [j && j.description && j.description.company, j && j.description && j.description.role, typeof (j && j.description) === "string" ? j.description : ""].filter(Boolean);
+    const desc = decodeHtml(parts.join("\n\n"));
+    return desc.length >= 160 ? { desc, apiSal: null } : null;
+  } catch { return null; }
+}
 async function saveHydrated(row, desc, apiSal) {
-  const patch = { description: desc.slice(0, 14000), last_verified_at: new Date().toISOString() };
+  const cleanDesc = String(desc || "").replace(/^[ \t]*#{1,6}[ \t]*$/gm, "").replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  const patch = { description: cleanDesc.slice(0, 14000), last_verified_at: new Date().toISOString() };
   const missingSal = !row.salary_range || /not disclosed|not listed/i.test(String(row.salary_range));
   const sal = missingSal ? (apiSal || extractSal(desc)) : null;
   if (sal) patch.salary_range = sal;
@@ -306,14 +415,36 @@ async function run() {
 
   if (placeholders.length > 0) {
     const ghByBoard = new Map();
+    const ashbyByBoard = new Map();
     const otherRows = [];
     for (const row of placeholders) {
       const gh = parseGh(row.url);
+      const ash = !gh ? parseAshby(row.url) : null;
       if (gh) {
         if (!ghByBoard.has(gh.board)) ghByBoard.set(gh.board, []);
         ghByBoard.get(gh.board).push({ ...row, ghBoard: gh.board, ghId: gh.id });
+      } else if (ash) {
+        if (!ashbyByBoard.has(ash.board)) ashbyByBoard.set(ash.board, []);
+        ashbyByBoard.get(ash.board).push({ ...row, ashBoard: ash.board, ashId: ash.id });
       } else {
         otherRows.push(row);
+      }
+    }
+    for (const [board, items] of ashbyByBoard.entries()) {
+      const r = await fetchWithBackoff(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(board)}?includeCompensation=true`, 25000);
+      if (!r || !r.ok) { otherRows.push(...items); await sleep(150); continue; }
+      const payload = await r.json().catch(() => ({}));
+      const jobs = Array.isArray(payload.jobs) ? payload.jobs : [];
+      for (const item of items) {
+        const hit = jobs.find((j) => String(j.id || "") === item.ashId || String(j.jobUrl || "").includes(item.ashId) || String(j.applyUrl || "").includes(item.ashId));
+        if (hit) {
+          const desc = decodeHtml(hit.descriptionPlain || hit.descriptionHtml || "");
+          const apiSal = extractAshbyComp(hit);
+          if (desc.length >= 160) {
+            const res = await saveHydrated(item, desc, apiSal);
+            if (res.ok) { hydrated++; if (res.salFilled) salFilled++; if (res.flagged) spFlagged++; } else skipped++;
+          } else { otherRows.push(item); }
+        } else { otherRows.push(item); }
       }
     }
 
@@ -400,9 +531,10 @@ async function run() {
     }
 
     const skippedSamples = [];
-    for (let i = 0; i < otherRows.length; i += 3) {
+    for (let i = 0; i < otherRows.length; i += 6) {
+      if (i > 0 && i % 18 === 0) console.log(`  [otherRows] progress ${i}/${otherRows.length} | hydrated=${hydrated} closed=${closed} skipped=${skipped}`);
       await Promise.all(
-        otherRows.slice(i, i + 3).map(async (row) => {
+        otherRows.slice(i, i + 6).map(async (row) => {
           const u = String(row.url || "");
           if (/linkedin\.com/i.test(u) || !/^https?:\/\//i.test(u)) {
             skipped++;
@@ -493,6 +625,48 @@ async function run() {
             }
           }
 
+          if (u.includes("myworkdayjobs.com")) {
+            const wd = await hydrateWorkdayCxs(u);
+            if (wd && wd.closed) {
+              if (await patchJob(row.id, { is_active: false, last_verified_at: new Date().toISOString() })) closed++;
+              else skipped++;
+              return;
+            }
+            if (wd && wd.desc) {
+              const res = await saveHydrated(row, wd.desc, wd.apiSal);
+              if (res.ok) { hydrated++; if (res.salFilled) salFilled++; if (res.flagged) spFlagged++; return; }
+            }
+            skipped++;
+            skippedSamples.push(`WD_SKIP | ${u}`);
+            return;
+          }
+          if (/ats\.rippling\.com/i.test(u)) {
+            const rip = await hydrateRipplingApi(u);
+            if (rip && rip.closed) {
+              if (await patchJob(row.id, { is_active: false, last_verified_at: new Date().toISOString() })) closed++;
+              else skipped++;
+              return;
+            }
+            if (rip && rip.desc) {
+              const res = await saveHydrated(row, rip.desc, rip.apiSal);
+              if (res.ok) { hydrated++; if (res.salFilled) salFilled++; if (res.flagged) spFlagged++; return; }
+            }
+            skipped++;
+            skippedSamples.push(`RIP_SKIP | ${u}`);
+            return;
+          }
+          if (/careers\.google\.com|google\.com\/about\/careers|careers\.ibm\.com|careers\.honeywell\.com/i.test(u)) {
+            const gen = await hydrateGenericJsonLd(u);
+            if (gen && gen.closed) {
+              if (await patchJob(row.id, { is_active: false, last_verified_at: new Date().toISOString() })) closed++;
+              else skipped++;
+              return;
+            }
+            if (gen && gen.desc) {
+              const res = await saveHydrated(row, gen.desc, gen.apiSal);
+              if (res.ok) { hydrated++; if (res.salFilled) salFilled++; if (res.flagged) spFlagged++; return; }
+            }
+          }
           skipped++;
           skippedSamples.push(`UNSUPPORTED | ${row.source || "NULL"} | ${u}`);
         })
