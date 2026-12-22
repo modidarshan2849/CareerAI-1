@@ -908,6 +908,15 @@ function resolveJobCountryAndState(job: any): { country: string; state: string }
   return { country, state };
 }
 
+// DUP_CURR_FIX
+function cleanCurrencyDisplay(val?: string | null): string {
+  if (!val) return 'Salary Not Disclosed';
+  return String(val)
+    .replace(/(£|€|\$)\s*(?=\1)/g, '$1')
+    .replace(/(?:£{2,}|€{2,}|\${2,})/g, (m) => m[0])
+    .replace(/(\d[\d,.kK]*)\s*(?:£+|€+|\$+)$/g, '$1')
+    .trim();
+}
 function formatAddedEasternTime(iso?: string | null): string | null {
   if (!iso) return null;
   const dt = new Date(iso);
