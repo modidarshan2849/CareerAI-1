@@ -423,7 +423,7 @@ function resolveSalaryInfo(job: JobRecord): { label: string; minAnnual: number |
 
 function getRoleTrack(title: string): "ANALYST" | "ENGINEER" | "BI" | "SCIENTIST" {
   const t = (title || "").toLowerCase();
-  if (/\b(business intelligence|\bbi\b|power bi|tableau|reporting)\b/.test(t)) return "BI";
+  if (/\b(business intelligence|\bbi\b(?!\s*-?\s*lingual\b)|power bi|tableau|reporting)\b/.test(t)) return "BI";
   if (/\b(data engineer|analytics engineer|data architect|data modeler|etl)\b/.test(t)) return "ENGINEER";
   if (/\b(data scientist|decision scien|machine learning|\bml\b|ai\b)\b/.test(t)) return "SCIENTIST";
   return "ANALYST";
@@ -582,9 +582,9 @@ const TITLE_EQUIVALENTS: Record<string, RegExp> = {
   "data warehouse analyst": /\b(data\s*warehouse|snowflake|dbt|data\s*mart|data\s*modeler|bi\s*warehouse)\s*(analyst|engineer|developer|architect)?\b/i,
   "senior etl / data mapping specialist": /\b(etl|data\s*mapping|data\s*integration|data\s*pipeline|informatica|talend|ssis|data\s*quality|data\s*governance)\s*(specialist|analyst|developer|engineer|lead)?\b/i,
   "analytics engineering lead": /\b(analytics\s*engineer|analytics\s*engineering|dbt|data\s*platform\s*lead)\b/i,
-  "senior business intelligence analyst": /\b(business\s*intelligence|\bbi\b|power\s*bi|tableau|qlik|looker)\s*(analyst|developer|engineer|specialist)\b/i,
-  "bi & reporting lead": /\b(business\s*intelligence|\bbi\b|reporting|dashboard)\s*(lead|manager|architect|developer|analyst)\b/i,
-  "analytics manager": /\b(analytics|data\s*analytics|business\s*intelligence|\bbi\b|data\s*science)\s*(manager|director|head)\b/i,
+  "senior business intelligence analyst": /\b(business\s*intelligence|\bbi\b(?!\s*-?\s*lingual\b)|power\s*bi|tableau|qlik|looker)\s*(analyst|developer|engineer|specialist)\b/i,
+  "bi & reporting lead": /\b(business\s*intelligence|\bbi\b(?!\s*-?\s*lingual\b)|reporting|dashboard)\s*(lead|manager|architect|developer|analyst)\b/i,
+  "analytics manager": /\b(analytics|data\s*analytics|business\s*intelligence|\bbi\b(?!\s*-?\s*lingual\b)|data\s*science)\s*(manager|director|head)\b/i,
   "data & analytics lead": /\b(data\s*&\s*analytics|data\s*and\s*analytics|analytics\s*lead|data\s*lead|lead\s*analyst)\b/i
 };
 

@@ -17,7 +17,7 @@ import { calculateTotalExperience } from "./experience";
  */
 
 const DOMAIN_KEYWORDS: Record<string, RegExp> = {
-  "Data & Analytics": /\b(data analy\w*|data scien\w*|analytics|business intelligence|\bbi\b)\b/i,
+  "Data & Analytics": /\b(data analy\w*|data scien\w*|analytics|business intelligence|\bbi\b(?!\s*-?\s*lingual\b))\b/i,
   "Software Engineering": /\b(software engineer\w*|developer|programmer|full[- ]stack|backend|frontend|\bswe\b)\b/i,
   "Healthcare & Nursing": /\b(nurse|\brn\b|clinical|physician|medical assistant|healthcare)\b/i,
   Marketing: /\b(marketing|brand|seo|content strategist|growth marketer)\b/i,

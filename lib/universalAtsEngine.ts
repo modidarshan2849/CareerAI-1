@@ -600,7 +600,7 @@ export function matchesRoleQuery(title: string, query: string): boolean {
       t.includes("data analyst") ||
       t.includes("analytics") ||
       t.includes("business intelligence") ||
-      /\bbi\b/i.test(t) ||
+      /\bbi\b(?!\s*-?\s*lingual\b)/i.test(t) ||
       t.includes("head of data") ||
       t.includes("director of data") ||
       t.includes("director, data") ||
@@ -634,10 +634,10 @@ export function matchesRoleQuery(title: string, query: string): boolean {
 
   if (!cleanedRoleQuery) return true;
 
-  if (/data analyst|analytics|business intelligence|\bbi\b|quantitative|risk/i.test(cleanedRoleQuery)) {
+  if (/data analyst|analytics|business intelligence|\bbi\b(?!\s*-?\s*lingual\b)|quantitative|risk/i.test(cleanedRoleQuery)) {
     const blocked = ["software", "frontend", "backend", "full stack", "mobile", "ios", "android", "devops", "sre", "helpdesk", "desktop support", "facilities", "payroll"];
     if (blocked.some((bad) => t.includes(bad))) return false;
-    return /analyst|analytics|intelligence|\bbi\b|quant|data|risk|insights|reporting/i.test(t);
+    return /analyst|analytics|intelligence|\bbi\b(?!\s*-?\s*lingual\b)|quant|data|risk|insights|reporting/i.test(t);
   }
 
   const terms = cleanedRoleQuery.split(/\s+/).filter((w) => w.length > 2);

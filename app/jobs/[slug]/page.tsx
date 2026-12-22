@@ -123,7 +123,7 @@ function parseBaseSalaryJsonLd(salaryRange?: string | null) {
 function resolveRoleHubSlug(title: string): { slug: string; label: string } {
   const t = title.toLowerCase();
   if (t.includes("analytics engineer")) return { slug: "analytics-engineer", label: "Analytics Engineer Jobs" };
-  if (t.includes("business intelligence") || /\bbi\b/.test(t)) return { slug: "business-intelligence", label: "Business Intelligence Jobs" };
+  if (t.includes("business intelligence") || /\bbi\b(?!\s*-?\s*lingual\b)/.test(t)) return { slug: "business-intelligence", label: "Business Intelligence Jobs" };
   if (t.includes("data engineer")) return { slug: "data-engineer", label: "Data Engineer Jobs" };
   if (t.includes("data scientist")) return { slug: "data-scientist", label: "Data Scientist Jobs" };
   if (t.includes("software engineer")) return { slug: "software-engineer", label: "Software Engineer Jobs" };

@@ -26,7 +26,7 @@ export function inferProfileRoles(profile?: MasterProfileState | null): string[]
   if (!profile) return [];
   const text = `${profile.candidateHeadline || ""} ${profile.profileSkillsText || ""} ${profile.executiveSummary || ""}`.toLowerCase();
   const roles: string[] = [];
-  if (/\b(analyst|analytics|business intelligence|\bbi\b|sql|snowflake|reporting|insights)\b/.test(text)) {
+  if (/\b(analyst|analytics|business intelligence|\bbi\b(?!\s*-?\s*lingual\b)|sql|snowflake|reporting|insights)\b/.test(text)) {
     roles.push("Data Analyst", "Business Intelligence Analyst");
   }
   if (/\b(project manager|program manager|scrum|agile|\bpmo\b)\b/.test(text)) {
@@ -94,7 +94,7 @@ export function isJobMatchingRoleScope(
   if (activeTitles.length === 0) return true;
 
   const joined = activeTitles.join(" ").toLowerCase();
-  if (/\banalyst\b|\banalytics\b|\bbi\b/.test(joined) && /\b(analyst|analytics|business intelligence|\bbi\b|data scientist|data engineer|reporting|insight|insights|\bmi\b|data governance|data quality|data modeler)\b/.test(t)) {
+  if (/\banalyst\b|\banalytics\b|\bbi\b(?!\s*-?\s*lingual\b)/.test(joined) && /\b(analyst|analytics|business intelligence|\bbi\b(?!\s*-?\s*lingual\b)|data scientist|data engineer|reporting|insight|insights|\bmi\b|data governance|data quality|data modeler)\b/.test(t)) {
     return true;
   }
   if (/\bproject manager\b|\bprogram manager\b/.test(joined) && /\b(project manager|program manager|scrum master|agile|\bpmo\b)\b/.test(t)) {
