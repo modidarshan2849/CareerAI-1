@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+interface AuditSnapshot {
+  generatedAt: string;
+  totalActiveJobs: number;
+  byCountry: Record<string, number>;
+  exactUrlDuplicates: number;
+  multiLocationGroups: number;
+  missingDescriptionCount: number;
+  missingSalaryCount: number;
+  gcCitizenRequiredCount: number;
+  geoMixedCount: number;
+  stackedCurrencyCount: number;
+  expiredDashboardVsDetailDrift: number;
+  accuracyPct: number;
+  slaTargetPct: number;
+  slaMet: boolean;
+}
+
+export function AdminCatalogAuditCard() {
+  const [data, setData] = useState<AuditSnapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/audit-snapshot.json", { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(setData)
+      .catch((err) => setError(err.message));
+  }, []);
+
+  if (error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        Failed to load audit snapshot: {error}
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
+        Loading catalog audit snapshot…
+      </div>
+    );
+  }
+
+  const rows = [
+    { label: "Total Active Jobs", value: data.totalActiveJobs.toLocaleString(), note: "Active baseline" },
+    { label: "Exact URL Duplicates", value: data.exactUrlDuplicates.toLocaleString(), note: "Target: 0" },
+    { label: "Multi-Location Groups", value: data.multiLocationGroups.toLocaleString(), note: "Distinct city URLs" },
+    { label: "Missing Job Descriptions", value: data.missingDescriptionCount.toLocaleString(), note: "Target: 0" },
+    { label: "Missing Salary Count", value: data.missingSalaryCount.toLocaleString(), note: "ATS omitted / Not Disclosed" },
+    { label: "GC / Citizen / ITAR", value: data.gcCitizenRequiredCount.toLocaleString(), note: "Auth-gated roles" },
+    { label: "Geo-Mixed Leaks", value: data.geoMixedCount.toLocaleString(), note: "Target: 0" },
+    { label: "Stacked Currency", value: data.stackedCurrencyCount.toLocaleString(), note: "Target: 0" },
+    { label: "Expired Drift (Dash vs. Detail)", value: data.expiredDashboardVsDetailDrift.toLocaleString(), note: "Target: 0" },
+  ];
+
+  const countries = Object.entries(data.byCountry).sort((a, b) => b[1] - a[1]);
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Catalog & Sync Audit</h2>
+          <p className="text-xs text-slate-500">
+            Last verified: {new Date(data.generatedAt).toLocaleString()}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold text-slate-900">
+            {data.accuracyPct.toFixed(3)}%
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+              data.slaMet
+                ? "bg-emerald-100 text-emerald-800"
+                : "bg-amber-100 text-amber-800"
+            }`}
+          >
+            {data.slaMet ? `SLA Met (≥${data.slaTargetPct}%)` : `Below ${data.slaTargetPct}% SLA`}
+          </span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs text-slate-500">
+              <th className="py-2 pr-4 font-medium">Metric</th>
+              <th className="py-2 pr-4 font-medium">Count</th>
+              <th className="py-2 font-medium">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label} className="border-b border-slate-100 last:border-0">
+                <td className="py-2 pr-4 font-medium text-slate-800">{row.label}</td>
+                <td className="py-2 pr-4 tabular-nums text-slate-900">{row.value}</td>
+                <td className="py-2 text-xs text-slate-500">{row.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+        {countries.map(([cc, count]) => (
+          <span
+            key={cc}
+            className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700 tabular-nums"
+          >
+            {cc}: {count.toLocaleString()}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
