@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-12-22T15:42:02.280Z",
+  "totalActiveJobs": 12431,
+  "byCountry": {
+    "US": 9753,
+    "GL": 1368,
+    "CA": 86,
+    "IN": 91,
+    "GB": 995,
+    "IE": 32,
+    "AU": 15,
+    "SG": 24,
+    "PL": 5,
+    "JP": 16,
+    "NL": 17,
+    "DE": 20,
+    "FR": 9
+  },
+  "exactUrlDuplicates": 0,
+  "multiLocationGroups": 885,
+  "missingDescriptionCount": 0,
+  "missingSalaryCount": 5529,
+  "gcCitizenRequiredCount": 1450,
+  "geoMixedCount": 0,
+  "stackedCurrencyCount": 0,
+  "expiredDashboardVsDetailDrift": 0,
+  "accuracyPct": 100,
+  "slaTargetPct": 99.9,
+  "slaMet": true
+}
