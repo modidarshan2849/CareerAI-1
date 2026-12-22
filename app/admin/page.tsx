@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { PredictiveCostTab } from "@/components/admin/PredictiveCostTab";
 import { ReliabilityAccuracyCard } from "@/components/admin/ReliabilityAccuracyCard";
+import { AdminCatalogAuditCard } from "@/components/AdminCatalogAuditCard";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -256,6 +257,7 @@ export default function AdminCommandCenterPage() {
         ) : data && tab === "OVERVIEW" ? (
           <div className="space-y-6">
             <ReliabilityAccuracyCard />
+          <AdminCatalogAuditCard />
             <div className="rounded-2xl border border-purple-500/40 bg-slate-900/90 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
