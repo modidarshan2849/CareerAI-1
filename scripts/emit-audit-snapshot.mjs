@@ -38,6 +38,7 @@ const byCountry = {};
 const byUrl = new Map();
 const byMultiLoc = new Map();
 let missingDesc = 0;
+let stubDesc = 0;
 let missingSalary = 0;
 let gcCitizenRequired = 0;
 let geoMixed = 0;
@@ -56,6 +57,7 @@ for (const r of rows) {
 
   const desc = String(r.description || "").trim();
   if (!desc || desc.length < 20) missingDesc += 1;
+  if (desc.length < 150) stubDesc += 1;
 
   const sal = String(r.salary_range || "").trim();
   if (!sal || /not disclosed|not listed/i.test(sal)) missingSalary += 1;
@@ -96,6 +98,7 @@ const snapshot = {
   exactUrlDuplicates,
   multiLocationGroups,
   missingDescriptionCount: missingDesc,
+  stubDescriptionCount: stubDesc,
   missingSalaryCount: missingSalary,
   gcCitizenRequiredCount: gcCitizenRequired,
   geoMixedCount: geoMixed,
