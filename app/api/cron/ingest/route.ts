@@ -205,7 +205,7 @@ export async function GET(req: NextRequest) {
       warnings.push(`greenhouse(${ghSlug}) HTTP ${ghRes.status}`);
     }
 
-    const ashRes = await budgetedFetch("https://api.ashbyhq.com/posting-api/job-board/" + ashSlug, { cache: "no-store" });
+    const ashRes = await budgetedFetch("https://api.ashbyhq.com/posting-api/job-board/" + ashSlug + "?includeCompensation=true", { cache: "no-store" });
     if (ashRes?.ok) {
       const d = await ashRes.json().catch(() => ({}));
       const comp = ashSlug.charAt(0).toUpperCase() + ashSlug.slice(1);

@@ -124,7 +124,7 @@ export async function recordGateTransitions(
           }).slice(0, 180),
           units_used: 1,
           unit_type: "gate_red",
-          status_code: 500,
+          status_code: 200,
           created_at: nowIso,
         });
       } else if (currentState === "GREEN" && prev?.state === "RED") {
