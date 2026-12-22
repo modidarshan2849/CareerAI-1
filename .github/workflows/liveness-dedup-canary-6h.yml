@@ -33,7 +33,7 @@ jobs:
           if [ -n "$CRON_SECRET" ]; then
             curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/jobs/sync-portfolio" || true
           fi
-- name: Emit Admin Audit Snapshot
+      - name: Emit Admin Audit Snapshot
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
