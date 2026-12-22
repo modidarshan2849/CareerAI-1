@@ -33,6 +33,34 @@ const headers = {
   "Content-Type": "application/json",
 };
 
+
+function classifyGeoMismatch(row) {
+  const cc = String(row.country_code || "").toUpperCase();
+  const loc = String(row.location || "");
+  const sal = String(row.salary_range || "");
+  const hasUk = /\b(uk|united kingdom|london|britain|cardiff|edinburgh|manchester|birmingham|belfast)\b/i.test(loc);
+  const hasUs = /\b(united states|\bus\b|usa|remote\s*-\s*(us|united states)|san francisco|new york|seattle|austin|chicago|boston|california|texas|virginia)\b/i.test(loc);
+  const hasEuNonGb = /\b(frankfurt|berlin|munich|dublin|lisbon|riga|paris|amsterdam|madrid|germany|portugal|latvia|france|spain)\b/i.test(loc);
+  const hasCa = /\b(canada|vancouver|toronto|ottawa|ontario)\b/i.test(loc);
+  const hasAu = /\b(australia|sydney|melbourne|new south wales)\b/i.test(loc);
+
+  if (cc === "GB" && /€/.test(sal)) return { country: "Global / Other", country_code: "GL" };
+  if (cc === "US" && /£/.test(sal) && !hasUk) return { country: "Global / Other", country_code: "GL" };
+
+  const regions = [hasUs, hasUk, hasEuNonGb, hasCa, hasAu].filter(Boolean).length;
+  if (regions >= 2) return { country: "Global / Other", country_code: "GL" };
+
+  if (cc === "GB" && hasUs && !hasUk) return { country: "United States", country_code: "US" };
+  if (cc === "US" && hasUk && !hasUs) return { country: "United Kingdom", country_code: "GB" };
+  if ((cc === "US" || cc === "GB" || !cc) && hasEuNonGb && !hasUs && !hasUk) {
+    return { country: "Global / Other", country_code: "GL" };
+  }
+  if ((cc === "US" || cc === "GB" || !cc) && (hasCa || hasAu) && !hasUs && !hasUk) {
+    return { country: "Global / Other", country_code: "GL" };
+  }
+  return null;
+}
+
 const normTitle = (t) =>
   String(t || "")
     .toLowerCase()
@@ -76,13 +104,11 @@ if (AGENTS.includes("geo-currency")) {
       const loc = String(r.location || "");
       const sal = String(r.salary_range || "");
       const cc = String(r.country_code || "").toUpperCase();
-      const badGbEur = cc === "GB" && /€/.test(sal);
-      const badUsGbp = cc === "US" && /£/.test(sal) && !/\b(uk|united kingdom|london|britain)\b/i.test(loc);
-      const foreignLeak = (cc === "US" || !cc) && /\b(s[aã]o paulo|medell[ií]n|lisbon|riga|portugal|latvia|brazil|montevideo|sydney|melbourne)\b/i.test(loc);
-      if (badGbEur || badUsGbp || foreignLeak) {
+      const targetGeo = classifyGeoMismatch(r);
+      if (targetGeo) {
         quarantined += 1;
-        if (r.country_code !== "GL" || r.country !== "Global / Other") {
-          if (await patchRow(r.id, { country: "Global / Other", country_code: "GL" })) patched += 1;
+        if (r.country_code !== targetGeo.country_code || r.country !== targetGeo.country) {
+          if (await patchRow(r.id, targetGeo)) patched += 1;
         }
       }
     }
