@@ -19,6 +19,12 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SITE_URL: https://careerai.careerai-intel.workers.dev
         run: node scripts/multi-agent-heal.mjs --agent=liveness-dedup,canary --apply
+      - name: Heal Truncated Descriptions & Salaries
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/heal-descriptions-and-salary.mjs --apply
+
       - name: Emit Admin Audit Snapshot
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
