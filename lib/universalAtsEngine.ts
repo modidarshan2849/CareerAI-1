@@ -1275,6 +1275,7 @@ async function discoverOffsiteJobsViaJSearchAndSerper(
   const rapidKey = process.env.RAPIDAPI_KEY || process.env.JSEARCH_API_KEY;
   const rapidHost = process.env.JSEARCH_HOST || "jsearch.p.rapidapi.com";
   const serperKey = process.env.SERPER_API_KEY;
+  const serperDisabledByQuota = Number(process.env.SERPER_CREDITS_REMAINING ?? 1) <= 0;
   const serpApiKey = process.env.SERPAPI_KEY;
 
   const locationHint = homeCity && homeCity.trim() ? homeCity.trim() : "United States";
@@ -1335,7 +1336,7 @@ async function discoverOffsiteJobsViaJSearchAndSerper(
   }
 
   // 2. High-Volume Search Provider: Serper.dev (2,500 free credits) targeting direct ATS boards
-  if (serperKey && String(query || "").trim().length > 0) {
+  if (serperKey && !serperDisabledByQuota && String(query || "").trim().length > 0) {
     try {
       const safeQuery = String(query).replace(/["()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
       const safeLoc = String(locationHint || "United States").replace(/["()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);

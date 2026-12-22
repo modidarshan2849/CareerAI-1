@@ -992,7 +992,7 @@ export async function GET(request: Request) {
       secret: "SERPER_API_KEY",
       green: "No action (inside 2,500 lifetime credits)",
       amber: "Create new Serper account key -> npx wrangler secret put SERPER_API_KEY",
-      red: "Stopped (0 left); falls back to SerpApi + $0 ATS. Rotate SERPER_API_KEY to restore",
+      red: "Paused (0/2,500 credits left); $0 ATS lanes active. Rotate SERPER_API_KEY only if Google Search discovery is needed.",
     },
     jsearch: {
       secret: "JSEARCH_API_KEY",

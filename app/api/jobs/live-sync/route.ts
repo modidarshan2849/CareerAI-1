@@ -498,6 +498,7 @@ async function fetchSerperBatch(
   page = 1
 ): Promise<CandidateJob[]> {
   const key = (process.env.SERPER_API_KEY || "").trim();
+  if (Number(process.env.SERPER_CREDITS_REMAINING ?? 1) <= 0) return [];
   if (!key) return [];
   try {
     const res = await fetch("https://google.serper.dev/search", {
