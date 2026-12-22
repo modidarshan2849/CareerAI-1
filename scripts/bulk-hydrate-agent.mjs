@@ -705,14 +705,14 @@ async function run() {
     const toFlag = [];
     for (let off = 0; off < 20000; off += 500) {
       const r = await fetch(
-        `${SUPABASE_URL}/rest/v1/verified_jobs?select=id,title,source,description&is_active=eq.true&or=(sponsorship_status.is.null,sponsorship_status.eq.,sponsorship_status.ilike.*not%20specified*)&order=id.asc&limit=500&offset=${off}`,
+        `${SUPABASE_URL}/rest/v1/verified_jobs?select=id,title,company,source,description&is_active=eq.true&or=(sponsorship_status.is.null,sponsorship_status.eq.,sponsorship_status.ilike.*not%20specified*)&order=id.asc&limit=500&offset=${off}`,
         { headers: dbHeaders, signal: AbortSignal.timeout(20000) }
       ).catch(() => null);
       if (!r || !r.ok) break;
       const rows = await r.json().catch(() => []);
       if (!Array.isArray(rows) || rows.length === 0) break;
       for (const row of rows) {
-        const sanitized = `${row.title || ""} ${row.description || ""} ${row.source || ""}`.replace(EEO_RX, " ");
+        const sanitized = `${row.title || ""} ${row.company || ""} ${row.description || ""} ${row.source || ""}`.replace(EEO_RX, " ");
         if (/usajobs|federal/i.test(row.source || "") || CITIZEN_RX.test(sanitized)) toFlag.push(row.id);
       }
       if (rows.length < 500) break;
@@ -731,7 +731,192 @@ async function run() {
     reclassified = uniqueIds.length;
   }
 
-  const changed = hydrated + closed + reclassified;
+
+  // AUTO_HEAL_CONTINUOUS_SWEEP_V1: runs every 4h on GitHub Actions ($0, zero Worker CPU)
+  let autoSal = 0;
+  let autoGeo = 0;
+  let autoSp = 0;
+  try {
+    const ahFmt = (n) => "$" + Math.round(n).toLocaleString("en-US");
+    const ahParseNum = (raw, hasK) => {
+      const n = Number(String(raw).replace(/,/g, ""));
+      if (!Number.isFinite(n)) return null;
+      return hasK ? n * 1000 : n;
+    };
+    const ahExtractSalary = (text) => {
+      if (!text) return null;
+      const clean = String(text).replace(/\u00a0/g, " ");
+      const re = /\$\s*(\d{2,3}(?:,\d{3})+|\d{2,3}(?:\.\d+)?)\s*([kK])?\s*(?:-|–|—|to)\s*\$?\s*(\d{2,3}(?:,\d{3})+|\d{2,3}(?:\.\d+)?)\s*([kK])?/g;
+      for (const m of clean.matchAll(re)) {
+        const k1 = Boolean(m[2] || (!m[1].includes(",") && m[4]));
+        const k2 = Boolean(m[4] || (!m[3].includes(",") && m[2]));
+        const lo = ahParseNum(m[1], k1);
+        const hi = ahParseNum(m[3], k2);
+        if (lo && hi && lo >= 30000 && hi <= 1000000 && hi >= lo) {
+          return hi === lo ? ahFmt(lo) : `${ahFmt(lo)} - ${ahFmt(hi)}`;
+        }
+      }
+      return null;
+    };
+
+    // 1. Continuous missing-salary sweep (Ashby ?includeCompensation=true + stored descriptions)
+    const missingSalRows = [];
+    for (let off = 0; off < 15000; off += 500) {
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/verified_jobs?select=id,url,description&is_active=eq.true&or=(salary_range.is.null,salary_range.eq.,salary_range.ilike.*Not%20Disclosed*)&order=id.asc&limit=500&offset=${off}`,
+        { headers: dbHeaders, signal: AbortSignal.timeout(20000) }
+      ).catch(() => null);
+      if (!r || !r.ok) break;
+      const batch = await r.json().catch(() => []);
+      if (!Array.isArray(batch) || batch.length === 0) break;
+      missingSalRows.push(...batch);
+      if (batch.length < 500) break;
+    }
+    const ashbySlugs = new Set();
+    for (const row of missingSalRows) {
+      const m = String(row.url || "").match(/jobs\.ashbyhq\.com\/([^/?#]+)/i);
+      if (m) ashbySlugs.add(m[1]);
+    }
+    const ashbySalMap = new Map();
+    for (const slug of ashbySlugs) {
+      const ar = await fetch(
+        `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(slug)}?includeCompensation=true`,
+        { signal: AbortSignal.timeout(15000) }
+      ).catch(() => null);
+      if (!ar || !ar.ok) continue;
+      const payload = await ar.json().catch(() => null);
+      for (const j of payload?.jobs || []) {
+        const comp = j?.compensation?.compensationTierSummary || j?.compensationTierSummary || "";
+        const sal = ahExtractSalary(comp) || ahExtractSalary(j?.descriptionPlain || j?.descriptionHtml || "");
+        if (sal && j?.jobUrl) {
+          ashbySalMap.set(String(j.jobUrl).split("?")[0].replace(/\/$/, "").toLowerCase(), sal);
+        }
+      }
+    }
+    const salUpdates = [];
+    for (const row of missingSalRows) {
+      const cleanUrl = String(row.url || "").split("?")[0].replace(/\/$/, "").toLowerCase();
+      const sal = ashbySalMap.get(cleanUrl) || ahExtractSalary(row.description);
+      if (sal) salUpdates.push({ id: row.id, salary_range: sal });
+    }
+    if (!DRY_RUN && salUpdates.length > 0) {
+      for (let i = 0; i < salUpdates.length; i += 10) {
+        const slice = salUpdates.slice(i, i + 10);
+        const results = await Promise.allSettled(
+          slice.map((u) =>
+            fetch(`${SUPABASE_URL}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(u.id)}`, {
+              method: "PATCH",
+              headers: dbHeaders,
+              body: JSON.stringify({ salary_range: u.salary_range }),
+              signal: AbortSignal.timeout(15000),
+            })
+          )
+        );
+        autoSal += results.filter((x) => x.status === "fulfilled" && x.value?.ok).length;
+      }
+    } else {
+      autoSal = salUpdates.length;
+    }
+
+    // 2. Continuous foreign-geo classification sweep (keeps US feed free of null/foreign leaks)
+    const ahUsGeo = /\b(united\s+states|usa|u\.s\.|remote\s*-\s*us|remote\s*\(\s*us\s*\)|us\s*-\s*remote|new\s+york|nyc|los\s+angeles|san\s+francisco|chicago|seattle|austin|boston|denver|atlanta|dallas|houston|miami|washington,\s*dc|virginia|california|texas|florida|illinois|massachusetts|colorado|georgia|north\s+carolina|new\s+jersey|maryland|pennsylvania|arizona)\b/i;
+    const ahUsState = /[,;]\s*(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)(?:\b|$)/;
+    const ahForeignCity = /\b(s[aã]o\s+paulo|rio\s+de\s+janeiro|brazil|brasil|medell[ií]n|antioquia|bogot[aá]|colombia|buenos\s+aires|argentina|santiago|chile|mexico\s+city|cdmx|guadalajara|monterrey|toronto|montreal|ottawa|calgary|canada|dublin|ireland|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|gurgaon|gurugram|noida|new\s+delhi|singapore|tokyo|sydney|melbourne|berlin|munich|paris|amsterdam|zurich|madrid|barcelona|lisbon|warsaw|krakow|stockholm|tel\s+aviv)\b/i;
+    const ahForeignIso = /,\s*(?:br|co|mx|ar|cl|pe|ec|uy|pt|es|de|fr|nl|be|ch|at|se|no|dk|fi|pl|cz|ie|it|in|sg|jp|kr|cn|tw|au|nz|il|ae|za|ph|id|vn|th|my|ro|hu|bg|hr|ua|ca)\s*$/;
+    const geoGlIds = [];
+    for (let off = 0; off < 15000; off += 1000) {
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/verified_jobs?select=id,location,country,country_code&is_active=eq.true&or=(country.is.null,country_code.is.null,country_code.eq.US)&order=id.asc&limit=1000&offset=${off}`,
+        { headers: dbHeaders, signal: AbortSignal.timeout(20000) }
+      ).catch(() => null);
+      if (!r || !r.ok) break;
+      const batch = await r.json().catch(() => []);
+      if (!Array.isArray(batch) || batch.length === 0) break;
+      for (const row of batch) {
+        const loc = String(row.location || "").trim();
+        if (
+          loc &&
+          !ahUsGeo.test(loc) &&
+          !ahUsState.test(loc) &&
+          (ahForeignCity.test(loc) || ahForeignIso.test(loc)) &&
+          (row.country !== "Global / Other" || row.country_code !== "GL")
+        ) {
+          geoGlIds.push(row.id);
+        }
+      }
+      if (batch.length < 1000) break;
+    }
+    const uniqueGeoIds = [...new Set(geoGlIds)];
+    if (!DRY_RUN && uniqueGeoIds.length > 0) {
+      for (let i = 0; i < uniqueGeoIds.length; i += 100) {
+        const chunk = uniqueGeoIds.slice(i, i + 100).map(encodeURIComponent).join(",");
+        const pr = await fetch(`${SUPABASE_URL}/rest/v1/verified_jobs?id=in.(${chunk})`, {
+          method: "PATCH",
+          headers: dbHeaders,
+          body: JSON.stringify({ country: "Global / Other", country_code: "GL" }),
+          signal: AbortSignal.timeout(15000),
+        }).catch(() => null);
+        if (pr?.ok) autoGeo += uniqueGeoIds.slice(i, i + 100).length;
+      }
+    } else {
+      autoGeo = uniqueGeoIds.length;
+    }
+
+    // 3. Continuous employer-aware sponsorship & ITAR sweep (always runs on Not Specified rows)
+    const ahItarRx = /\b(air\s+force\s+civilian|u\.?s\.?\s*government\s+(?:space\s+technology\s+)?export\s+regulations|export\s+control(?:led|s)?\s+(?:laws?|regulations?)|8\s*u\.?s\.?c\.?\s*1324b|itar\s+compliant|u\.?s\.?\s*person\s+status)\b/i;
+    const ahSponsorRx = /\b(visa\s+sponsorship\s+(?:is\s+)?available|we\s+(?:do\s+)?sponsor\s+(?:h[- ]?1b|work\s+)?visas?|visa\s+sponsorship:\s*we\s+(?:do\s+)?sponsor|will\s+sponsor\s+(?:h[- ]?1b|visas?)|able\s+to\s+sponsor\s+(?:h[- ]?1b|work\s+)?visas?|h[- ]?1b\s+sponsorship\s+(?:is\s+)?available|relocation\s+support\s+and\s+visa\s+sponsorship|sponsorship\s+friendly)\b/i;
+    const ahCitIds = [];
+    const ahSpIds = [];
+    for (let off = 0; off < 20000; off += 500) {
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/verified_jobs?select=id,title,company,source,description&is_active=eq.true&or=(sponsorship_status.is.null,sponsorship_status.eq.,sponsorship_status.ilike.*not%20specified*)&order=id.asc&limit=500&offset=${off}`,
+        { headers: dbHeaders, signal: AbortSignal.timeout(20000) }
+      ).catch(() => null);
+      if (!r || !r.ok) break;
+      const batch = await r.json().catch(() => []);
+      if (!Array.isArray(batch) || batch.length === 0) break;
+      for (const row of batch) {
+        const sanitized = `${row.title || ""} ${row.company || ""} ${row.description || ""} ${row.source || ""}`.replace(EEO_RX, " ");
+        if (/usajobs|federal/i.test(row.source || "") || CITIZEN_RX.test(sanitized) || ahItarRx.test(sanitized)) {
+          ahCitIds.push(row.id);
+        } else if (ahSponsorRx.test(sanitized)) {
+          ahSpIds.push(row.id);
+        }
+      }
+      if (batch.length < 500) break;
+    }
+    const uCit = [...new Set(ahCitIds)];
+    const uSp = [...new Set(ahSpIds)];
+    if (!DRY_RUN) {
+      for (let i = 0; i < uCit.length; i += 100) {
+        const chunk = uCit.slice(i, i + 100).map(encodeURIComponent).join(",");
+        const pr = await fetch(`${SUPABASE_URL}/rest/v1/verified_jobs?id=in.(${chunk})`, {
+          method: "PATCH",
+          headers: dbHeaders,
+          body: JSON.stringify({ sponsorship_status: "GC / Citizen Required" }),
+          signal: AbortSignal.timeout(15000),
+        }).catch(() => null);
+        if (pr?.ok) autoSp += uCit.slice(i, i + 100).length;
+      }
+      for (let i = 0; i < uSp.length; i += 100) {
+        const chunk = uSp.slice(i, i + 100).map(encodeURIComponent).join(",");
+        const pr = await fetch(`${SUPABASE_URL}/rest/v1/verified_jobs?id=in.(${chunk})`, {
+          method: "PATCH",
+          headers: dbHeaders,
+          body: JSON.stringify({ sponsorship_status: "Sponsorship Friendly" }),
+          signal: AbortSignal.timeout(15000),
+        }).catch(() => null);
+        if (pr?.ok) autoSp += uSp.slice(i, i + 100).length;
+      }
+    } else {
+      autoSp = uCit.length + uSp.length;
+    }
+    console.log(`[Bulk-Hydrate-Agent] Auto-Heal pass | sal=${autoSal} geo=${autoGeo} sp=${autoSp} (cit=${uCit.length} friendly=${uSp.length} dryRun=${DRY_RUN})`);
+  } catch (err) {
+    console.warn("[Bulk-Hydrate-Agent] Auto-Heal pass error:", String(err?.message || err));
+  }
+
+  const changed = hydrated + closed + reclassified + autoSal + autoGeo + autoSp;
   const remaining = Math.max(0, placeholders.length - hydrated - closed);
   let healStatus = "skipped";
   if (!DRY_RUN && !NO_HEAL && changed > 0) {

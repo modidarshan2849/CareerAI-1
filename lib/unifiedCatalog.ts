@@ -138,7 +138,9 @@ export function resolveCatalogCountry(
   if (usStateAbbrRx.test(loc) || usGeoRx.test(locLower)) {
     return "US";
   }
-  if (NON_US_GB_RX.test(locLower) || rawCc === "GL" || rawCc === "INTL") {
+  const foreignCityRx = /\b(s[aã]o\s+paulo|rio\s+de\s+janeiro|brazil|brasil|medell[ií]n|antioquia|bogot[aá]|colombia|buenos\s+aires|argentina|santiago|chile|mexico\s+city|cdmx|guadalajara|monterrey|toronto|montreal|ottawa|calgary|canada|dublin|ireland|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|gurgaon|gurugram|noida|new\s+delhi|singapore|tokyo|sydney|melbourne|berlin|munich|paris|amsterdam|zurich|madrid|barcelona|lisbon|warsaw|krakow|stockholm|tel\s+aviv)\b/i;
+  const foreignLowerIsoRx = /,\s*(?:br|co|mx|ar|cl|pe|ec|uy|pt|es|de|fr|nl|be|ch|at|se|no|dk|fi|pl|cz|ie|it|in|sg|jp|kr|cn|tw|au|nz|il|ae|za|ph|id|vn|th|my|ro|hu|bg|hr|ua|ca)\s*$/;
+  if (NON_US_GB_RX.test(locLower) || foreignCityRx.test(locLower) || foreignLowerIsoRx.test(loc) || rawCc === "GL" || rawCc === "INTL") {
     return "GL";
   }
   if (rawCc === "US" || String(zone || "").toUpperCase() === "VA_DMV" || /^remote$/i.test(loc) || streetOrZipRx.test(locLower)) {

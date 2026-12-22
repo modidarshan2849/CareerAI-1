@@ -110,7 +110,7 @@ const ATS_CHECK_TERMS = [
 ];
 
 const GC_CITIZEN_REGEX =
-  /\b(us citizen|u\.s\. citizen|united states citizen|united states citizenship|green card|permanent resident|lawful permanent|security clearance|secret clearance|top secret|ts\/sci|public trust|will not sponsor|does not sponsor|cannot sponsor|unable to sponsor|no visa sponsorship|without visa sponsorship|without sponsorship|not eligible for visa sponsorship|must be legally authorized.*without.*sponsorship)\b/i;
+  /\b(us citizen|u\.s\. citizen|united states citizen|united states citizenship|green card|permanent resident|lawful permanent|security clearance|secret clearance|top secret|ts\/sci|public trust|will not sponsor|does not sponsor|cannot sponsor|unable to sponsor|no visa sponsorship|without visa sponsorship|without sponsorship|not eligible for visa sponsorship|must be legally authorized.*without.*sponsorship|itar|export\s+control(?:led|s)?|u\.?s\.?\s*person(?:s)?\s+(?:only|required|as\s+defined)|air\s+force\s+civilian|8\s*u\.?s\.?c\.?\s*1324b)\b/i;
 
 function formatUniformDate(input?: string | null, fallback = "Not Listed"): string {
   if (!input) return fallback;
@@ -223,7 +223,7 @@ function extractJobDates(job: JobRecord): {
   const posted =
     formatUniformDate(job.posted_label || job.posted_at || job.created_at || descDateMatch?.[1] || null, "Active Listing");
   const closing = formatUniformDate(job.last_date || null, "Open Until Filled");
-  const verified = formatUniformDate(job.last_verified_at || job.created_at || null, "Nov 19, 2026");
+  const verified = formatUniformDate(job.last_verified_at || (job as any).first_seen_at || job.created_at || null, "Active Listing");
 
   return { postedDate: posted, closingDate: closing, verifiedDate: verified };
 }

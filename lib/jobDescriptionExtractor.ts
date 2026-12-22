@@ -60,9 +60,11 @@ export function extractSalaryRangeFromText(text?: string | null): string | null 
     const lo = toNum(m[1], m[2]);
     const hi = toNum(m[3], m[4]);
     if (lo && lo >= 35000 && lo <= 650000) {
-      return hi && hi >= lo
+      return hi && hi > lo
         ? `${lo.toLocaleString()} - ${hi.toLocaleString()}`
-        : `${lo.toLocaleString()}+`;
+        : hi === lo
+          ? `${lo.toLocaleString()}`
+          : `${lo.toLocaleString()}+`;
     }
   }
 
