@@ -25,7 +25,15 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/heal-descriptions-and-salary.mjs --apply
 
-      - name: Emit Admin Audit Snapshot
+            - name: Refresh KV / Snapshot After Heal # POST_HEAL_SNAPSHOT_REFRESH
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://careerai.careerai-intel.workers.dev' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -n "$CRON_SECRET" ]; then
+            curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/jobs/sync-portfolio" || true
+          fi
+- name: Emit Admin Audit Snapshot
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
