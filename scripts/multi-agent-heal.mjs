@@ -8,7 +8,7 @@ const AGENTS = agentArg === "all"
   : agentArg.split(",").map((s) => s.trim()).filter(Boolean);
 
 const env = Object.fromEntries(
-  fs.readFileSync(".env.local", "utf8")
+  (fs.existsSync(".env.local") ? fs.readFileSync(".env.local", "utf8") : "")
     .split(/\r?\n/)
     .filter((l) => l && !l.startsWith("#") && l.includes("="))
     .map((l) => {

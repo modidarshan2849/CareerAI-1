@@ -6,7 +6,7 @@ const SLICE_PCT = Number(process.env.ROTATING_SLICE_PCT || "5");
 const RULE_VERSION = "v1.0.0";
 
 const env = Object.fromEntries(
-  fs.readFileSync(".env.local", "utf8")
+  (fs.existsSync(".env.local") ? fs.readFileSync(".env.local", "utf8") : "")
     .split(/\r?\n/)
     .filter((l) => l && !l.startsWith("#") && l.includes("="))
     .map((l) => {
