@@ -9,6 +9,7 @@ interface AuditSnapshot {
   exactUrlDuplicates: number;
   multiLocationGroups: number;
   missingDescriptionCount: number;
+  stubDescriptionCount?: number;
   missingSalaryCount: number;
   gcCitizenRequiredCount: number;
   geoMixedCount: number;
@@ -54,6 +55,7 @@ export function AdminCatalogAuditCard() {
     { label: "Exact URL Duplicates", value: data.exactUrlDuplicates.toLocaleString(), note: "Target: 0" },
     { label: "Multi-Location Groups", value: data.multiLocationGroups.toLocaleString(), note: "Distinct city URLs" },
     { label: "Missing Job Descriptions", value: data.missingDescriptionCount.toLocaleString(), note: "Target: 0" },
+    { label: "Stub Descriptions (<150 chars)", value: (data.stubDescriptionCount ?? 0).toLocaleString(), note: "Workday CF-gated stubs" },
     { label: "Missing Salary Count", value: data.missingSalaryCount.toLocaleString(), note: "ATS omitted / Not Disclosed" },
     { label: "GC / Citizen / ITAR", value: data.gcCitizenRequiredCount.toLocaleString(), note: "Auth-gated roles" },
     { label: "Geo-Mixed Leaks", value: data.geoMixedCount.toLocaleString(), note: "Target: 0" },
