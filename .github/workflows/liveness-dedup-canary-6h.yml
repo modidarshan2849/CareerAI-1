@@ -1,0 +1,21 @@
+name: Liveness, Dedup & Canary Gate (6h)
+on:
+  schedule:
+    - cron: "30 */6 * * *"
+  workflow_dispatch:
+jobs:
+  liveness-and-canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run Liveness/Dedup & Live-Slice Canary
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: https://careerai.careerai-intel.workers.dev
+        run: node scripts/multi-agent-heal.mjs --agent=liveness-dedup,canary --apply
