@@ -432,7 +432,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 const isApplied = Boolean(appliedMap[job.id]);
                 const addedStamp = formatAddedTime(job.first_seen_at);
                 const vCount = viewCountsById[job.id] ?? Number(job.view_count || 0);
-                const salaryText = formatJobSalary(job.salary_range || fit.salaryLabel, job);
+                const salaryText = formatJobSalary(hydratedById[job.id]?.salary_range || job.salary_range || fit.salaryLabel, job);
 
                 return (
                   <button key={job.id} type="button" onClick={() => { onSelectJob({ job, fit }); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className={(job.is_active === false ? "opacity-55 grayscale bg-slate-100/80 " : "") + (isSelected ? "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75 active:bg-indigo-100/60" : "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-slate-50 active:bg-slate-100/80")}>
@@ -575,7 +575,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                       <div key={"sim-" + sim.job.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 hover:border-indigo-300 transition">
                         <button type="button" onClick={() => onSelectJob(sim)} className="text-left min-w-0 flex-1">
                           <div className="text-xs font-bold text-slate-900 truncate">{sim.job.title}</div>
-                          <div className="text-[11px] text-slate-500 truncate">{sim.job.company} &middot; {formatJobSalary(sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
+                          <div className="text-[11px] text-slate-500 truncate">{sim.job.company} &middot; {formatJobSalary(hydratedById[sim.job.id]?.salary_range || sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
                         </button>
                         <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(sim.job.id), sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
                       </div>
