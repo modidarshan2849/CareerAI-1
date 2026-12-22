@@ -189,6 +189,7 @@ async function run() {
     descHealed,
     salaryHealed,
     rowsToPatch: patched,
+    workdayCfGatedSkipped: workdayMisses.length,
     workdayMisses,
   }, null, 2));
 }

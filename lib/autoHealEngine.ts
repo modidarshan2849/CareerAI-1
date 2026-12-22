@@ -622,6 +622,13 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
         if (descClosedIds.length > 0) {
           await markJobsInactiveInFailoverKv(descClosedIds, kvBinding).catch(() => {});
         }
+        if ((hydratedThisRun > 0 || sponsorshipFixed > 0) && kvBinding && typeof kvBinding.delete === "function") {
+          const lastRebuildRaw = await kvBinding.get("ops:autoheal:last_snapshot_rebuild").catch(() => null);
+          const cooldownOk = !lastRebuildRaw || Date.now() - Number(lastRebuildRaw) > 4 * 60 * 1000;
+          if (cooldownOk) {
+            await kvBinding.delete("ops:autoheal:last_snapshot_rebuild").catch(() => {});
+          }
+        }
 
         await recordGateTransitions(admin, [
           {
