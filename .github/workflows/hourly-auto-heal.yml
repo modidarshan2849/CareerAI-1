@@ -1,0 +1,25 @@
+name: Hourly Smart Auto-Heal & Canary
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+jobs:
+  heal-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Hourly delta auto-heal
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: https://careerai.careerai-intel.workers.dev
+        run: node scripts/hourly-auto-heal.mjs --apply
+      - name: Live-slice canary gate
+        env:
+          SITE_URL: https://careerai.careerai-intel.workers.dev
+        run: node scripts/canary-live-slices.mjs
