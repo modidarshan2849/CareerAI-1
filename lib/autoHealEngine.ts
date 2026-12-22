@@ -478,7 +478,7 @@ export async function executeFullAppHeal(options?: { triggerSource?: string }): 
         if (!parityHealthy && kvBinding && typeof kvBinding.get === "function") {
           const lastRebuildRaw = await kvBinding.get("ops:autoheal:last_snapshot_rebuild").catch(() => null);
           const lastRebuildMs = lastRebuildRaw ? Number(lastRebuildRaw) : 0;
-          const cooldownElapsed = Date.now() - lastRebuildMs > 15 * 60 * 1000;
+          const cooldownElapsed = Date.now() - lastRebuildMs > 4 * 60 * 1000;
           if (cooldownElapsed) {
             const REBUILD_COLS = "id,req_id,title,company,location,url,is_remote,work_mode,sponsorship_status,salary_range,source,is_active,first_seen_at,country_code,state,job_type,country";
             const rebuiltRows: Array<Record<string, unknown>> = [];

@@ -94,6 +94,16 @@ jobs:
           sleep 10
           node scripts/agents/canary-smoke.mjs
 
+      - name: Refresh Reliability Probe After Deploy
+        if: success()
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://careerai.careerai-intel.workers.dev' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -n "$CRON_SECRET" ]; then
+            curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/admin/reliability-probe" || true
+          fi
+
       - name: Auto-Rollback on Canary Failure
         if: failure() && steps.upload.outputs.prev_version_id != ''
         env:
