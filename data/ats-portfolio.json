@@ -1120,5 +1120,11 @@
     "board_slug": "administrative",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-22T17:55:02.903Z"
+  },
+  {
+    "company_name": "Neighbor",
+    "board_slug": "neighbor",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-23T17:48:49.741Z"
   }
 ]
