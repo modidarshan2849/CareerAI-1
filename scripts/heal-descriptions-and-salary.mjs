@@ -1,4 +1,27 @@
 
+const CURRENCY_SYM = { USD: "$", GBP: "£", EUR: "€", CAD: "CA$", AUD: "A$", INR: "₹", SGD: "S$" };
+function fmtComp(n, cur = "USD") {
+  const sym = CURRENCY_SYM[String(cur).toUpperCase()] || (String(cur).toUpperCase() + " ");
+  return sym + Math.round(Number(n)).toLocaleString("en-US");
+}
+function extractBaseSalaryFromJsonLd(html) {
+  const m = String(html || "").match(/"baseSalary"\s*:\s*\{[\s\S]{0,400}?"unitText"\s*:\s*"([A-Z]+)"/i);
+  if (!m) return null;
+  const chunk = m[0];
+  const curM = chunk.match(/"currency"\s*:\s*"([A-Z]{3})"/i);
+  const minM = chunk.match(/"minValue"\s*:\s*(\d+(?:\.\d+)?)/i);
+  const maxM = chunk.match(/"maxValue"\s*:\s*(\d+(?:\.\d+)?)/i);
+  const valM = chunk.match(/"value"\s*:\s*(\d+(?:\.\d+)?)/i);
+  const cur = (curM ? curM[1] : "USD").toUpperCase();
+  const suffix = /HOUR/i.test(m[1]) ? "/hr" : /MONTH/i.test(m[1]) ? "/mo" : "";
+  if (minM && maxM && Number(maxM[1]) >= Number(minM[1])) return fmtComp(minM[1], cur) + " - " + fmtComp(maxM[1], cur) + suffix;
+  if (valM && Number(valM[1]) > 0) return fmtComp(valM[1], cur) + suffix;
+  if (minM && Number(minM[1]) > 0) return fmtComp(minM[1], cur) + "+" + suffix;
+  if (maxM && Number(maxM[1]) > 0) return "Up to " + fmtComp(maxM[1], cur) + suffix;
+  return null;
+}
+
+
 function decodeEntities(s) {
   return String(s || "")
     .replace(/&mdash;|&#8212;|&#x2014;/gi, "—")
