@@ -1,6 +1,6 @@
-# CareerAI Multi-Agent Manager Review (38 Gates) — 2026-12-19
+# CareerAI Multi-Agent Manager Review (38 Gates) — 2026-12-26
 
-**Status:** GREEN (0 P0 issues)  
+**Status:** ATTENTION REQUIRED (2 P0 issues)  
 **Target:** `https://careerai.careerai-intel.workers.dev`  
 **Typecheck (`tsc --noEmit`):** PASS | **Logic & Gate Suite (`test:logic`):** PASS
 
@@ -9,66 +9,64 @@
 ## 1. Agent Fleet Quorum
 | Agent | Gates | Status | P0 | P1 | P2 |
 |---|---|---|---:|---:|---:|
-| `sre-edge-agent` | G1-G21 | **PASS** | 0 | 0 | 0 |
-| `data-hygiene-agent` | G22-G28 | **PASS** | 0 | 0 | 0 |
-| `seo-growth-agent` | G32, G33, G34, G35, G36, G37 | **PASS** | 0 | 0 | 1 |
-| `ui-mobile-agent` | G29-G31 | **PASS** | 0 | 0 | 1 |
+| `sre-edge-agent` | G1-G21 | **FAIL** | 2 | 0 | 0 |
+| `data-hygiene-agent` | G22-G28 | **WARN** | 0 | 1 | 0 |
+| `seo-growth-agent` | G32, G33, G34, G35, G36, G37 | **PASS** | 0 | 0 | 2 |
+| `ui-mobile-agent` | G29-G31 | **PASS** | 0 | 0 | 0 |
 | `employer-growth-agent` | G38 | **PASS** | 0 | 0 | 2 |
 
 ## 2. Live Production Probes (`sre-edge-agent`)
 | Check | Endpoint | HTTP | Latency | Catalog Total | Masked Failure |
 |---|---|---:|---:|---:|---|
-| Verified Jobs Catalog | `/api/jobs/verified?page=0&limit=25` | 200 | 1017ms | 12721 | No |
-| Hydrate-Descriptions (POST) | `/api/jobs/hydrate-descriptions?limit=5` | 200 | 979ms | — | No |
-| ATS-Portfolio (GET) | `/api/jobs/sync-portfolio` | 200 | 12954ms | — | No |
-| Admin Telemetry | `/api/admin/telemetry` | 200 | 20892ms | — | No |
-| Admin Overview | `/api/admin/overview` | 200 | 2315ms | — | No |
-| Admin Architecture | `/api/admin/architecture` | 200 | 947ms | — | No |
+| Verified Jobs Catalog | `/api/jobs/verified?page=0&limit=25` | 200 | 1150ms | 9529 | No |
+| Hydrate-Descriptions (POST) | `/api/jobs/hydrate-descriptions?limit=5` | 200 | 745ms | — | No |
+| ATS-Portfolio (GET) | `/api/jobs/sync-portfolio` | 200 | 16262ms | — | No |
+| Admin Telemetry | `/api/admin/telemetry` | 401 | 325ms | — | No |
+| Admin Overview | `/api/admin/overview` | 401 | 1130ms | — | No |
+| Admin Architecture | `/api/admin/architecture` | 200 | 1208ms | — | No |
 
 ## 3. Catalog, SEO & Employer Growth Scorecards
-* **Catalog Quality (`G22–G28`):** US `>=1k chars`: **100%** | US Salary: **96%** | UK `>=1k chars`: **100%** | UK Salary: **0%**
-* **SEO & Indexing (`G32–G37`):** Sitemap: **1093** URLs | Indexable: **15/15** | JSON-LD: **8/8** | AI Files: **4/4**
-* **Employer Growth (`G38`):** Portfolio: **177** | Verified New US: **2** | Verified New UK: **2**
+* **Catalog Quality (`G22–G28`):** US `>=1k chars`: **0%** | US Salary: **100%** | UK `>=1k chars`: **0%** | UK Salary: **10%**
+* **SEO & Indexing (`G32–G37`):** Sitemap: **1105** URLs | Indexable: **15/15** | JSON-LD: **8/8** | AI Files: **4/4**
+* **Employer Growth (`G38`):** Portfolio: **179** | Verified New US: **2** | Verified New UK: **1**
 
 ## 4. Findings
-### P0 Blockers (0)
-- None detected.
+### P0 Blockers (2)
+- **[SRE] Admin Telemetry** (`/api/admin/telemetry`): HTTP 401 — agent auth rejected.
+- **[SRE] Admin Overview** (`/api/admin/overview`): HTTP 401 — agent auth rejected.
 
-### P1 Warnings (0)
-- None detected.
+### P1 Warnings (1)
+- **[G25] US catalog completeness low**: 0% (target >= 80%).
 
 ### P2 Growth & Expansion Proposals (4)
-- **[G37] US Hub Expansion Candidates (1)**: `/companies/perplexity-ai` (98 in sample)
-- **[G30] Capacitor Peer Mismatch**: `@capacitor/core` (^7.6.11) vs `@capacitor/android` (^9.1.1) — align in Phase 4 to drop `--legacy-peer-deps`.
-- **[G38] Verified US Employer Candidates (2)**: Notion (`ashby:notion`, 173 roles), Snowflake (`ashby:snowflake`, 404 roles)
-- **[G38] Verified UK Employer Candidates (2)**: Wise (`greenhouse:wise`, 17 roles), Octopus Energy (`lever:octoenergy`, 165 roles)
+- **[G37] US Hub Expansion Candidates (1)**: `/companies/datadog` (10 in sample)
+- **[G37] UK Hub Expansion Candidates (1)**: `/companies/datadog` (7 in sample)
+- **[G38] Verified US Employer Candidates (2)**: Notion (`ashby:notion`, 174 roles), Snowflake (`ashby:snowflake`, 398 roles)
+- **[G38] Verified UK Employer Candidates (1)**: Wise (`greenhouse:wise`, 18 roles)
 
 ## 5. Daily Product & Engineering Suggestions (`gemini-3.5-flash-lite`)
-As Principal Staff Engineer & Product Reviewer for CareerAI, here is my review and actionable directive based on today's 38-gate audit (P0=0, P1=0, P2=4, fleet fully green, catalog healthy at 12,721 entries).
+### 1. Top 3 Engineering & Reliability Improvements
+
+1. **Fix `sre-edge-agent` Failure via `worker-entry.ts` Robustness**
+   * **Path:** `worker-entry.ts`
+   * **Action:** Audit the edge/worker entry point to resolve the `sre-edge-agent=FAIL` state. Ensure unhandled promise rejections, upstream rate-limiting, and timeout fallbacks are properly caught so edge requests do not hard-crash the worker runtime.
+
+2. **Remediate Catalog Content Deficits (`data-hygiene-agent=WARN`)**
+   * **Path:** `lib/` or `scripts/`
+   * **Action:** Investigate the data sanitization/ingestion pipeline. With 9,529 total items but **0% US and UK long descriptions** (`US longDesc=0%`, `UK longDesc=0%`), update the generation/scraping scripts in `scripts/` or parsing logic in `lib/` to populate missing long descriptions and prevent downstream data quality warnings.
+
+3. **Prune Noisy Audit Commit Loops**
+   * **Path:** `scripts/` (CI/CD or local audit script configuration)
+   * **Action:** Stop automated workflows from committing `public/audit-snapshot.json` on every minor run (as evidenced by the string of `chore(audit): update public/audit-snapshot.json [skip ci]` commits). Move audit snapshots to workflow artifacts rather than polluting the Git history.
 
 ---
 
-### Part 1: Top 3 Engineering & Reliability Improvements
-*Grounded strictly in the non-monorepo repository structure (`app/`, `lib/`, `components/`, `scripts/`, `data/`, `worker-entry.ts`).*
+### 2. Top 2 Product/UX & SEO Growth Improvements for US & UK Job Seekers
 
-1. **Harden KV+DB Fallback Latency & Cache Interception**
-   * **Path:** `app/jobs/[slug]/page.tsx` (referencing recent commit `2179614`)
-   * **Action:** Wrap the resilient KV and database fallback lookup logic with an edge-cached SWR (Stale-While-Revalidate) layer or Vercel Data Cache tag (`next: { revalidate: 3600, tags: ['job-slug'] }`). This ensures high-volume programmatic SEO traffic doesn't thrash the primary DB during traffic spikes while maintaining the 0% 404 sitemap error rate.
-2. **Standardize Cron Telemetry & Auth Validation**
-   * **Path:** `worker-entry.ts` & `app/api/` (referencing commit `85e3a7b`)
-   * **Action:** Centralize the read-only `CRON_SECRET` validation middleware into a dedicated utility under `lib/auth/cron.ts`. Enforce strict timing-safe comparisons for bearer token verification across all autonomous background workers and automated script triggers.
-3. **Extend Timeout Resiliency to ATS Probes**
-   * **Path:** `scripts/` & `lib/` (referencing commit `c4c0935`)
-   * **Action:** Standardize the 35s timeout pattern introduced for ATS-Portfolio probes across all external ingestion scripts and scraping workers in `scripts/`. Implement exponential backoff retry wrappers in `lib/fetcher.ts` to prevent transient network timeouts from triggering false P2 incident flags.
+1. **Unlock Long-Tail SEO Value via Enriched Job Descriptions**
+   * **Path:** `app/` (specifically dynamic job detail routes like `app/jobs/[id]/page.tsx` or equivalent)
+   * **Action:** Capitalize on the 100% US salary data availability while fixing the 0% long description gap. Expose rich-text descriptions and salary ranges directly in the server-rendered HTML and JSON-LD (`JobPosting` schema) to capture high-intent long-tail search traffic from US and UK job seekers.
 
----
-
-### Part 2: Top 2 High-Leverage Product/UX & SEO Growth Improvements
-*Targeting US & UK job seekers given 100% longDesc coverage and 96% US salary coverage.*
-
-1. **Localized Salary Transparency & Currency Conversion Badges**
-   * **Path:** `components/` & `app/jobs/[slug]/page.tsx`
-   * **Action:** Capitalize on the 96% US salary data and robust catalog by introducing dynamic US ($) vs. UK (£) currency toggles and regional cost-of-living salary benchmarks directly on the job detail view. This directly targets high-intent search behavior for UK and US job seekers demanding upfront compensation data.
-2. **Programmatic "Hiring Now" & ATS-Specific Landing Pages**
-   * **Path:** `app/` & `data/` (leveraging the 177 portfolio ATS boards)
-   * **Action:** Expand the 1,093 sitemap footprint by spinning up programmatic, indexable hub pages grouped by ATS platform (e.g., `/ats/greenhouse`, `/ats/lever`) and regional markets. Pair these with dynamic JSON-LD schema (`JobPosting` and `BreadcrumbList`) to capture long-tail organic search traffic looking for direct employer portals in the US and UK.
+2. **Accelerate Employer Discovery & Marketplace Liquidity**
+   * **Path:** `app/` (employer/portfolio directories under `app/employers/` or similar)
+   * **Action:** With only 179 portfolio employers and low recent additions (`newUS=2`, `newUK=1`), build automated surfacing components within `components/` to highlight newly added US and UK employers on high-traffic landing pages. This reduces time-to-apply friction and encourages repeat visits from active job seekers.
