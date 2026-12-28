@@ -1126,5 +1126,11 @@
     "board_slug": "neighbor",
     "ats_provider": "lever",
     "discovered_at": "2026-12-23T17:48:49.741Z"
+  },
+  {
+    "company_name": "Veeva Systems",
+    "board_slug": "veeva",
+    "ats_provider": "lever",
+    "discovered_at": "2026-12-28T21:26:31.107Z"
   }
 ]
