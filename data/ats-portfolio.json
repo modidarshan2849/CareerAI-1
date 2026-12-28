@@ -1132,5 +1132,29 @@
     "board_slug": "veeva",
     "ats_provider": "lever",
     "discovered_at": "2026-12-28T21:26:31.107Z"
+  },
+  {
+    "company_name": "Notion",
+    "ats_provider": "ashby",
+    "board_slug": "notion",
+    "discovery_source": "g38_weekly_auto"
+  },
+  {
+    "company_name": "Snowflake",
+    "ats_provider": "ashby",
+    "board_slug": "snowflake",
+    "discovery_source": "g38_weekly_auto"
+  },
+  {
+    "company_name": "Wise",
+    "ats_provider": "greenhouse",
+    "board_slug": "wise",
+    "discovery_source": "g38_weekly_auto"
+  },
+  {
+    "company_name": "Octopus Energy",
+    "ats_provider": "lever",
+    "board_slug": "octoenergy",
+    "discovery_source": "g38_weekly_auto"
   }
 ]
