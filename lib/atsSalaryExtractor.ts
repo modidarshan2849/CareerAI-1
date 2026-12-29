@@ -66,6 +66,9 @@ const EARN_HOURLY_NO_UNIT_RX = /(?:\b(?:earn|starting\s+pay|hourly\s+pay|pay\s+r
 const DAILY_SAL_RX = /([\$£€])\s?(\d{2,4}(?:\.\d{1,2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{2,4}(?:\.\d{1,2})?))?\s*(?:\/\s*day|per\s+day|a\s+day|\bdaily\b)/i;
 const WEEKLY_SAL_RX = /([\$£€])\s?(\d{3,4}(?:,\d{3})?(?:\.\d{1,2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{3,4}(?:,\d{3})?(?:\.\d{1,2})?))?\s*(?:\/\s*(?:wk|week)|per\s+week|a\s+week|(?:average|avg\.?|minimum|min\.?)?\s*weekly(?:\s+(?:pay|min|minimum|rate|salary))?)/i;
 const BASE_PAY_RANGE_IS_RX = /(?:annual\s+)?base\s+pay\s+range\s+(?:for\s+this\s+position\s+)?is\s+(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])\s?(\d{2,3}(?:[\s,]\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD)?\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])?\s?(\d{2,3}(?:[\s,]\d{3})+)(?:\.\d{2})?/i;
+const CURRENCY_SUFFIX_HOURLY_RX = /(?:([\$£€])\s?)?(\d{1,3}(?:\.\d{1,2})?)\s*(?:USD|GBP|EUR|CAD)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*(?:([\$£€])\s?)?(\d{1,3}(?:\.\d{1,2})?)\s*(?:USD|GBP|EUR|CAD)?\s*(?:per\s+hour|\/\s*hr|hourly)/i;
+const BIWEEKLY_SAL_RX = /([\$£€])\s?(\d{3,5}(?:,\d{3})?(?:\.\d{1,2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{3,5}(?:,\d{3})?(?:\.\d{1,2})?))?\s*(?:bi-?weekly|every\s+two\s+weeks)/i;
+const EARNINGS_SINGLE_RX = /\bearnings?\s+(?:for\s+this\s+role\s+)?is\s+(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])\s?(\d{2,3}(?:[\s,]\d{3})+)(?:\.\d{2})?/i;
 const CURRENCY_SUFFIX_RANGE_RX = /(?:([\$£€])\s?)?(\d{2,3}(?:[\s,]\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*(?:([\$£€])\s?)?(\d{2,3}(?:[\s,]\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD)(?!\s*(?:per\s+hour|\/\s*hr|hourly))/i;
 const HOURLY_PREFIX_RANGE_RX = /hourly\s+(?:base\s+)?(?:pay\s+)?range\s*[:\-–]?\s*([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*([\$£€])?\s?(\d{1,3}(?:\.\d{1,2})?)/i;
 const PAY_TRANSPARENCY_SINGLE_RX = /pay\s+transparency\s*[:\-–]?\s*([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)(?!\s*(?:[-–—\u2010-\u2015\u2212]|to|\d))/i;
@@ -79,7 +82,7 @@ function decodeEntities(s: string): string {
   let out = String(s || "");
   for (let i = 0; i < 2; i++) {
     out = out
-      .replace(/&amp;/gi, "&")
+      .replace(/&amp;/gi, "&").replace(/&#43;/gi, "+")
       .replace(/&mdash;|&#8212;|&#x2014;/gi, "—")
       .replace(/&ndash;|&#8211;|&#x2013;/gi, "–")
       .replace(/&nbsp;|&#160;|&#xa0;/gi, " ")
@@ -126,7 +129,7 @@ function formatRange(
 }
 
 function normalizeSalText(raw: string): string {
-  return decodeEntities(raw).replace(/(\d)\s+(?=\d{3}\b)/g, "$1,");
+  return decodeEntities(raw).replace(/(\d)\s+(?=\d{3}\b)/g, "$1,").replace(/\s*\+\s*bonus\b/gi, "");
 }
 
 export function extractTextSalary(text: string | null | undefined): string | null {
@@ -219,6 +222,28 @@ export function extractTextSalary(text: string | null | undefined): string | nul
     if (a >= 20000 && b >= a && b <= 2000000 && b <= a * 3) {
       return a === b ? `${sym}${a.toLocaleString("en-US")}` : `${sym}${a.toLocaleString("en-US")} - ${sym}${b.toLocaleString("en-US")}`;
     }
+  }
+  m = s.match(CURRENCY_SUFFIX_HOURLY_RX);
+  if (m) {
+    const a = Number(m[2]);
+    const b = Number(m[4]);
+    const sym = m[1] || m[3] || "$";
+    if (a >= 10 && b >= a && b <= 250) {
+      return a === b ? `${sym}${a.toFixed(2)}/hr` : `${sym}${a.toFixed(2)} - ${sym}${b.toFixed(2)}/hr`;
+    }
+  }
+  m = s.match(BIWEEKLY_SAL_RX);
+  if (m) {
+    const a = Math.round(Number(m[2].replace(/,/g, "")));
+    const b = m[3] ? Math.round(Number(m[3].replace(/,/g, ""))) : a;
+    if (a >= 800 && b >= a && b <= 25000) {
+      return a === b ? `${m[1]}${a.toLocaleString("en-US")}/biwk` : `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}/biwk`;
+    }
+  }
+  m = s.match(EARNINGS_SINGLE_RX);
+  if (m) {
+    const a = Number(m[2].replace(/[\s,]/g, ""));
+    if (a >= 20000 && a <= 2000000) return `${m[1]}${a.toLocaleString("en-US")}`;
   }
   m = s.match(MISLABELED_HOURLY_YR_RX);
   if (m) {
