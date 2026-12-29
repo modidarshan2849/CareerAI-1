@@ -151,7 +151,7 @@ async function run() {
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const r = await fetch(
-          `${SUPABASE_URL}/rest/v1/verified_jobs?select=id,company,country_code,url,description,salary_range&is_active=eq.true&order=id.asc&limit=1000&offset=${off}`,
+          `${SUPABASE_URL}/rest/v1/verified_jobs?select=id,company,country_code,url,description,salary_range,salary_checked_at&is_active=eq.true&order=id.asc&limit=1000&offset=${off}`,
           { headers }
         );
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -193,10 +193,14 @@ async function run() {
     }
 
     // 2. Recover missing salary from existing or newly expanded description
-    if (!sal || /not disclosed|not listed/i.test(sal)) {
+    const checkedMs = row.salary_checked_at ? Date.parse(row.salary_checked_at) : 0;
+    const staleCheck = !checkedMs || (Date.now() - checkedMs) > 7 * 24 * 60 * 60 * 1000;
+    if ((!sal || /not disclosed|not listed/i.test(sal)) && staleCheck) {
       const found = extractSafeSalary(desc, cc);
       if (found) {
         patch.salary_range = found;
+        patch.salary_source = "heal_extract";
+        patch.salary_checked_at = new Date().toISOString();
         salaryHealed++;
       }
     }

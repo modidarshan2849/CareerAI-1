@@ -343,3 +343,14 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
 
   return null;
 }
+
+export async function persistHydratedSalary(jobId: string, salaryRange: string | null, source: string) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || !jobId) return;
+  await fetch(`${url}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(jobId)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ salary_range: salaryRange, salary_source: source, salary_checked_at: new Date().toISOString() }),
+  }).catch(() => {});
+}

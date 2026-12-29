@@ -3,6 +3,7 @@ import { buildJobSlug } from "@/lib/jobSlug";
 import { isDirectJobLandingUrl } from "@/lib/jobValidator";
 import { inferJobType, inferSponsorshipStatus, extractOrFallbackSalary } from "@/lib/jobHygiene";
 import { NextRequest, NextResponse } from "next/server";
+import { extractAtsSalary } from "../../../../lib/atsSalaryExtractor";
 
 export const dynamic = "force-dynamic";
 
@@ -412,7 +413,9 @@ function isAggregatorListingUrl(rawUrl: string, title: string): boolean {
           is_remote: isRemote,
           work_mode: workMode,
           zone,
-          salary_range: extractOrFallbackSalary(c.salary_range, c.description),
+          salary_range: extractAtsSalary({ provider: c.source || c.url, payload: c.raw || c, fallbackText: c.description }) || extractOrFallbackSalary(c.salary_range, c.description),
+          salary_source: c.salary_range ? "ats_feed" : "ingest_parse",
+          salary_checked_at: nowIso,
           source: c.source,
           description: c.description,
           job_type: inferJobType(null, c.title, c.description),
