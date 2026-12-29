@@ -7,6 +7,7 @@ import seedPortfolioJson from "@/data/ats-portfolio.json";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { decodeHtmlToCleanText, extractSalaryRangeFromText } from "@/lib/jobDescriptionExtractor";
+import { extractAtsSalary, canonicalizeAtsUrl } from "./atsSalaryExtractor";
 
 export type AtsProvider = "greenhouse" | "ashby" | "lever" | "smartrecruiters" | "workday" | "workable" | "jibe" | "unknown";
 
@@ -192,10 +193,7 @@ export async function harvestBoardJobs(
         if (!j?.title || !j?.absolute_url) continue;
         const cleanDesc = decodeHtmlToCleanText(j.content || "");
         const loc = typeof j.location?.name === "string" ? j.location.name : "United States";
-        const urlWithSource =
-          company.discovery_source === "linkedin"
-            ? appendSourceParam(String(j.absolute_url), "LinkedIn")
-            : String(j.absolute_url);
+        const urlWithSource = canonicalizeAtsUrl(String(j.absolute_url));
         jobs.push({
           external_id: String(j.id || urlWithSource),
           title: String(j.title).trim(),
@@ -211,7 +209,7 @@ export async function harvestBoardJobs(
                 return `${sym}${Math.round(pr.min_cents / 100).toLocaleString("en-US")} - ${sym}${Math.round(pr.max_cents / 100).toLocaleString("en-US")}`;
               }
             }
-            return extractSalaryRangeFromText(cleanDesc);
+            return extractAtsSalary({ provider: "greenhouse", payload: j, fallbackText: cleanDesc }) || extractSalaryRangeFromText(cleanDesc);
           })(),
           source: sourceLabel,
         });
@@ -256,7 +254,7 @@ export async function harvestBoardJobs(
           location: loc,
           url: jobUrl,
           description: cleanDesc.slice(0, 15000),
-          salary_range: extractSalaryRangeFromText(cleanDesc),
+          salary_range: extractAtsSalary({ provider: "lever", payload: j, fallbackText: cleanDesc }) || extractSalaryRangeFromText(cleanDesc),
           source: sourceLabel,
         });
       }
@@ -396,8 +394,7 @@ export async function harvestBoardJobs(
         if (!j?.title || !rawApply || isUuidOrHexJunk(j.title)) continue;
         const cleanDesc = cleanDescriptionMarkdown(decodeHtmlToCleanText(j.descriptionPlain || j.descriptionHtml || ""));
         const loc = typeof j.location === "string" ? j.location : String(j.locationName || "United States");
-        const urlWithSource =
-          company.discovery_source === "linkedin" ? appendSourceParam(rawApply, "LinkedIn") : rawApply;
+        const urlWithSource = canonicalizeAtsUrl(rawApply);
         jobs.push({
           external_id: String(j.id || urlWithSource),
           title: String(j.title).trim(),
@@ -405,7 +402,7 @@ export async function harvestBoardJobs(
           location: loc,
           url: urlWithSource,
           description: cleanDesc.slice(0, 15000),
-          salary_range: extractAshbyCompensation(j) || extractSalaryRangeFromText(cleanDesc),
+          salary_range: extractAshbyCompensation(j) || extractAtsSalary({ provider: "ashby", payload: j, fallbackText: cleanDesc }) || extractSalaryRangeFromText(cleanDesc),
           source: sourceLabel,
         });
       }
@@ -424,10 +421,15 @@ export async function harvestBoardJobs(
       for (const j of list) {
         const rawApply = String(j?.hostedUrl || j?.applyUrl || "");
         if (!j?.text || !rawApply) continue;
-        const cleanDesc = decodeHtmlToCleanText(j.descriptionPlain || j.description || "");
+        const leverFull = [
+          j.descriptionPlain || j.description || "",
+          ...(Array.isArray(j.lists) ? j.lists.map((l: any) => `${l?.text || ""}\n${l?.content || ""}`) : []),
+          j.salaryDescriptionPlain || "",
+          j.additionalPlain || j.additional || "",
+        ].filter(Boolean).join("\n\n");
+        const cleanDesc = decodeHtmlToCleanText(leverFull);
         const loc = typeof j.categories?.location === "string" ? j.categories.location : "United States";
-        const urlWithSource =
-          company.discovery_source === "linkedin" ? appendSourceParam(rawApply, "LinkedIn") : rawApply;
+        const urlWithSource = canonicalizeAtsUrl(rawApply);
         jobs.push({
           external_id: String(j.id || urlWithSource),
           title: String(j.text).trim(),
