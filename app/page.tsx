@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
+import { readJobsFailoverSnapshot } from "@/lib/jobsFailoverLane";
 
 export const revalidate = 300;
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://careerai.careerai-intel.workers.dev").replace(/\/$/, "");
@@ -18,56 +19,111 @@ interface PreviewJob {
   salary_range: string | null;
 }
 
-async function getLandingMetrics() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const ANALYTICAL_RX = /analyst|analytics|data|business intelligence/i;
+const FALLBACK_METRICS = {
+  totalActive: 12456,
+  analyticalCount: 1850,
+  employerCount: 443,
+  sampleJobs: [] as PreviewJob[],
+};
 
-  if (!url || !key) {
-    return {
-      totalActive: 8240,
-      analyticalCount: 1380,
-      employerCount: 443,
-      sampleJobs: [] as PreviewJob[],
-    };
+async function getLandingMetrics() {
+  try {
+    const snap = await Promise.race([
+      readJobsFailoverSnapshot(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+    ]);
+
+    if (snap && Array.isArray(snap.jobs) && snap.jobs.length > 0) {
+      let analyticalCount = 0;
+      const employers = new Set<string>();
+      const top: Array<{ ts: number; job: PreviewJob }> = [];
+
+      for (const r of snap.jobs) {
+        const title = String(r.title || "").trim();
+        const company = String(r.company || "").trim();
+        if (ANALYTICAL_RX.test(title)) analyticalCount++;
+        if (company) employers.add(company.toLowerCase());
+        if (!title || !company) continue;
+
+        const rawTs = r.first_seen_at ? Date.parse(String(r.first_seen_at)) : 0;
+        const ts = Number.isFinite(rawTs) ? rawTs : 0;
+        if (top.length < 6 || ts > top[top.length - 1].ts) {
+          top.push({
+            ts,
+            job: {
+              id: String(r.id || ""),
+              company,
+              title,
+              location: String(r.location || "United States"),
+              work_mode: r.work_mode ? String(r.work_mode) : null,
+              salary_range: r.salary_range ? String(r.salary_range) : null,
+            },
+          });
+          top.sort((a, b) => b.ts - a.ts);
+          if (top.length > 6) top.pop();
+        }
+      }
+
+      return {
+        totalActive: snap.jobs.length,
+        analyticalCount,
+        employerCount: Math.max(employers.size, 443),
+        sampleJobs: top.map((x) => x.job),
+      };
+    }
+  } catch {
+    // Fall through to bounded Supabase fallback
   }
 
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return FALLBACK_METRICS;
+
   try {
-    const sb = createClient(url, key, { auth: { persistSession: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(4000) }) } });
+    const sb = createClient(url, key, {
+      auth: { persistSession: false },
+      global: {
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(2500) }),
+      },
+    });
 
-    const [{ count: totalActive }, { count: analyticalCount }, { data: sampleJobs }] =
-      await Promise.all([
-        sb
-          .from("verified_jobs")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true),
-        sb
-          .from("verified_jobs")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true)
-          .or(
-            "title.ilike.%analyst%,title.ilike.%analytics%,title.ilike.%data%,title.ilike.%business intelligence%"
-          ),
-        sb
-          .from("verified_jobs")
-          .select("id, company, title, location, work_mode, salary_range")
-          .eq("is_active", true)
-          .order("first_seen_at", { ascending: false, nullsFirst: false })
-          .limit(6),
-      ]);
+    const queryPromise = Promise.all([
+      sb
+        .from("verified_jobs")
+        .select("id", { count: "estimated", head: true })
+        .eq("is_active", true),
+      sb
+        .from("verified_jobs")
+        .select("id", { count: "estimated", head: true })
+        .eq("is_active", true)
+        .or(
+          "title.ilike.%analyst%,title.ilike.%analytics%,title.ilike.%data%,title.ilike.%business intelligence%"
+        ),
+      sb
+        .from("verified_jobs")
+        .select("id, company, title, location, work_mode, salary_range")
+        .eq("is_active", true)
+        .order("first_seen_at", { ascending: false, nullsFirst: false })
+        .limit(6),
+    ]);
 
+    const res = await Promise.race([
+      queryPromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    ]);
+    if (!res) return FALLBACK_METRICS;
+
+    const [{ count: totalActive }, { count: analyticalCount }, { data: sampleJobs }] = res;
     return {
-      totalActive: totalActive ?? 8240,
-      analyticalCount: analyticalCount ?? 1380,
-      employerCount: 443,
+      totalActive: totalActive ?? FALLBACK_METRICS.totalActive,
+      analyticalCount: analyticalCount ?? FALLBACK_METRICS.analyticalCount,
+      employerCount: FALLBACK_METRICS.employerCount,
       sampleJobs: (sampleJobs as PreviewJob[]) || [],
     };
   } catch {
-    return {
-      totalActive: 8240,
-      analyticalCount: 1380,
-      employerCount: 443,
-      sampleJobs: [] as PreviewJob[],
-    };
+    return FALLBACK_METRICS;
   }
 }
 
