@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-29T07:31:18.996Z",
-  "totalActiveJobs": 12285,
+  "generatedAt": "2026-12-29T20:17:37.195Z",
+  "totalActiveJobs": 12312,
   "byCountry": {
-    "US": 9624,
-    "GL": 1280,
-    "GB": 1041,
+    "US": 9648,
+    "GL": 1329,
+    "GB": 997,
     "CA": 76,
-    "IN": 83,
+    "IN": 81,
     "IE": 28,
     "CH": 7,
     "SG": 21,
@@ -24,15 +24,15 @@
     "PT": 5
   },
   "exactUrlDuplicates": 0,
-  "multiLocationGroups": 952,
+  "multiLocationGroups": 959,
   "missingDescriptionCount": 0,
   "stubDescriptionCount": 2,
-  "missingSalaryCount": 3295,
-  "gcCitizenRequiredCount": 1134,
-  "geoMixedCount": 13,
+  "missingSalaryCount": 3300,
+  "gcCitizenRequiredCount": 1145,
+  "geoMixedCount": 0,
   "stackedCurrencyCount": 0,
   "expiredDashboardVsDetailDrift": 0,
-  "accuracyPct": 99.979,
+  "accuracyPct": 100,
   "slaTargetPct": 99.9,
-  "slaMet": false
+  "slaMet": true
 }
