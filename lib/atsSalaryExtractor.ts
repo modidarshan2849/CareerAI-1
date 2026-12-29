@@ -10,6 +10,8 @@ export interface SalaryRangePayload {
   label?: string | null;
   minValue?: number | string | null;
   maxValue?: number | string | null;
+  salaryRange?: { min?: number | string | null; max?: number | string | null; currency?: string | null; interval?: string | null } | null;
+  salaryDescriptionPlain?: string | null;
   metadata?: Array<{ name?: string | null; value?: string | null }> | null;
   pay_input_ranges?: Array<{
     min?: number | string | null;
@@ -46,6 +48,17 @@ export interface SalaryRangePayload {
 
 const ANY_SAL_RANGE_RX =
   /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD|\/yr|\/year)?\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
+const K_SAL_RANGE_RX =
+  /([\$£€])\s?(\d{2,3})(?:\.\d)?\s?[kK]\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{2,3})(?:\.\d)?\s?[kK]\b/i;
+const HOURLY_RANGE_RX =
+  /([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour))?\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
+const SINGLE_ANNUAL_SAL_RX =
+  /(?:starting\s+salary|base\s+salary|base\s+pay|annual\s+salary|fixed\s+salary|salary\s+is)\s*[:\-–]?\s*([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?!\s*[MBmb]\b)/i;
+const SINGLE_HOURLY_SAL_RX =
+  /(?:starting\s+(?:pay|wage|rate)|base\s+pay|hourly\s+rate)\s*[:\-–]?\s*([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
+const TRACKING_PARAMS = new Set([
+  "source", "gh_src", "lever-source", "lever-origin", "ref", "referer", "src", "iis", "iisn", "trk",
+]);
 
 function decodeEntities(s: string): string {
   return String(s || "")
@@ -55,6 +68,27 @@ function decodeEntities(s: string): string {
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">");
+}
+
+export function canonicalizeAtsUrl(rawUrl: string | null | undefined): string {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    if (/(jobs\.lever\.co|greenhouse\.io|jobs\.ashbyhq\.com|jobs\.smartrecruiters\.com)/i.test(u.hostname)) {
+      for (const k of [...u.searchParams.keys()]) {
+        if (TRACKING_PARAMS.has(k.toLowerCase()) || k.toLowerCase().startsWith("utm_")) {
+          u.searchParams.delete(k);
+        }
+      }
+      const path = u.pathname.replace(/\/+$/, "");
+      const qs = u.searchParams.toString();
+      return qs ? `${u.origin}${path}?${qs}` : `${u.origin}${path}`;
+    }
+    return s;
+  } catch {
+    return s;
+  }
 }
 
 function formatRange(
@@ -71,8 +105,46 @@ function formatRange(
 }
 
 export function extractTextSalary(text: string | null | undefined): string | null {
-  const m = decodeEntities(text || "").match(ANY_SAL_RANGE_RX);
-  return m ? `${m[1]}${m[2]} - ${m[1]}${m[3]}` : null;
+  const s = decodeEntities(text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  let m = s.match(ANY_SAL_RANGE_RX);
+  if (m) {
+    const a = Number(m[2].replace(/,/g, ""));
+    const b = Number(m[3].replace(/,/g, ""));
+    if (a >= 20000 && b >= a && b <= 2000000) {
+      return `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}`;
+    }
+  }
+  m = s.match(K_SAL_RANGE_RX);
+  if (m) {
+    const a = Math.round(Number(m[2]) * 1000);
+    const b = Math.round(Number(m[3]) * 1000);
+    if (a >= 20000 && b >= a && b <= 2000000) {
+      return `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}`;
+    }
+  }
+  m = s.match(HOURLY_RANGE_RX);
+  if (m) {
+    const a = Number(m[2]);
+    const b = Number(m[3]);
+    if (a >= 10 && b >= a && b <= 500) {
+      return `${m[1]}${m[2]} - ${m[1]}${m[3]}/hr`;
+    }
+  }
+  m = s.match(SINGLE_ANNUAL_SAL_RX);
+  if (m) {
+    const a = Number(m[2].replace(/,/g, ""));
+    if (a >= 20000 && a <= 2000000) {
+      return `${m[1]}${a.toLocaleString("en-US")}`;
+    }
+  }
+  m = s.match(SINGLE_HOURLY_SAL_RX);
+  if (m) {
+    const a = Number(m[2]);
+    if (a >= 10 && a <= 500) {
+      return `${m[1]}${m[2]}/hr`;
+    }
+  }
+  return null;
 }
 
 export function extractGreenhouseSalary(payload: SalaryRangePayload | null | undefined): string | null {
@@ -90,8 +162,8 @@ export function extractGreenhouseSalary(payload: SalaryRangePayload | null | und
   for (const item of meta) {
     const text = `${item?.name || ""} ${item?.value || ""}`;
     if (/comp|salary|pay|base/i.test(text)) {
-      const m = decodeEntities(text).match(ANY_SAL_RANGE_RX);
-      if (m) return `${m[1]}${m[2]} - ${m[1]}${m[3]}`;
+      const hit = extractTextSalary(text);
+      if (hit) return hit;
     }
   }
   return extractTextSalary(payload?.content);
@@ -114,7 +186,19 @@ export function extractAshbySalary(payload: SalaryRangePayload | null | undefine
 }
 
 function extractLeverPayloadSalary(payload: SalaryRangePayload | null | undefined): string | null {
+  if (payload?.salaryRange?.min && payload?.salaryRange?.max) {
+    const cur = payload.salaryRange.currency === "GBP" ? "£" : payload.salaryRange.currency === "EUR" ? "€" : "$";
+    const min = Number(payload.salaryRange.min);
+    const max = Number(payload.salaryRange.max);
+    if (/hour/i.test(String(payload.salaryRange.interval || "")) && min >= 10 && max >= min && max <= 500) {
+      return `${cur}${min} - ${cur}${max}/hr`;
+    }
+    if (min >= 20000 && max >= min) {
+      return `${cur}${Math.round(min).toLocaleString("en-US")} - ${cur}${Math.round(max).toLocaleString("en-US")}`;
+    }
+  }
   const combined = [
+    payload?.salaryDescriptionPlain || "",
     payload?.descriptionPlain || "",
     payload?.additionalPlain || "",
     Array.isArray(payload?.lists)

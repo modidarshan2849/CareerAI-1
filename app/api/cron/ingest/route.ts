@@ -3,7 +3,7 @@ import { buildJobSlug } from "@/lib/jobSlug";
 import { isDirectJobLandingUrl } from "@/lib/jobValidator";
 import { inferJobType, inferSponsorshipStatus, extractOrFallbackSalary } from "@/lib/jobHygiene";
 import { NextRequest, NextResponse } from "next/server";
-import { extractAtsSalary } from "../../../../lib/atsSalaryExtractor";
+import { extractAtsSalary, canonicalizeAtsUrl } from "../../../../lib/atsSalaryExtractor";
 
 export const dynamic = "force-dynamic";
 
@@ -408,7 +408,7 @@ function isAggregatorListingUrl(rawUrl: string, title: string): boolean {
           title: c.title,
           company: c.company,
           location: c.location,
-          url: c.url,
+          url: canonicalizeAtsUrl(c.url),
           req_id: c.req_id,
           is_remote: isRemote,
           work_mode: workMode,
