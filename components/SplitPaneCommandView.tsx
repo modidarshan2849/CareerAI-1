@@ -97,7 +97,31 @@ function cleanDisplayDate(val?: string | null): string {
 
 function cleanDescriptionText(raw?: string | null): string {
   if (!raw) return "";
-  return String(raw)
+  let pre = String(raw)
+    .replace(/\[?\s*data:image\/[a-z0-9+.-]+;base64,[A-Za-z0-9+/=\s]{16,}\s*\]?/gi, " ");
+  for (let p = 0; p < 2; p++) {
+    pre = pre
+      .replace(/&#x([0-9a-f]{2,6});/gi, (_, h) => {
+        const cp = parseInt(h, 16);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
+      .replace(/&#(\d{2,6});/g, (_, d) => {
+        const cp = parseInt(d, 10);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
+      .replace(/&rsquo;|&lsquo;/gi, "'")
+      .replace(/&rdquo;|&ldquo;/gi, '"')
+      .replace(/&hellip;/gi, "...")
+      .replace(/&middot;/gi, "·")
+      .replace(/&reg;/gi, "®")
+      .replace(/&trade;/gi, "™")
+      .replace(/&copy;/gi, "©");
+  }
+  pre = pre
+    .replace(/[\u200B-\u200D\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/[\u00A0\u202F\u2007]/g, " ")
+    .replace(/([\$£€]\d[\d,.]*)\s*\n\s*[-–—]\s*([\$£€]?\d[\d,.]*)/g, "$1 - $2");
+  return pre
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<br\s*\/?>/gi, "\n")
@@ -189,18 +213,77 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
   const detailPaneRef = React.useRef<HTMLDivElement | null>(null);
   const attemptedHydrateRef = React.useRef<Set<string>>(new Set());
-  const [hydratedById, setHydratedById] = useState<Record<string, { description?: string; salary_range?: string | null; sponsorship_status?: string | null; job_type?: string | null; work_mode?: string | null; closed?: boolean }>>({});
+  const batchRequestedIdsRef = React.useRef<Set<string>>(new Set());
+  const batchLoadedIdsRef = React.useRef<Set<string>>(new Set());
+  const [batchTick, setBatchTick] = useState<number>(0);
+  const [hydratedById, setHydratedById] = useState<Record<string, { description?: string; salary_range?: string | null; sponsorship_code?: string | null; sponsorship_status?: string | null; state?: string | null; job_type?: string | null; work_mode?: string | null; closed?: boolean }>>({});
   const [localHydratingId, setLocalHydratingId] = useState<string | null>(null);
 
   const activeJobId = currentDetail?.job?.id || null;
   const activeJobRawDesc = currentDetail?.job?.description || "";
   const activeJobInactive = currentDetail?.job?.is_active === false;
 
+  // Silent background batch preload of descriptions for top 30 visible jobs (indexed PK lookup, zero click spinner)
+  React.useEffect(() => {
+    const candidates: string[] = [];
+    if (activeJobId && !activeJobInactive && !batchRequestedIdsRef.current.has(activeJobId) && cleanDescriptionText(activeJobRawDesc).length < 180) {
+      candidates.push(activeJobId);
+    }
+    const activeIdx = activeJobId ? sortedItems.findIndex((it) => String(it?.job?.id || "") === activeJobId) : 0;
+    const startIdx = activeIdx > 5 ? activeIdx - 5 : 0;
+    for (const entry of sortedItems.slice(startIdx, startIdx + 30)) {
+      const id = String(entry?.job?.id || "");
+      if (!id || entry?.job?.is_active === false) continue;
+      if (batchRequestedIdsRef.current.has(id) || candidates.includes(id)) continue;
+      if (cleanDescriptionText(entry?.job?.description || "").length >= 180) continue;
+      candidates.push(id);
+      if (candidates.length >= 30) break;
+    }
+    if (candidates.length === 0) return;
+    candidates.forEach((id) => batchRequestedIdsRef.current.add(id));
+
+    let cancelled = false;
+    fetch(`/api/jobs/descriptions?ids=${encodeURIComponent(candidates.join(","))}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const map = data?.items && typeof data.items === "object" ? data.items : null;
+        if (map) {
+          setHydratedById((prev) => {
+            const next = { ...prev };
+            for (const [id, item] of Object.entries<any>(map)) {
+              next[id] = {
+                ...next[id],
+                description: item.description || next[id]?.description,
+                salary_range: item.salary_range ?? next[id]?.salary_range ?? null,
+                sponsorship_code: item.sponsorship_code ?? next[id]?.sponsorship_code ?? null,
+                sponsorship_status: item.sponsorship_status ?? next[id]?.sponsorship_status ?? null,
+                state: item.state ?? next[id]?.state ?? null,
+                job_type: item.job_type ?? next[id]?.job_type ?? null,
+                work_mode: item.work_mode ?? next[id]?.work_mode ?? null,
+                closed: item.is_active === false,
+              };
+            }
+            return next;
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        candidates.forEach((id) => batchLoadedIdsRef.current.add(id));
+        if (!cancelled) setBatchTick((t) => t + 1);
+      });
+    return () => { cancelled = true; };
+  }, [sortedItems, activeJobId, activeJobRawDesc, activeJobInactive]);
+
   React.useEffect(() => {
     if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
     if (!activeJobId || activeJobInactive) return;
-    const cleaned = cleanDescriptionText(activeJobRawDesc);
+    const preloadedDesc = hydratedById[activeJobId]?.description || "";
+    const bestRaw = preloadedDesc.length > activeJobRawDesc.length ? preloadedDesc : activeJobRawDesc;
+    const cleaned = cleanDescriptionText(bestRaw);
     const isPlaceholder = cleaned.length < 180 || /visit the direct employer application link/i.test(cleaned);
+    // Wait for fast batch PK lookup before falling back to live ATS scrape
+    if (isPlaceholder && batchRequestedIdsRef.current.has(activeJobId) && !batchLoadedIdsRef.current.has(activeJobId)) return;
     if (!isPlaceholder || attemptedHydrateRef.current.has(activeJobId)) return;
     attemptedHydrateRef.current.add(activeJobId);
     setLocalHydratingId(activeJobId);
@@ -231,7 +314,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
       .finally(() => {
         setLocalHydratingId((prev) => (prev === activeJobId ? null : prev));
       });
-  }, [activeJobId, activeJobRawDesc, activeJobInactive]);
+  }, [activeJobId, activeJobRawDesc, activeJobInactive, batchTick, hydratedById]);
 
   const hydratedMeta = activeJobId ? hydratedById[activeJobId] : undefined;
   const effectiveClosed = Boolean(activeJobInactive || hydratedMeta?.closed);
@@ -240,7 +323,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   const resolvedDescription = currentDetail ? cleanDescriptionText(effectiveDescriptionSource) : "";
   const resolvedSalary = currentDetail ? formatJobSalary(hydratedMeta?.salary_range || currentDetail.job.salary_range || currentDetail.fit.salaryLabel || "Competitive / Unlisted", currentDetail.job) : "";
   const effectiveSponsorship = hydratedMeta?.sponsorship_status || currentDetail?.job?.sponsorship_status || currentDetail?.fit?.workStatusText || "Standard Eligibility";
-  const isCitizenOrRestricted = /citizen|gc\s*\/\s*citizen|no\s*sponsorship|clearance/i.test(effectiveSponsorship) || currentDetail?.fit?.workStatus === "GC_OR_CITIZEN_REQ";
+  const isCitizenOrRestricted = hydratedMeta?.sponsorship_code === "GC_OR_CITIZEN_REQ" || hydratedMeta?.sponsorship_code === "NO_SPONSORSHIP" || /citizen|gc\s*\/\s*citizen|no\s*sponsorship|clearance/i.test(effectiveSponsorship) || currentDetail?.fit?.workStatus === "GC_OR_CITIZEN_REQ";
 
   const handleApplyClick = React.useCallback((e: React.MouseEvent<HTMLAnchorElement>, href: string, job: any, workStatusText: string) => {
     onRecordApplyClick(job, workStatusText);

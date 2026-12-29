@@ -19,6 +19,8 @@ const COMPACT_SNAPSHOT_COLS = [
   "title",
   "company",
   "location",
+  "sponsorship_code",
+  "slug",
   "url",
   "is_remote",
   "work_mode",

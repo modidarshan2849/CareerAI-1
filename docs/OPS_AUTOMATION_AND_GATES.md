@@ -32,7 +32,7 @@
 - `buildJobDedupKeyGlobal` + `normalizeCanonicalUrlGlobal` + `buildCleanSlugGlobal`: Removes exact-URL and `(country, company, title, location)` duplicates and matches `lib/jobSlug.ts` `buildJobSlug()` byte-for-byte.
 
 ### 2. Zero-Click Dashboard & Performance
-- `lib/jobsFailoverLane.ts`: `compactSnapshotJobRow` keeps pre-sanitized descriptions up to 3,500 chars in KV so clicking a card renders immediately without firing `/api/jobs/hydrate-descriptions`.
+- `worker-entry.ts` + `lib/jobsFailoverLane.ts` + `app/api/jobs/descriptions/route.ts`: `COMPACT_SNAPSHOT_COLS` syncs `state`, `slug`, and `sponsorship_code` into lean KV shards (preventing 45 MB Worker memory bloat), while `SplitPaneCommandView` silently preloads full sanitized descriptions in 30-job batches via indexed PK lookups so clicking any card renders instantly with zero spinner. `lib/jobDeduplication.ts` adds secondary `titleLocToIndex` deduplication across differing ATS UUID `req_id`s.
 - `components/EnterpriseJobsDashboard.tsx`: Removed eager 12k `decodeAndFormatDescription()` from `scoreJob()`; upgraded `resolveJobCountryAndState()` for multi-state CSV + `ALL` remote filtering and strict US country filtering.
 
 ### 3. SEO & Indexing

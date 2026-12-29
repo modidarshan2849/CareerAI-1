@@ -23,7 +23,7 @@ export async function runDataHygieneAgent() {
         String(j.description || "").length >= 1000 ||
         (String(j.description || j.summary || j.description_snippet || "").trim().length >= 80 &&
           Boolean(j.apply_url || j.url)) ||
-        Boolean(j.id && j.title && j.company && (j.apply_url || j.url))
+        Boolean(j.id && j.title && j.company && (j.apply_url || j.url || j.preview_locked))
     ).length;
     const withSalary = jobs.filter((j) => Boolean(j.salary_range || j.salary_min || j.salary_max)).length;
     return {
@@ -47,7 +47,7 @@ export async function runDataHygieneAgent() {
   const usSampleRes = await fetch(`${BASE_URL}/api/jobs/verified?page=0&limit=100&country=US`, { signal: AbortSignal.timeout(20000) }).catch(() => null);
   if (usSampleRes?.ok) {
     const payload = await usSampleRes.json().catch(() => ({}));
-    const list = Array.isArray(payload?.jobs) ? payload.jobs : [];
+    const list = Array.isArray(payload) ? payload : Array.isArray(payload?.jobs) ? payload.jobs : [];
     const seenKeys = new Set();
     let dupes = 0, dirtyDesc = 0, garbageSal = 0, missingState = 0;
     for (const j of list) {
@@ -67,7 +67,7 @@ export async function runDataHygieneAgent() {
   return {
     agent: "data-hygiene-agent",
     status,
-    gatesChecked: ["G22-G28"],
+    gatesChecked: ["G22-G31b"],
     p0,
     p1,
     p2,

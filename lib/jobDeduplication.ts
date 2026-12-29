@@ -132,17 +132,30 @@ export function deduplicateJobRows<T extends DeduplicableJob>(rows: T[]): T[] {
   const winners: T[] = [];
   const urlToIndex = new Map<string, number>();
   const keyToIndex = new Map<string, number>();
+  const titleLocToIndex = new Map<string, number>();
 
   for (const row of rows) {
     const cUrl = canonicalizeJobUrl(row.url);
     const compKey = buildJobDedupeKey(row);
     const hasCompany = Boolean(normalizeTextKey(row.company));
 
+    const titleKey = normalizeTextKey(row.title);
+    const locKey = normalizeTextKey(row.location);
+    const titleLocKey =
+      hasCompany && titleKey && locKey && locKey !== "multiple locations"
+        ? `${normalizeTextKey(row.company)}::tl::${titleKey}::${locKey}`
+        : "";
+
     const existingIdxByUrl = cUrl ? urlToIndex.get(cUrl) : undefined;
     const existingIdxByKey = hasCompany ? keyToIndex.get(compKey) : undefined;
+    const existingIdxByTitleLoc = titleLocKey ? titleLocToIndex.get(titleLocKey) : undefined;
 
     const targetIdx =
-      existingIdxByUrl !== undefined ? existingIdxByUrl : existingIdxByKey;
+      existingIdxByUrl !== undefined
+        ? existingIdxByUrl
+        : existingIdxByKey !== undefined
+          ? existingIdxByKey
+          : existingIdxByTitleLoc;
 
     if (targetIdx !== undefined) {
       const merged = preferHigherQualityJob(winners[targetIdx], row);
@@ -152,11 +165,13 @@ export function deduplicateJobRows<T extends DeduplicableJob>(rows: T[]): T[] {
       winners[targetIdx] = freshestSeen ? { ...merged, first_seen_at: freshestSeen } : merged;
       if (cUrl) urlToIndex.set(cUrl, targetIdx);
       if (hasCompany) keyToIndex.set(compKey, targetIdx);
+      if (titleLocKey) titleLocToIndex.set(titleLocKey, targetIdx);
     } else {
       const newIdx = winners.length;
       winners.push(row);
       if (cUrl) urlToIndex.set(cUrl, newIdx);
       if (hasCompany) keyToIndex.set(compKey, newIdx);
+      if (titleLocKey) titleLocToIndex.set(titleLocKey, newIdx);
     }
   }
 
