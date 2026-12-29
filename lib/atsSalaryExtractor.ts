@@ -48,18 +48,22 @@ export interface SalaryRangePayload {
 }
 
 const ANY_SAL_RANGE_RX =
-  /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD|\/yr|\/year)?\s*(?:[-–—\u2010-\u2015\u2212]|to|and)\s*[\$£€]?\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
+  /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD|\/yr|\/year)?\s*(?:[-–—\u2010-\u2015\u2212]|to|and)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?[\$£€]?\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
 const SPACE_SAL_RANGE_RX = /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?:\s*(?:USD|GBP|EUR|CAD))?\s+\1\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
 const K_SAL_RANGE_RX =
   /([\$£€])\s?(\d{2,3})(?:\.\d)?\s?[kK]\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{2,3})(?:\.\d)?\s?[kK]\b/i;
 const HOURLY_RANGE_RX =
-  /([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour))?\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
+  /([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour))?\s*(?:[-–—]|to)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?[\$£€]?\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
 const SINGLE_ANNUAL_SAL_RX =
   /(?:starting\s+(?:salary|on[\s-]target\s+earnings|ote)|on[\s-]target\s+earnings|base\s+salary|base\s+pay|annual\s+salary|fixed\s+salary|salary\s+is|pay\s+transparency)\s*[:\-–]?\s*(?:USD\s*)?([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?!\s*[MBTmbt]\b)/i;
 const MONTHLY_SAL_RX =
   /([\$£€])\s?(\d{1,2},\d{3})(?:\.\d{2})?\s*(?:\/\s*(?:mo|month)|per\s+month|\bmonthly\b)/i;
 const ZONE_SAL_RX =
   /\bZone\s+[A-F]\s*[:\-–]\s*([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/gi;
+const MISLABELED_HOURLY_YR_RX = /(?:compensation|pay\s+rate|pay)\s*[:\-–]?\s*(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?[\$£€]?\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:yr|year)|per\s+year)/i;
+const EARN_ANNUAL_SAL_RX = /(?:earn(?:ing)?\s+(?:up\s+to|over|at\s+least|approximately|around)?|average(?:s)?\s+(?:up\s+to|over)?)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s*(?:per\s+year|annually|\s*\/\s*(?:yr|year)|a\s+year)/i;
+const EARN_HOURLY_NO_UNIT_RX = /\b(?:earn|starting\s+pay|hourly\s+pay|pay\s+rate|pay)\s*[:\-–]?\s*([\$£€])\s?(\d{2,3}(?:\.\d{1,2})?)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{2,3}(?:\.\d{1,2})?)(?!\s*(?:[kKmMbB]|,\d{3}|%|bonus|stipend|credit|fee|off|years?|months?|days?|weeks?))/i;
+const DAILY_SAL_RX = /([\$£€])\s?(\d{2,4}(?:\.\d{1,2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{2,4}(?:\.\d{1,2})?))?\s*(?:\/\s*day|per\s+day|a\s+day|\bdaily\b)/i;
 const SINGLE_HOURLY_SAL_RX =
   /(?:starting\s+(?:pay|wage|rate)|base\s+pay|hourly\s+rate|pay\s+transparency|pay\s+rate)\s*[:\-–]?\s*(?:USD\s*)?([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
 const TRACKING_PARAMS = new Set([
@@ -167,6 +171,36 @@ export function extractTextSalary(text: string | null | undefined): string | nul
   if (m) {
     const a = Number(m[2].replace(/,/g, ""));
     if (a >= 2000 && a <= 50000) return `${m[1]}${a.toLocaleString("en-US")}/mo`;
+  }
+  const fmtRate = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""));
+  m = s.match(MISLABELED_HOURLY_YR_RX);
+  if (m) {
+    const a = Number(m[2]);
+    const b = Number(m[3]);
+    if (a >= 10 && b >= a && b <= 250) {
+      return a === b ? `${m[1]}${fmtRate(a)}/hr` : `${m[1]}${fmtRate(a)} - ${m[1]}${fmtRate(b)}/hr`;
+    }
+  }
+  m = s.match(EARN_ANNUAL_SAL_RX);
+  if (m) {
+    const a = Number(m[2].replace(/,/g, ""));
+    if (a >= 20000 && a <= 2000000) return `${m[1]}${a.toLocaleString("en-US")}`;
+  }
+  m = s.match(EARN_HOURLY_NO_UNIT_RX);
+  if (m) {
+    const a = Number(m[2]);
+    const b = Number(m[3]);
+    if (a >= 12 && b >= a && b <= 150) {
+      return a === b ? `${m[1]}${fmtRate(a)}/hr` : `${m[1]}${fmtRate(a)} - ${m[1]}${fmtRate(b)}/hr`;
+    }
+  }
+  m = s.match(DAILY_SAL_RX);
+  if (m) {
+    const a = Number(m[2]);
+    const b = m[3] ? Number(m[3]) : a;
+    if (a >= 100 && b >= a && b <= 2500) {
+      return a === b ? `${m[1]}${fmtRate(a)}/day` : `${m[1]}${fmtRate(a)} - ${m[1]}${fmtRate(b)}/day`;
+    }
   }
   return null;
 }

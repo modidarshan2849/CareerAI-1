@@ -45,6 +45,7 @@ async function getLandingMetrics() {
         if (ANALYTICAL_RX.test(title)) analyticalCount++;
         if (company) employers.add(company.toLowerCase());
         if (!title || !company) continue;
+        if (String(r.description || "").includes("Visit the direct employer application link")) continue;
 
         const rawTs = r.first_seen_at ? Date.parse(String(r.first_seen_at)) : 0;
         const ts = Number.isFinite(rawTs) ? rawTs : 0;
