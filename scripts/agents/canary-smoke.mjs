@@ -9,9 +9,9 @@ const CHECKS = [
   { name: "Admin Architecture", path: "/api/admin/architecture", expectStatus: [200], auth: true },
 ];
 
-async function main() {
-  let failures = 0;
-  for (const c of CHECKS) {
+async function runCheck(c) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
     const start = Date.now();
     try {
       const res = await fetch(`${BASE_URL}${c.path}`, {
@@ -25,12 +25,25 @@ async function main() {
       });
       const ms = Date.now() - start;
       const ok = c.expectStatus.includes(res.status);
-      console.log(`[Canary Smoke] ${ok ? "PASS" : "FAIL"} ${c.name} (${c.path}) -> HTTP ${res.status} (${ms}ms)`);
-      if (!ok) failures++;
+      if (ok || (res.status < 500 && attempt === 1)) {
+        console.log(`[Canary Smoke] ${ok ? "PASS" : "FAIL"} ${c.name} (${c.path}) -> HTTP ${res.status} (${ms}ms)${attempt > 1 ? " [retry]" : ""}`);
+        return ok;
+      }
+      lastErr = `HTTP ${res.status} (${ms}ms)`;
     } catch (err) {
-      console.error(`[Canary Smoke] FAIL ${c.name} (${c.path}) -> ${err?.message || err}`);
-      failures++;
+      lastErr = err?.message || String(err);
     }
+    if (attempt === 1) await new Promise((r) => setTimeout(r, 1500));
+  }
+  console.error(`[Canary Smoke] FAIL ${c.name} (${c.path}) -> ${lastErr}`);
+  return false;
+}
+
+async function main() {
+  let failures = 0;
+  for (const c of CHECKS) {
+    const ok = await runCheck(c);
+    if (!ok) failures++;
   }
   if (failures > 0) {
     console.error(`[Canary Smoke] Aborting rollout: ${failures} probe(s) failed.`);

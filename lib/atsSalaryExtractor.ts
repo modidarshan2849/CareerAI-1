@@ -24,6 +24,7 @@ export interface SalaryRangePayload {
   descriptionPlain?: string | null;
   additionalPlain?: string | null;
   lists?: Array<{ text?: string | null; content?: string | null }> | null;
+  compensation?: { compensationTierSummary?: string | null; scrapeableCompensationSalarySummary?: string | null; summaryComponents?: Array<{ compensationType?: string | null; label?: string | null; minValue?: number | string | null; maxValue?: number | string | null; currencyCode?: string | null }> | null } | null;
   compensationTierSummary?: string | null;
   compensationComponents?: Array<{
     compensationType?: string | null;
@@ -53,9 +54,13 @@ const K_SAL_RANGE_RX =
 const HOURLY_RANGE_RX =
   /([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour))?\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
 const SINGLE_ANNUAL_SAL_RX =
-  /(?:starting\s+salary|base\s+salary|base\s+pay|annual\s+salary|fixed\s+salary|salary\s+is)\s*[:\-–]?\s*([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?!\s*[MBmb]\b)/i;
+  /(?:starting\s+(?:salary|on[\s-]target\s+earnings|ote)|on[\s-]target\s+earnings|base\s+salary|base\s+pay|annual\s+salary|fixed\s+salary|salary\s+is|pay\s+transparency)\s*[:\-–]?\s*(?:USD\s*)?([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?!\s*[MBTmbt]\b)/i;
+const MONTHLY_SAL_RX =
+  /([\$£€])\s?(\d{1,2},\d{3})(?:\.\d{2})?\s*(?:\/\s*(?:mo|month)|per\s+month|\bmonthly\b)/i;
+const ZONE_SAL_RX =
+  /\bZone\s+[A-F]\s*[:\-–]\s*([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/gi;
 const SINGLE_HOURLY_SAL_RX =
-  /(?:starting\s+(?:pay|wage|rate)|base\s+pay|hourly\s+rate)\s*[:\-–]?\s*([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
+  /(?:starting\s+(?:pay|wage|rate)|base\s+pay|hourly\s+rate|pay\s+transparency|pay\s+rate)\s*[:\-–]?\s*(?:USD\s*)?([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
 const TRACKING_PARAMS = new Set([
   "source", "gh_src", "lever-source", "lever-origin", "ref", "referer", "src", "iis", "iisn", "trk",
 ]);
@@ -144,6 +149,16 @@ export function extractTextSalary(text: string | null | undefined): string | nul
       return `${m[1]}${m[2]}/hr`;
     }
   }
+  const zones = [...s.matchAll(ZONE_SAL_RX)].map((z) => ({ sym: z[1], val: Number(z[2].replace(/,/g, "")) })).filter((z) => z.val >= 20000 && z.val <= 2000000);
+  if (zones.length >= 2) {
+    const vals = zones.map((z) => z.val);
+    return `${zones[0].sym}${Math.min(...vals).toLocaleString("en-US")} - ${zones[0].sym}${Math.max(...vals).toLocaleString("en-US")}`;
+  }
+  m = s.match(MONTHLY_SAL_RX);
+  if (m) {
+    const a = Number(m[2].replace(/,/g, ""));
+    if (a >= 2000 && a <= 50000) return `${m[1]}${a.toLocaleString("en-US")}/mo`;
+  }
   return null;
 }
 
@@ -170,12 +185,24 @@ export function extractGreenhouseSalary(payload: SalaryRangePayload | null | und
 }
 
 export function extractAshbySalary(payload: SalaryRangePayload | null | undefined): string | null {
-  const summary = payload?.compensationTierSummary || payload?.jobPosting?.compensationTierSummary;
-  if (typeof summary === "string") {
+  const comp = payload?.compensation || null;
+  const summaries = [
+    comp?.scrapeableCompensationSalarySummary,
+    comp?.compensationTierSummary,
+    payload?.compensationTierSummary,
+    payload?.jobPosting?.compensationTierSummary,
+  ];
+  for (const summary of summaries) {
+    if (typeof summary !== "string" || !summary.trim()) continue;
     const hit = extractTextSalary(summary);
     if (hit) return hit;
+    const singleK = summary.match(/^([\$£€])\s?(\d{2,3})(?:\.\d)?\s?[kK]\b/);
+    if (singleK) {
+      const val = Math.round(Number(singleK[2]) * 1000);
+      if (val >= 20000 && val <= 2000000) return `${singleK[1]}${val.toLocaleString("en-US")}`;
+    }
   }
-  const comps = payload?.compensationComponents || payload?.jobPosting?.compensationTier?.components;
+  const comps = comp?.summaryComponents || payload?.compensationComponents || payload?.jobPosting?.compensationTier?.components;
   if (Array.isArray(comps) && comps.length > 0) {
     const base =
       comps.find((c) => /base|salary/i.test(String(c?.compensationType || c?.label || ""))) || comps[0];

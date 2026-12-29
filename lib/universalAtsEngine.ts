@@ -968,7 +968,7 @@ async function fetchWorkdayBoard(target: AtsBoardTarget, query: string): Promise
 
 async function fetchGreenhouseBoard(target: AtsBoardTarget): Promise<Partial<VerifiedJobPosting>[]> {
   if (!target.boardToken) return [];
-  const url = `https://boards-api.greenhouse.io/v1/boards/${target.boardToken}/jobs?content=true`;
+  const url = `https://boards-api.greenhouse.io/v1/boards/${target.boardToken}/jobs?content=true&pay_transparency=true`;
 
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(5500) });

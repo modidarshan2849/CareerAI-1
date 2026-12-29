@@ -32,7 +32,7 @@ async function getLandingMetrics() {
   }
 
   try {
-    const sb = createClient(url, key, { auth: { persistSession: false } });
+    const sb = createClient(url, key, { auth: { persistSession: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(4000) }) } });
 
     const [{ count: totalActive }, { count: analyticalCount }, { data: sampleJobs }] =
       await Promise.all([
@@ -51,7 +51,6 @@ async function getLandingMetrics() {
           .from("verified_jobs")
           .select("id, company, title, location, work_mode, salary_range")
           .eq("is_active", true)
-          .not("description", "ilike", "%Visit the direct employer application link%")
           .order("first_seen_at", { ascending: false, nullsFirst: false })
           .limit(6),
       ]);

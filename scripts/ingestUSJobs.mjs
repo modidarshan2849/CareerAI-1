@@ -122,7 +122,7 @@ async function harvest() {
   console.log("[Source 1/3] Querying Corporate Greenhouse Boards...");
   for (const company of GREENHOUSE_COMPANIES) {
     try {
-      const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${company}/jobs?content=true`, {
+      const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${company}/jobs?content=true&pay_transparency=true`, {
         signal: AbortSignal.timeout(4000)
       });
       if (!res.ok) continue;

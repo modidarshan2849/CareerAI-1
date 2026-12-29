@@ -289,7 +289,7 @@ export async function inspectAndFetchJobPosting(rawUrl: string): Promise<JobFetc
         trailingDigits;
       if (boardSlug && jobId && /^\d+$/.test(jobId)) {
         const apiRes = await fetch(
-          `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardSlug)}/jobs/${encodeURIComponent(jobId)}`,
+          `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardSlug)}/jobs/${encodeURIComponent(jobId)}?pay_transparency=true`,
           { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(3500) }
         );
         if (apiRes.status === 404 || apiRes.status === 410) {

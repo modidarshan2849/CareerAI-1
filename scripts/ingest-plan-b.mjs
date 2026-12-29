@@ -271,7 +271,7 @@ async function main() {
     try {
       const endpoint =
         board.ats === "greenhouse"
-          ? `https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs?content=true`
+          ? `https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs?content=true&pay_transparency=true`
           : board.ats === "ashby"
             ? `https://api.ashbyhq.com/posting-api/job-board/${board.slug}?includeCompensation=true`
             : board.ats === "rippling"

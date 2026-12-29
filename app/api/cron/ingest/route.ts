@@ -183,7 +183,7 @@ export async function GET(req: NextRequest) {
     const cands: any[] = [];
 
     // 1. Direct ATS boards
-    const ghRes = await budgetedFetch("https://boards-api.greenhouse.io/v1/boards/" + ghSlug + "/jobs?content=true", { cache: "no-store" });
+    const ghRes = await budgetedFetch("https://boards-api.greenhouse.io/v1/boards/" + ghSlug + "/jobs?content=true&pay_transparency=true", { cache: "no-store" });
     if (ghRes?.ok) {
       const d = await ghRes.json().catch(() => ({}));
       const comp = ghSlug.charAt(0).toUpperCase() + ghSlug.slice(1);
