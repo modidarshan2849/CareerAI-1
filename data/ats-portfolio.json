@@ -1132,5 +1132,17 @@
     "board_slug": "veeva",
     "ats_provider": "lever",
     "discovered_at": "2026-12-28T21:26:31.107Z"
+  },
+  {
+    "company_name": "CLEAR",
+    "board_slug": "clear",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-29T18:41:42.207Z"
+  },
+  {
+    "company_name": "National Institutes of Health",
+    "board_slug": "national",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-29T18:42:01.596Z"
   }
 ]
