@@ -265,7 +265,7 @@ async function fetchGreenhouseBoardsDirect(
   await Promise.all(
     boards.map(async ({ slug, name }) => {
       try {
-        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?pay_transparency=true`, {
+        const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true&pay_transparency=true`, {
           headers: { "User-Agent": UA, Accept: "application/json" },
           signal: AbortSignal.timeout(6500),
         });

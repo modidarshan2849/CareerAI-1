@@ -181,7 +181,7 @@ export async function harvestBoardJobs(
   try {
     if (company.ats_provider === "greenhouse") {
       const res = await fetch(
-        `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?pay_transparency=true`,
+        `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.board_slug)}/jobs?content=true&pay_transparency=true`,
         { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(5500) }
       ).catch(() => null);
       if (!res) return { ok: false, jobs: [], error: "greenhouse timeout" };

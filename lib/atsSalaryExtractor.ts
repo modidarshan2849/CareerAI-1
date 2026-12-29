@@ -48,7 +48,8 @@ export interface SalaryRangePayload {
 }
 
 const ANY_SAL_RANGE_RX =
-  /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD|\/yr|\/year)?\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
+  /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD|\/yr|\/year)?\s*(?:[-–—\u2010-\u2015\u2212]|to|and)\s*[\$£€]?\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
+const SPACE_SAL_RANGE_RX = /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?:\s*(?:USD|GBP|EUR|CAD))?\s+\1\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
 const K_SAL_RANGE_RX =
   /([\$£€])\s?(\d{2,3})(?:\.\d)?\s?[kK]\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{2,3})(?:\.\d)?\s?[kK]\b/i;
 const HOURLY_RANGE_RX =
@@ -116,6 +117,14 @@ export function extractTextSalary(text: string | null | undefined): string | nul
     const a = Number(m[2].replace(/,/g, ""));
     const b = Number(m[3].replace(/,/g, ""));
     if (a >= 20000 && b >= a && b <= 2000000) {
+      return `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}`;
+    }
+  }
+  m = s.match(SPACE_SAL_RANGE_RX);
+  if (m) {
+    const a = Number(m[2].replace(/,/g, ""));
+    const b = Number(m[3].replace(/,/g, ""));
+    if (a >= 20000 && b > a && b <= 2000000 && b <= a * 2.5) {
       return `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}`;
     }
   }
