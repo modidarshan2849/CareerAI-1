@@ -1,3 +1,4 @@
+import { isAggregatorListing, detectNonUSCountry, inferWorkMode, extractLeverSalary, canonicalAuth, sanitizeTitle } from "../lib/universalJobGuards.mjs";
 import fs from "node:fs";
 
 const env = Object.fromEntries(

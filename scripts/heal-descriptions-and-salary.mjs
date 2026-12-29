@@ -1,3 +1,4 @@
+import { isAggregatorListing, detectNonUSCountry, inferWorkMode, extractLeverSalary, canonicalAuth, sanitizeTitle } from "../lib/universalJobGuards.mjs";
 
 const CURRENCY_SYM = { USD: "$", GBP: "£", EUR: "€", CAD: "CA$", AUD: "A$", INR: "₹", SGD: "S$" };
 function fmtComp(n, cur = "USD") {
