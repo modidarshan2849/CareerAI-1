@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-29T00:25:33.864Z",
-  "totalActiveJobs": 12639,
+  "generatedAt": "2026-12-29T00:28:11.465Z",
+  "totalActiveJobs": 12456,
   "byCountry": {
-    "US": 9925,
-    "GL": 1374,
+    "US": 9779,
+    "GL": 1337,
     "GB": 993,
     "CA": 77,
     "IN": 84,
@@ -24,10 +24,10 @@
     "PT": 5
   },
   "exactUrlDuplicates": 0,
-  "multiLocationGroups": 1019,
+  "multiLocationGroups": 985,
   "missingDescriptionCount": 0,
   "stubDescriptionCount": 1,
-  "missingSalaryCount": 3914,
+  "missingSalaryCount": 3829,
   "gcCitizenRequiredCount": 1175,
   "geoMixedCount": 0,
   "stackedCurrencyCount": 0,
