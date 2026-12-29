@@ -561,3 +561,21 @@ console.log("HYGIENE_AND_GATES_AUDIT_OK: 20 passed, 0 failed");
   assert(workerSrc.includes("Priority 1: Auto-Heal-26-Gates"), "worker-entry.ts must prioritize Auto-Heal-26-Gates first in overdue recovery");
   assert(ovSrc.includes("twentyFourHoursAgoIso") && ovSrc.includes("seenIncidentKeys"), "overview route must prune gate incidents to 24h and dedupe RED/GREEN pairs");
 }
+
+// PHASE12_GLOBAL_E2E_GATES_LOCK: multi-state + ALL remote, GC_OR_CITIZEN_REQ, entity/base64 sanitization, ISO validThrough, zero-click KV descriptions
+(() => {
+  const fs = require("fs");
+  const assert = require("assert");
+  const dash = fs.readFileSync("components/EnterpriseJobsDashboard.tsx", "utf8");
+  const guards = fs.readFileSync("lib/universalJobGuards.mjs", "utf8");
+  const lane = fs.readFileSync("lib/jobsFailoverLane.ts", "utf8");
+  const jobPage = fs.readFileSync("app/jobs/[slug]/page.tsx", "utf8");
+
+  assert(dash.includes('code === "GC_OR_CITIZEN_REQ"') && dash.includes("visa sponsorship is not available"), "Dashboard must enforce GC_OR_CITIZEN_REQ and Affirm-style no-sponsorship text");
+  assert(dash.includes("states.includes(targetState)") && dash.includes("isNationwideRemote"), "Dashboard state filter must support multi-location CSV states and nationwide US remote");
+  assert(dash.includes("formattedBlocks: [] as string[]"), "Dashboard must not eagerly decode all 12k descriptions inside scoreJob");
+  assert(guards.includes("sanitizeJobDescriptionGlobal") && guards.includes("buildJobDedupKeyGlobal") && guards.includes("PLAIN_SIX_DIGIT_RANGE_RX"), "universalJobGuards must export sanitizer, dedup key, and 6-digit salary regex");
+  assert(lane.includes("cleanDesc.length > 3500"), "jobsFailoverLane must preserve pre-sanitized descriptions in KV for zero-click dashboard rendering");
+  assert(jobPage.includes("toIsoValidThrough") && jobPage.includes("cleanSeoText") && !jobPage.includes("/uk/jobs/${slug}"), "US job leaf page must emit ISO-8601 validThrough, clean SEO text, and accurate hreflang");
+  console.log("PHASE12_GLOBAL_E2E_GATES_LOCK: PASS");
+})();

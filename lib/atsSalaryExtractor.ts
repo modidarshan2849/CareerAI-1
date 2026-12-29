@@ -49,6 +49,10 @@ export interface SalaryRangePayload {
 
 const ANY_SAL_RANGE_RX =
   /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD|\/yr|\/year)?\s*(?:[-–—\u2010-\u2015\u2212]|to|and)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?[\$£€]?\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
+const PLAIN_SIX_DIGIT_RANGE_RX = /([\$£€])\s?(\d{5,6})(?:\.\d{2})?\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{5,6})(?:\.\d{2})?(?!\s*(?:b|m|bn|mn|billion|million)\b)/i;
+const PROSE_FROM_UP_TO_SAL_RX = /(?:base\s+pay|salary|compensation|pay\s+range|wage)[^.\n]{0,45}\b(?:from|between)\s+([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?:\s*(?:\/|\s+per\s+)(?:year|yr|annum))?[^.\n]{0,110}\b(?:up\s+to|to|and)\s+[\$£€]?\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
+const MONTHLY_RANGE_SAL_RX = /(?:salary|pay|compensation|monthly|rate|range)[^.\n]{0,50}([\$£€])\s?(\d{1,2},\d{3}(?:\.\d{2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{1,2},\d{3}(?:\.\d{2})?))?\s*(?:\/\s*mo(?:nth)?|per\s+month|monthly)\b/i;
+const MONTHLY_TRAILING_SAL_RX = /pay\s+range[^\n]{0,25}([\$£€])\s?(\d{1,2},\d{3}(?:\.\d{2})?)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{1,2},\d{3}(?:\.\d{2})?)[^.\n]{0,60}\bmonthly\b/i;
 const SPACE_SAL_RANGE_RX = /([\$£€])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?(?:\s*(?:USD|GBP|EUR|CAD))?\s+\1\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?/i;
 const K_SAL_RANGE_RX =
   /([\$£€])\s?(\d{2,3})(?:\.\d)?\s?[kK]\s*(?:[-–—]|to)\s*[\$£€]?\s?(\d{2,3})(?:\.\d)?\s?[kK]\b/i;
@@ -65,6 +69,7 @@ const EARN_ANNUAL_SAL_RX = /(?:earn(?:ing)?\s+(?:up\s+to|over|at\s+least|approxi
 const EARN_HOURLY_NO_UNIT_RX = /(?:\b(?:earn|starting\s+pay|hourly\s+pay|pay\s+rate|pay|(?:base\s+)?(?:salary|pay|compensation|wage)\s+range(?:\s+(?:is|of))?))\s*[:\-–]?\s*(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])\s?(\d{2,3}(?:\.\d{1,2})?)(?!,\d{3})\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?[\$£€]?\s?(\d{2,3}(?:\.\d{1,2})?)(?!\s*(?:[kKmMbB]|,\d{3}|%|bonus|stipend|credit|fee|off|years?|months?|days?|weeks?))/i;
 const DAILY_SAL_RX = /([\$£€])\s?(\d{2,4}(?:\.\d{1,2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{2,4}(?:\.\d{1,2})?))?\s*(?:\/\s*day|per\s+day|a\s+day|\bdaily\b)/i;
 const WEEKLY_SAL_RX = /([\$£€])\s?(\d{3,4}(?:,\d{3})?(?:\.\d{1,2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{3,4}(?:,\d{3})?(?:\.\d{1,2})?))?\s*(?:\/\s*(?:wk|week)|per\s+week|a\s+week|(?:average|avg\.?|minimum|min\.?)?\s*weekly(?:\s+(?:pay|min|minimum|rate|salary))?)/i;
+const BASE_PLUS_BONUS_RX = /([£€\$])\s?(\d{2,3}(?:,\d{3})+)(?:\.\d{2})?\s+base(?:\s+salary)?\s*(?:\+|plus|with)\b/i;
 const BASE_PAY_RANGE_IS_RX = /(?:annual\s+)?base\s+pay\s+range\s+(?:for\s+this\s+position\s+)?is\s+(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])\s?(\d{2,3}(?:[\s,]\d{3})+)(?:\.\d{2})?\s*(?:USD|GBP|EUR|CAD)?\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*(?:(?:USD|GBP|EUR|CAD)\s*)?([\$£€])?\s?(\d{2,3}(?:[\s,]\d{3})+)(?:\.\d{2})?/i;
 const CURRENCY_SUFFIX_HOURLY_RX = /(?:([\$£€])\s?)?(\d{1,3}(?:\.\d{1,2})?)\s*(?:USD|GBP|EUR|CAD)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*(?:([\$£€])\s?)?(\d{1,3}(?:\.\d{1,2})?)\s*(?:USD|GBP|EUR|CAD)?\s*(?:per\s+hour|\/\s*hr|hourly)/i;
 const BIWEEKLY_SAL_RX = /([\$£€])\s?(\d{3,5}(?:,\d{3})?(?:\.\d{1,2})?)(?:\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*[\$£€]?\s?(\d{3,5}(?:,\d{3})?(?:\.\d{1,2})?))?\s*(?:bi-?weekly|every\s+two\s+weeks)/i;
@@ -140,6 +145,38 @@ export function extractTextSalary(text: string | null | undefined): string | nul
     const b = Number(m[3].replace(/,/g, ""));
     if (a >= 20000 && b >= a && b <= 2000000) {
       return `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}`;
+    }
+  }
+  m = s.match(PLAIN_SIX_DIGIT_RANGE_RX);
+  if (m) {
+    const a = Number(m[2]);
+    const b = Number(m[3]);
+    if (a >= 25000 && b >= a && b <= 2000000) {
+      return a === b ? `${m[1]}${a.toLocaleString("en-US")}` : `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}`;
+    }
+  }
+  m = s.match(PROSE_FROM_UP_TO_SAL_RX);
+  if (m) {
+    const a = Number(m[2].replace(/,/g, ""));
+    const b = Number(m[3].replace(/,/g, ""));
+    if (a >= 25000 && b >= a && b <= 2000000) {
+      return a === b ? `${m[1]}${a.toLocaleString("en-US")}` : `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}`;
+    }
+  }
+  m = s.match(MONTHLY_RANGE_SAL_RX);
+  if (m) {
+    const a = Math.round(Number(m[2].replace(/,/g, "")));
+    const b = m[3] ? Math.round(Number(m[3].replace(/,/g, ""))) : a;
+    if (a >= 2500 && b >= a && b <= 40000) {
+      return a === b ? `${m[1]}${a.toLocaleString("en-US")}/mo` : `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}/mo`;
+    }
+  }
+  m = s.match(MONTHLY_TRAILING_SAL_RX);
+  if (m) {
+    const a = Math.round(Number(m[2].replace(/,/g, "")));
+    const b = Math.round(Number(m[3].replace(/,/g, "")));
+    if (a >= 2500 && b >= a && b <= 40000) {
+      return a === b ? `${m[1]}${a.toLocaleString("en-US")}/mo` : `${m[1]}${a.toLocaleString("en-US")} - ${m[1]}${b.toLocaleString("en-US")}/mo`;
     }
   }
   m = s.match(SPACE_SAL_RANGE_RX);
@@ -244,6 +281,11 @@ export function extractTextSalary(text: string | null | undefined): string | nul
   if (m) {
     const a = Number(m[2].replace(/[\s,]/g, ""));
     if (a >= 20000 && a <= 2000000) return `${m[1]}${a.toLocaleString("en-US")}`;
+  }
+  m = s.match(BASE_PLUS_BONUS_RX);
+  if (m) {
+    const a = Number(m[2].replace(/,/g, ""));
+    if (a >= 15000 && a <= 2000000) return `${m[1]}${a.toLocaleString("en-US")}`;
   }
   m = s.match(MISLABELED_HOURLY_YR_RX);
   if (m) {

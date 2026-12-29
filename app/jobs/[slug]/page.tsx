@@ -162,6 +162,55 @@ function clampSeoTitle(raw: string, maxLen = 65): string {
   return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim() + "…";
 }
 
+
+function cleanSeoText(raw?: string | null): string {
+  if (!raw) return "";
+  let t = String(raw)
+    .replace(/\[?\s*data:image\/[a-z0-9+.-]+;base64,[A-Za-z0-9+/=\s]{16,}\s*\]?/gi, " ");
+  for (let i = 0; i < 2; i++) {
+    t = t
+      .replace(/&#x([0-9a-f]{2,6});/gi, (_, h) => {
+        const cp = parseInt(h, 16);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
+      .replace(/&#(\d{2,6});/g, (_, d) => {
+        const cp = parseInt(d, 10);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;|&ldquo;|&rdquo;/gi, '"')
+      .replace(/&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&mdash;/gi, "—")
+      .replace(/&ndash;/gi, "–")
+      .replace(/&bull;/gi, "•")
+      .replace(/&hellip;/gi, "...");
+  }
+  return t
+    .replace(/<\s*br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/\s*(?:p|div|h[1-6]|li|section|ul|ol|tr)\s*>/gi, "\n")
+    .replace(/<\s*li[^>]*>/gi, "\n• ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function toIsoValidThrough(raw: unknown, fallbackIso: string): string {
+  if (!raw) return fallbackIso;
+  const s = String(raw).trim();
+  const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (us) {
+    return new Date(Date.UTC(Number(us[3]), Number(us[1]) - 1, Number(us[2]), 23, 59, 59)).toISOString();
+  }
+  const parsed = Date.parse(s);
+  return Number.isNaN(parsed) ? fallbackIso : new Date(parsed).toISOString();
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const job = await getJobBySlug(slug);
@@ -180,10 +229,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const rawSal = (job.salary_range || "").trim();
   const hasSalary = rawSal && !/^(salary\s+not\s+disclosed|not\s+available|not\s+specified|n\/a|none)$/i.test(rawSal);
 
-  const plainSnippet = String(job.description || "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const plainSnippet = cleanSeoText(job.description).replace(/\s+/g, " ").trim();
 
   const metaParts = [
     `${cleanTitle} at ${company}`,
@@ -194,7 +240,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
   const description = metaParts.join(" · ").slice(0, 160);
   const fullTitle = `${cleanTitle} at ${company} | CareerAI`;
-  const canonicalUrl = `${siteUrl}/jobs/${slug}`;
+  const canonicalUrl = `${siteUrl}/jobs/${buildJobSlug(job)}`;
 
   return {
     title: { absolute: clampSeoTitle(fullTitle) },
@@ -203,7 +249,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       canonical: canonicalUrl,
       languages: {
         "en-US": canonicalUrl,
-        "en-GB": `${siteUrl}/uk/jobs/${slug}`,
+        "x-default": canonicalUrl,
       },
     },
     robots: job.is_active === false ? { index: false, follow: true } : { index: true, follow: true },
@@ -237,22 +283,7 @@ export default async function JobLeafPage({
   const workMode = job.work_mode || (job.is_remote ? "Remote" : "");
   const is100Remote = Boolean(job.is_remote) || (/\bremote\b/i.test(`${workMode} ${location}`) && !/\bhybrid\b/i.test(`${workMode} ${location}`));
   const rawDesc = String(job.description || "");
-  const descriptionText = rawDesc
-    .replace(/\\"/g, '"')
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/&nbsp;/g, " ")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|h[1-6]|li|section|ul|ol|tr)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "\n• ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n[ \t]+/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  const descriptionText = cleanSeoText(rawDesc);
   const salaryLabel = job.salary_range || null;
   const applyUrl = job.url || null;
   const datePosted = job.date_posted || job.first_seen_at || new Date().toISOString();
@@ -285,7 +316,7 @@ export default async function JobLeafPage({
         title: cleanTitle,
         description: formatHtmlDescription(descriptionText || `${cleanTitle} at ${company}`),
         datePosted,
-        validThrough: job.valid_through || job.last_date || fallbackValidThrough,
+        validThrough: toIsoValidThrough(job.valid_through || job.last_date, fallbackValidThrough),
         employmentType: mapEmploymentTypeSchema(job.job_type),
         directApply: true,
         identifier: {

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-20T18:01:07.037Z",
+  "generatedAt": "2026-12-29T05:06:40.466Z",
   "cadence": "hourly-with-day-week-month-rollups",
-  "hourKey": "2026-12-20T18",
-  "dayKey": "2026-12-20",
-  "weekKey": "2026-W51",
+  "hourKey": "2026-12-29T05",
+  "dayKey": "2026-12-29",
+  "weekKey": "2026-W53",
   "monthKey": "2026-12",
   "decision": "READY",
   "passedChecks": 25,
@@ -12,31 +12,31 @@
   "totalWarnings": 1,
   "rollups": {
     "day": {
-      "key": "2026-12-20",
-      "runs": 1,
-      "readyRuns": 1,
+      "key": "2026-12-29",
+      "runs": 2,
+      "readyRuns": 2,
       "blockedRuns": 0,
       "avgPassRatePct": 100,
       "latestDecision": "READY",
-      "lastUpdated": "2026-12-20T18:01:07.037Z"
+      "lastUpdated": "2026-12-29T05:06:40.466Z"
     },
     "week": {
-      "key": "2026-W51",
-      "runs": 14,
-      "readyRuns": 14,
+      "key": "2026-W53",
+      "runs": 2,
+      "readyRuns": 2,
       "blockedRuns": 0,
       "avgPassRatePct": 100,
       "latestDecision": "READY",
-      "lastUpdated": "2026-12-20T18:01:07.037Z"
+      "lastUpdated": "2026-12-29T05:06:40.466Z"
     },
     "month": {
       "key": "2026-12",
-      "runs": 14,
-      "readyRuns": 14,
+      "runs": 16,
+      "readyRuns": 16,
       "blockedRuns": 0,
       "avgPassRatePct": 100,
       "latestDecision": "READY",
-      "lastUpdated": "2026-12-20T18:01:07.037Z"
+      "lastUpdated": "2026-12-29T05:06:40.466Z"
     }
   },
   "agents": [
@@ -281,7 +281,7 @@
         {
           "name": "Hourly & Rollup Growth Telemetry Active",
           "passed": true,
-          "detail": "Hourly runs: 14 | Day (2026-12-20): 1 runs (100%) | Week (2026-W51): 14 runs | Month (2026-12): 14 runs"
+          "detail": "Hourly runs: 16 | Day (2026-12-29): 2 runs (100%) | Week (2026-W53): 2 runs | Month (2026-12): 16 runs"
         },
         {
           "name": "Pass Rate Growth Delta vs Prior Snapshot",
@@ -292,10 +292,10 @@
       "blockers": [],
       "warnings": [],
       "metrics": {
-        "hourlySnapshotsStored": 14,
-        "dayRuns": 1,
-        "weekRuns": 14,
-        "monthRuns": 14,
+        "hourlySnapshotsStored": 16,
+        "dayRuns": 2,
+        "weekRuns": 2,
+        "monthRuns": 16,
         "currentPassRatePct": 100
       }
     }

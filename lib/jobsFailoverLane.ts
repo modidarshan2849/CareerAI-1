@@ -186,7 +186,12 @@ export async function appendJobsToDeltaBuffer(
 function compactSnapshotJobRow(row: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) {
-    if (k === "description" || k === "raw_payload" || k === "html") continue;
+    if (k === "raw_payload" || k === "html") continue;
+    if (k === "description" && typeof v === "string") {
+      const cleanDesc = v.replace(/\[?\s*data:image\/[a-z0-9+.-]+;base64,[A-Za-z0-9+/=\s]{16,}\s*\]?/gi, " ").trim();
+      if (cleanDesc) out[k] = cleanDesc.length > 3500 ? cleanDesc.slice(0, 3500) : cleanDesc;
+      continue;
+    }
     if (v !== null && v !== undefined) out[k] = v;
   }
   return out;

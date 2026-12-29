@@ -344,6 +344,37 @@ export async function hydrateFromKnownApis(rawUrl: string): Promise<HydratedJobD
   return null;
 }
 
+export async function persistHydratedJobPatch(
+  jobId: string,
+  fields: {
+    salary_range?: string | null;
+    salary_source?: string | null;
+    sponsorship_code?: string | null;
+    sponsorship_status?: string | null;
+    description?: string | null;
+    state?: string | null;
+  }
+) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || !jobId) return;
+  const payload: Record<string, unknown> = { last_verified_at: new Date().toISOString() };
+  if (fields.salary_range !== undefined) {
+    payload.salary_range = fields.salary_range;
+    payload.salary_checked_at = new Date().toISOString();
+  }
+  if (fields.salary_source) payload.salary_source = fields.salary_source;
+  if (fields.sponsorship_code) payload.sponsorship_code = fields.sponsorship_code;
+  if (fields.sponsorship_status) payload.sponsorship_status = fields.sponsorship_status;
+  if (fields.description) payload.description = fields.description;
+  if (fields.state) payload.state = fields.state;
+  await fetch(`${url}/rest/v1/verified_jobs?id=eq.${encodeURIComponent(jobId)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify(payload),
+  }).catch(() => {});
+}
+
 export async function persistHydratedSalary(jobId: string, salaryRange: string | null, source: string) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

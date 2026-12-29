@@ -110,7 +110,7 @@ const ATS_CHECK_TERMS = [
 ];
 
 const GC_CITIZEN_REGEX =
-  /\b(us citizen|u\.s\. citizen|united states citizen|united states citizenship|green card|permanent resident|lawful permanent|security clearance|secret clearance|top secret|ts\/sci|public trust|will not sponsor|does not sponsor|cannot sponsor|unable to sponsor|no visa sponsorship|without visa sponsorship|without sponsorship|not eligible for visa sponsorship|must be legally authorized.*without.*sponsorship|itar|export\s+control(?:led|s)?|u\.?s\.?\s*person(?:s)?\s+(?:only|required|as\s+defined)|air\s+force\s+civilian|8\s*u\.?s\.?c\.?\s*1324b)\b/i;
+  /\b(us citizen|u\.s\. citizen|united states citizen|united states citizenship|green card|permanent resident|lawful permanent|security clearance|secret clearance|top secret|ts\/sci|public trust|will not sponsor|does not sponsor|cannot sponsor|unable to sponsor|no visa sponsorship|visa sponsorship is not available|sponsorship is not available|not offer[^.\n]{0,30}sponsorship|without visa sponsorship|without sponsorship|not eligible for visa sponsorship|must be legally authorized.*without.*sponsorship|itar|export\s+control(?:led|s)?|u\.?s\.?\s*person(?:s)?\s+(?:only|required|as\s+defined)|air\s+force\s+civilian|8\s*u\.?s\.?c\.?\s*1324b)\b/i;
 
 function formatUniformDate(input?: string | null, fallback = "Not Listed"): string {
   if (!input) return fallback;
@@ -168,18 +168,35 @@ function decodeAndFormatDescription(raw?: string | null): string[] {
   if (!raw) return [];
   let decoded = String(raw);
   // Decode up to two passes in case HTML entities were double-escaped (&amp;lt;p&amp;gt;)
+  decoded = decoded.replace(/\[?\s*data:image\/[a-z0-9+.-]+;base64,[A-Za-z0-9+/=\s]{16,}\s*\]?/gi, " ");
   for (let pass = 0; pass < 2; pass++) {
     decoded = decoded
+      .replace(/&#x([0-9a-f]{2,6});/gi, (_, hex) => {
+        const cp = parseInt(hex, 16);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
+      .replace(/&#(\d{2,6});/g, (_, dec) => {
+        const cp = parseInt(dec, 10);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
       .replace(/&amp;/gi, "&")
       .replace(/&lt;/gi, "<")
       .replace(/&gt;/gi, ">")
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&quot;|&ldquo;|&rdquo;/gi, '"')
+      .replace(/&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
       .replace(/&nbsp;|&#160;/gi, " ")
       .replace(/&bull;|&#8226;/gi, "•")
       .replace(/&mdash;|&#8212;/gi, "—")
-      .replace(/&ndash;|&#8211;/gi, "–");
+      .replace(/&ndash;|&#8211;/gi, "–")
+      .replace(/&hellip;/gi, "...")
+      .replace(/&middot;/gi, "·")
+      .replace(/&reg;/gi, "®")
+      .replace(/&trade;/gi, "™")
+      .replace(/&copy;/gi, "©");
   }
+  decoded = decoded
+    .replace(/[\u200B-\u200D\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/[\u00A0\u202F\u2007]/g, " ");
 
   const structured = decoded
     .replace(/<\s*br\s*\/?\s*>/gi, "\n")
@@ -441,8 +458,13 @@ function detectWorkStatus(job: JobRecord): WorkStatusKey {
   const combinedText = `${job.title || ""} ${status} ${job.description || ""} ${job.source || ""}`;
 
   if (
+    code === "GC_OR_CITIZEN_REQ" ||
     code === "NO_SPONSORSHIP" ||
+    code === "CITIZEN_ONLY" ||
+    code === "CLEARANCE_REQUIRED" ||
+    /gc\s*\/\s*citizen|citizen\s*required|no\s*sponsorship/i.test(status) ||
     /usajobs|federal/i.test(job.source || "") ||
+    /\b(air force civilian|air national guard|veterans benefits administration|defense logistics agency|spacex)\b/i.test(job.company || "") ||
     GC_CITIZEN_REGEX.test(combinedText)
   ) {
     return "GC_OR_CITIZEN_REQ";
@@ -743,7 +765,7 @@ function evaluateCandidateScore(job: JobRecord, profileSkillsLower: string[]) {
     minSalaryAnnual: salaryInfo.minAnnual,
     dates: datesInfo,
     highlights,
-    formattedBlocks: decodeAndFormatDescription(job.description)
+    formattedBlocks: [] as string[]
   };
 }
 
@@ -866,46 +888,78 @@ const US_STATE_NAMES: Record<string, string> = {
   "district of columbia": "DC", "washington, d.c.": "DC", "washington dc": "DC"
 };
 
-function resolveJobCountryAndState(job: any): { country: string; state: string } {
+function resolveJobCountryAndState(job: any): { country: string; state: string; states: string[]; isNationwideRemote: boolean } {
   const rawCountry = String(job.country_code || "").trim().toUpperCase();
   const rawState = String(job.state || "").trim().toUpperCase();
   const loc = String(job.location || "").trim();
   const locLower = loc.toLowerCase();
+  const validCodes = new Set(Object.values(US_STATE_NAMES));
+  const found = new Set<string>();
 
-  let state = rawState;
-  if (!state && loc) {
-    const abbrMatch = loc.match(/(?:,\s*|\b)(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)(?:\b|,|\s|$)/);
-    if (abbrMatch) {
-      state = abbrMatch[1];
-    } else {
-      for (const [fullName, abbr] of Object.entries(US_STATE_NAMES)) {
-        if (new RegExp(`\\b${fullName}\\b`, "i").test(locLower)) {
-          state = abbr;
-          break;
-        }
-      }
-    }
-    if (!state) {
-      if (/\b(new york|nyc|manhattan|brooklyn)\b/i.test(locLower)) state = "NY";
-      else if (/\b(san francisco|san jose|sunnyvale|mountain view|palo alto|menlo park|cupertino|santa clara|los angeles|san diego|irvine|redwood city|san mateo)\b/i.test(locLower)) state = "CA";
-      else if (/\b(seattle|bellevue|redmond)\b/i.test(locLower)) state = "WA";
-      else if (/\b(austin|dallas|houston|san antonio|plano)\b/i.test(locLower)) state = "TX";
-      else if (/\b(chicago|deerfield)\b/i.test(locLower)) state = "IL";
-      else if (/\b(boston|cambridge|waltham)\b/i.test(locLower)) state = "MA";
-      else if (/\b(atlanta|alpharetta)\b/i.test(locLower)) state = "GA";
-      else if (/\b(charlotte|raleigh|durham)\b/i.test(locLower)) state = "NC";
-      else if (/\b(denver|boulder)\b/i.test(locLower)) state = "CO";
-      else if (/\b(miami|tampa|orlando)\b/i.test(locLower)) state = "FL";
-      else if (/\b(mclean|arlington|reston|tysons|herndon|richmond|norfolk|virginia beach|ashburn)\b/i.test(locLower)) state = "VA";
-      else if (/\b(bethesda|rockville|silver spring|baltimore)\b/i.test(locLower)) state = "MD";
-      else if (/\b(jersey city|hoboken|newark|princeton)\b/i.test(locLower)) state = "NJ";
+  if (rawState && rawState !== "ALL") {
+    for (const part of rawState.split(/[,\s;/|]+/)) {
+      if (validCodes.has(part)) found.add(part);
     }
   }
 
-  let country = resolveCatalogCountry(`${loc} ${job.salary_range || ""}`, state ? "US" : rawCountry, job.zone);
-  if (country === "GB" || country === "GL") state = "";
+  if (loc) {
+    for (const [fullName, abbr] of Object.entries(US_STATE_NAMES)) {
+      if (new RegExp(`\\b${fullName}\\b`, "i").test(locLower)) found.add(abbr);
+    }
+    for (const m of loc.matchAll(/,\s*([A-Z]{2})(?=$|[,\s;•|)\/\-])/g)) {
+      if (validCodes.has(m[1])) found.add(m[1]);
+    }
+    for (const m of loc.matchAll(/(?:^|[;|•])\s*([A-Z]{2})\s*[-–—]\s*[A-Za-z]/g)) {
+      if (validCodes.has(m[1])) found.add(m[1]);
+    }
+    for (const m of loc.matchAll(/remote\s*[-–—:]\s*([A-Z]{2}(?:\s*\/\s*[A-Z]{2})*)/gi)) {
+      for (const code of m[1].toUpperCase().split(/\s*\/\s*/)) {
+        if (validCodes.has(code)) found.add(code);
+      }
+    }
+    const cityMap: Array<[RegExp, string[]]> = [
+      [/\b(new york city|nyc|manhattan|brooklyn|queens|white plains|madhive hq)\b/i, ["NY"]],
+      [/\b(san francisco|bay area|sf bay|san jose|sunnyvale|mountain view|palo alto|menlo park|cupertino|santa clara|los angeles|san diego|irvine|redwood city|san mateo|foster city|redlands|beverly hills|oakland|el segundo|burbank|hawthorne|commerce|montebello|salinas)\b/i, ["CA"]],
+      [/\b(seattle|bellevue|redmond|kirkland|woodinville)\b/i, ["WA"]],
+      [/\b(austin|dallas|houston|san antonio|plano|westlake|frisco|starbase|bastrop|addison)\b/i, ["TX"]],
+      [/\b(chicago|deerfield|rosemont)\b/i, ["IL"]],
+      [/\b(boston|cambridge|waltham|marlborough)\b/i, ["MA"]],
+      [/\b(atlanta|alpharetta)\b/i, ["GA"]],
+      [/\b(charlotte|raleigh|durham)\b/i, ["NC"]],
+      [/\b(denver|boulder|englewood|greenwood village)\b/i, ["CO"]],
+      [/\b(miami|tampa|orlando|fort lauderdale|jacksonville|lake mary|st\.?\s*augustine)\b/i, ["FL"]],
+      [/\b(mclean|arlington|reston|tysons|herndon|richmond|norfolk|virginia beach|ashburn|vienna|alexandria|sterling|hampton|glen allen|quantico|newport news)\b/i, ["VA"]],
+      [/\b(bethesda|rockville|silver spring|baltimore|annapolis|fort meade)\b/i, ["MD"]],
+      [/\b(dmv)\b/i, ["DC", "MD", "VA"]],
+      [/\b(jersey city|hoboken|newark|princeton|lyndhurst|east brunswick)\b/i, ["NJ"]],
+      [/\b(philadelphia|pittsburgh|radnor|york|canonsburg)\b/i, ["PA"]],
+      [/\b(phoenix|scottsdale)\b/i, ["AZ"]],
+      [/\b(detroit|livonia|ada)\b/i, ["MI"]],
+      [/\b(minneapolis|minnetonka|rochester)\b/i, ["MN"]],
+      [/\b(milwaukee|madison|menomonee falls)\b/i, ["WI"]],
+      [/\b(salt lake city|murray|draper|cottonwood heights)\b/i, ["UT"]],
+    ];
+    for (const [rx, codes] of cityMap) {
+      if (rx.test(loc)) codes.forEach((c) => found.add(c));
+    }
+  }
 
-  return { country, state };
+  let states = [...found].sort();
+  let country = resolveCatalogCountry(`${loc} ${job.salary_range || ""}`, states.length ? "US" : rawCountry, job.zone);
+  if (country === "GB" || country === "GL") {
+    states = [];
+  }
+
+  const wm = String(job.work_mode || "").toLowerCase();
+  const explicitlyNonRemote = wm === "hybrid" || wm === "on-site" || /\b(hybrid|on-?site)\b/i.test(loc);
+  const explicitlyRemote = Boolean(job.is_remote) || wm === "remote" || /\b(remote|anywhere|virtual)\b/i.test(loc);
+  const isNationwideRemote =
+    country === "US" &&
+    states.length === 0 &&
+    (rawState === "ALL" || (explicitlyRemote && !explicitlyNonRemote));
+
+  const state = states[0] || (isNationwideRemote ? "ALL" : "");
+  return { country, state, states, isNationwideRemote };
 }
 
 // DUP_CURR_FIX
@@ -1933,12 +1987,11 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         }
       }
       if (dashStateFilter !== "ALL") {
-        const { country, state } = resolveJobCountryAndState(job);
-        const isNationwideOrRemoteUs =
-          country === "US" &&
-          !state &&
-          /\b(united states|usa|remote,\s*us)\b/i.test(String(job.location || ""));
-        if (!isNationwideOrRemoteUs && state !== dashStateFilter.toUpperCase()) return false;
+        const { country, states, isNationwideRemote } = resolveJobCountryAndState(job);
+        const targetState = dashStateFilter.toUpperCase();
+        const allowsRemote = workMode === "ALL" || workMode === "Remote";
+        const matched = states.includes(targetState) || (allowsRemote && country === "US" && isNationwideRemote);
+        if (!matched) return false;
       }
       if (workMode !== "ALL" && String(job.work_mode || "").toLowerCase() !== workMode.toLowerCase()) return false;
       if (zone === "REMOTE" && !job.is_remote && !/remote/i.test(`${job.location || ""} ${job.work_mode || ""}`)) return false;
@@ -2187,13 +2240,16 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         const targetCountry = dashCountryFilter === "ALL" ? prefCountrySelect : dashCountryFilter.toUpperCase();
         if (targetCountry === "GL") {
           if (country === "US" || country === "GB") return false;
-        } else if (country !== targetCountry && !(targetCountry === "US" && country === "GL")) {
+        } else if (country !== targetCountry) {
           return false;
         }
       }
       if (dashStateFilter !== "ALL") {
-        const { state } = resolveJobCountryAndState(job);
-        if (state !== dashStateFilter.toUpperCase()) return false;
+        const { country, states, isNationwideRemote } = resolveJobCountryAndState(job);
+        const targetState = dashStateFilter.toUpperCase();
+        const allowsRemote = workMode === "ALL" || workMode === "Remote";
+        const matched = states.includes(targetState) || (allowsRemote && country === "US" && isNationwideRemote);
+        if (!matched) return false;
       }
       if (dashCityFilter.trim()) {
         const needleCity = dashCityFilter.trim().toLowerCase();
@@ -2224,7 +2280,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       }
 
       if (q) {
-        const hay = `${job.title || ""} ${job.company || ""} ${job.location || ""} ${job.req_id || ""} ${normalizeDollarSalaryLabel(fit.salaryLabel)} ${fit.formattedBlocks.join(" ")}`.toLowerCase();
+        const hay = `${job.title || ""} ${job.company || ""} ${job.location || ""} ${job.req_id || ""} ${normalizeDollarSalaryLabel(fit.salaryLabel)} ${String(job.description || "").slice(0, 2000)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -2248,10 +2304,10 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     const states = new Map<string, number>();
     const types = new Map<string, number>();
     for (const { job } of roleScopedJobs) {
-      const { country, state } = resolveJobCountryAndState(job);
+      const { country, states: jobStates } = resolveJobCountryAndState(job);
       const cKey = country || "US";
       countries.set(cKey, (countries.get(cKey) || 0) + 1);
-      if (state) states.set(state, (states.get(state) || 0) + 1);
+      for (const st of jobStates) states.set(st, (states.get(st) || 0) + 1);
       const jt = resolveCleanJobType(job);
       types.set(jt, (types.get(jt) || 0) + 1);
     }

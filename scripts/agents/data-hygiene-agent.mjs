@@ -43,6 +43,26 @@ export async function runDataHygieneAgent() {
     p1.push(`**[G25] US catalog completeness low**: ${us.longDescPct}% (target >= 80%).`);
   }
 
+  // G29_DUPLICATE_AND_ENTITY_GATE: catch garbage salaries, raw HTML entities/base64, missing US state, and duplicate cards in live sample
+  const usSampleRes = await fetch(`${BASE_URL}/api/jobs/verified?page=0&limit=100&country=US`, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+  if (usSampleRes?.ok) {
+    const payload = await usSampleRes.json().catch(() => ({}));
+    const list = Array.isArray(payload?.jobs) ? payload.jobs : [];
+    const seenKeys = new Set();
+    let dupes = 0, dirtyDesc = 0, garbageSal = 0, missingState = 0;
+    for (const j of list) {
+      const k = `${String(j.company || "").toLowerCase()}|${String(j.title || "").toLowerCase()}|${String(j.location || "").toLowerCase()}`;
+      if (seenKeys.has(k)) dupes++; else seenKeys.add(k);
+      if (/(&#x[0-9a-f]+;|&#\d+;|&rsquo;|&nbsp;|base64,[A-Za-z0-9+/=]{16,})/i.test(String(j.description || ""))) dirtyDesc++;
+      if (/^\$\d{1,3}(?:\.\d{2})?$|^\$1?\d,\d{3}$|^competitive$/i.test(String(j.salary_range || "").trim())) garbageSal++;
+      if (!j.state) missingState++;
+    }
+    if (dupes > 0) p1.push(`**[G29] Duplicate jobs detected in live US sample**: ${dupes} duplicates.`);
+    if (dirtyDesc > 0) p1.push(`**[G30] Unsanitized HTML entities/base64 in descriptions**: ${dirtyDesc}/100 rows.`);
+    if (garbageSal > 0) p0.push(`**[G31] Garbage/decoy salary leaked to live US feed**: ${garbageSal}/100 rows.`);
+    if (list.length > 0 && missingState / list.length > 0.25) p1.push(`**[G31b] Missing US state rate high**: ${missingState}/${list.length}.`);
+  }
+
   const status = p0.length > 0 ? "FAIL" : p1.length > 0 ? "WARN" : "PASS";
   return {
     agent: "data-hygiene-agent",

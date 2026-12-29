@@ -41,6 +41,55 @@ function clampSeoTitle(raw: string, maxLen = 65): string {
   return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim() + "…";
 }
 
+
+function cleanSeoText(raw?: string | null): string {
+  if (!raw) return "";
+  let t = String(raw)
+    .replace(/\[?\s*data:image\/[a-z0-9+.-]+;base64,[A-Za-z0-9+/=\s]{16,}\s*\]?/gi, " ");
+  for (let i = 0; i < 2; i++) {
+    t = t
+      .replace(/&#x([0-9a-f]{2,6});/gi, (_, h) => {
+        const cp = parseInt(h, 16);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
+      .replace(/&#(\d{2,6});/g, (_, d) => {
+        const cp = parseInt(d, 10);
+        return cp === 160 ? " " : cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+      })
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;|&ldquo;|&rdquo;/gi, '"')
+      .replace(/&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&mdash;/gi, "—")
+      .replace(/&ndash;/gi, "–")
+      .replace(/&bull;/gi, "•")
+      .replace(/&hellip;/gi, "...");
+  }
+  return t
+    .replace(/<\s*br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/\s*(?:p|div|h[1-6]|li|section|ul|ol|tr)\s*>/gi, "\n")
+    .replace(/<\s*li[^>]*>/gi, "\n• ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function toIsoValidThrough(raw: unknown, fallbackIso: string): string {
+  if (!raw) return fallbackIso;
+  const s = String(raw).trim();
+  const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (us) {
+    return new Date(Date.UTC(Number(us[3]), Number(us[1]) - 1, Number(us[2]), 23, 59, 59)).toISOString();
+  }
+  const parsed = Date.parse(s);
+  return Number.isNaN(parsed) ? fallbackIso : new Date(parsed).toISOString();
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const job = await findJobBySlugResilient(slug);

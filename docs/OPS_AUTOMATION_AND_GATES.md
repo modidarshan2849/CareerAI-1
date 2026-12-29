@@ -17,3 +17,30 @@
 - **Cross-Lane Subrequest Auto-Recovery (`worker-entry.ts`):** `autoRecoverFailedIngestionLanes` inspects `cron:lane:ATS-Portfolio` and `cron:lane:Live-Discovery` on every 5-minute tick and immediately runs a recovery pass if either lane logged `ok: false` or `Too many subrequests`.
 - **Portfolio & Launch/AdSense Readiness (`lib/opsTasksEngine.ts`):** Task 6 tracks active `company_ats_portfolio` boards, and Task 7 dynamically reflects `NEXT_PUBLIC_ADSENSE_CLIENT_ID`, `NEXT_PUBLIC_SITE_URL`, and `RESEND_API_KEY`.
 - **Safe Rollback Deploys (`npm run cf:deploy:safe`):** Automatically tags the current commit (`predeploy-YYYYMMDD-HHMMSS`) before running TypeScript checks, all 13 CI release gates, OpenNext build, and Cloudflare deployment.
+
+---
+
+## Phase 12 — Global 12k Gate Hardening, Zero-Click Performance & SEO Indexing (2026-12-29)
+
+### 1. Shared Global Guard Functions (`lib/universalJobGuards.mjs`)
+- `isAggregatorOrNonJobGlobal`: Blocks editorial listicles and aggregator hosts (`builtin*`, `welcometothejungle.com`, `hiretechladies.com`, `ai-governance-jobs.com`, `meracareer.io`, etc.) while preserving direct `usajobs.gov` postings.
+- `isExpiredByDateGlobal`: Parses ISO (`YYYY-MM-DD`) and US (`MM/DD/YYYY`) closing dates across `valid_through` and `last_date`.
+- `resolveUsStatesGlobal`: Extracts single states, multi-state CSV (`CA,IL,NY,DC`), and `ALL` exclusively for true nationwide US remote postings.
+- `isGarbageSalaryGlobal` + `PLAIN_SIX_DIGIT_RANGE_RX` + `PROSE_FROM_UP_TO_SAL_RX` + `MONTHLY_RANGE_SAL_RX` + `MONTHLY_TRAILING_SAL_RX`: Repairs comma-less 6-digit ranges, Amazon/AWS prose ranges, and monthly bands while stripping `$X B/M` revenue decoys and bare unit-less numbers.
+- `isRestrictedWorkAuthGlobal`: Aligns `sponsorship_code = "GC_OR_CITIZEN_REQ"` across explicit citizenship/GC tags, `"visa sponsorship is not available"`, clearance, ITAR, and federal roles.
+- `sanitizeJobDescriptionGlobal`: Decodes hex, decimal, and named HTML entities, strips raw tags, `base64` blobs, and zero-width chars, rejoins split salary bullets, and dedupes repeated lead paragraphs.
+- `buildJobDedupKeyGlobal` + `normalizeCanonicalUrlGlobal` + `buildCleanSlugGlobal`: Removes exact-URL and `(country, company, title, location)` duplicates and matches `lib/jobSlug.ts` `buildJobSlug()` byte-for-byte.
+
+### 2. Zero-Click Dashboard & Performance
+- `lib/jobsFailoverLane.ts`: `compactSnapshotJobRow` keeps pre-sanitized descriptions up to 3,500 chars in KV so clicking a card renders immediately without firing `/api/jobs/hydrate-descriptions`.
+- `components/EnterpriseJobsDashboard.tsx`: Removed eager 12k `decodeAndFormatDescription()` from `scoreJob()`; upgraded `resolveJobCountryAndState()` for multi-state CSV + `ALL` remote filtering and strict US country filtering.
+
+### 3. SEO & Indexing
+- `app/jobs/[slug]/page.tsx` & `app/uk/jobs/[slug]/page.tsx`: Fixed cross-country `hreflang`, enforced ISO-8601 `validThrough` in `JobPosting` JSON-LD, normalized canonical URLs via `buildJobSlug(job)`, and sanitized entities/`base64` from metadata and schema.
+- `scripts/submit-indexnow.mjs`: Submits sitemap URLs to Bing IndexNow using `public/42e0f7bdb56d8bbbab8ebba0ac70e83c.txt`.
+- Remaining external blocker: Cut over `NEXT_PUBLIC_SITE_URL` from `*.workers.dev` to custom `.com` domain and submit `/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
+
+### 4. Automated Regression & Agent Enforcement
+- Test Lock: `PHASE12_GLOBAL_E2E_GATES_LOCK` in `lib/__tests__/hygieneSalary.test.ts`.
+- Live Agent Gates: `scripts/agents/data-hygiene-agent.mjs` monitors `G29` (duplicates), `G30` (unsanitized entities/base64), `G31` (garbage salaries), and `G31b` (US state completeness).
+- Recurring Enforcer: Run `node scripts/global-gate-enforcer.mjs --apply` after bulk ingests or parser changes.
