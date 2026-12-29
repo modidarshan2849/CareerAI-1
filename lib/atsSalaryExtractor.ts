@@ -130,7 +130,7 @@ function normalizeSalText(raw: string): string {
 }
 
 export function extractTextSalary(text: string | null | undefined): string | null {
-  const s = decodeEntities(text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const s = decodeEntities(String(arguments[0] ?? "")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   let m = s.match(ANY_SAL_RANGE_RX);
   if (m) {
     const a = Number(m[2].replace(/,/g, ""));
