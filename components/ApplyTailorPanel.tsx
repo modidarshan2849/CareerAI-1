@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { AtsResumeModal } from "./AtsResumeModal";
 
 interface ApplyTailorPanelProps {
   jobId: string;
@@ -68,6 +69,7 @@ export function ApplyTailorPanel({
   const [tailoredResume, setTailoredResume] = useState<any>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showSharedAtsModal, setShowSharedAtsModal] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   async function handleTailorResume() {
@@ -526,6 +528,13 @@ export function ApplyTailorPanel({
               >
                 {copied ? "✓ Copied Text" : "Copy Text"}
               </button>
+              <button
+                type="button"
+                onClick={() => setShowSharedAtsModal(true)}
+                className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-[#0F766E] hover:bg-indigo-100"
+              >
+                Open Full ATS Modal
+              </button>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -549,6 +558,36 @@ export function ApplyTailorPanel({
           </div>
         </div>
       )}
+      <AtsResumeModal
+        open={showSharedAtsModal}
+        onClose={() => setShowSharedAtsModal(false)}
+        job={{
+          id: jobId,
+          title,
+          company,
+          description,
+          keywords: skills,
+          url: applyUrl,
+        }}
+        candidate={{
+          candidateName: "Darshan Modi",
+          candidateHeadline: "Senior Data Analyst II | Snowflake, SQL & Enterprise Analytics",
+          candidateContact: "Virginia Beach, VA • modidarshan@gmail.com",
+          executiveSummary:
+            "Senior Data Analyst II with 10+ years delivering enterprise Snowflake/SQL pipelines, executive KPI models, and audit-ready financial and supply-chain analytics.",
+          profileSkillsText: Array.isArray(skills) && skills.length > 0
+            ? skills.join(", ")
+            : "SQL, Snowflake, dbt, ETL, Python, Data Modeling, KPI Reporting, Dashboarding",
+          roles: DEFAULT_MIRROR_ROLES.map((r) => ({
+            title: r.position,
+            org: r.company,
+            period: r.period,
+            bullets: r.alignedBullets,
+          })),
+          educationAndCerts: ["Bachelor of Computer Applications (BCA) — Navgujarat College, Ahmedabad"],
+          awardsAndImpact: ["Led revenue protection analytics team of ~20 analysts at Royal Mail Group"],
+        }}
+      />
     </div>
   );
 }
