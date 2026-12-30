@@ -540,7 +540,7 @@ async function main() {
             body: JSON.stringify({
               q: nowUtc.getUTCHours() % 6 === 0
                 ? `"${activeQuery}" "${location}" (site:linkedin.com/jobs/view OR site:indeed.com/viewjob)`
-                : `${activeQuery} ${location} (site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com)`,
+                : `${activeQuery} ${location} (site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com OR site:jobs.smartrecruiters.com OR site:icims.com)`,
               num: 10,
               gl: "us",
             }),

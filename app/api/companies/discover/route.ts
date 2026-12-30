@@ -27,6 +27,20 @@ function detectAtsProvider(careerUrl: string): {
     return { provider: "greenhouse", config: { boardToken: token } };
   }
 
+  if (lower.includes("ashbyhq.com")) {
+    const companySlug = lower.split("ashbyhq.com/")[1]?.split("/")[0] ?? "";
+    return { provider: "ashby", config: { companySlug } };
+  }
+  if (lower.includes("smartrecruiters.com")) {
+    const companySlug = lower.split("smartrecruiters.com/")[1]?.split("/")[0] ?? "";
+    return { provider: "smartrecruiters", config: { companySlug } };
+  }
+  if (lower.includes("icims.com")) {
+    return { provider: "icims", config: { boardUrl: lower } };
+  }
+  if (lower.includes("taleo.net")) {
+    return { provider: "taleo", config: { boardUrl: lower } };
+  }
   if (lower.includes("lever.co")) {
     const parts = lower.split("lever.co/")[1]?.split("/") ?? [];
     const companySlug = parts[0] === "v0" ? "" : parts[0] ?? "";

@@ -120,3 +120,19 @@ export function resolveCleanWorkMode(locationRaw?: string | null, workMode?: str
   if (loc.includes("remote") && mode.toLowerCase() === "hybrid") return "Remote";
   return mode;
 }
+
+export function repairSplitTitleAndLocation(titleRaw?: string | null, locationRaw?: string | null): { title: string; location: string } {
+  const title = String(titleRaw || "").trim();
+  const location = String(locationRaw || "").trim();
+  // Detect titles cut off mid-phrase (ending with &, -, or ,) where the rest leaked into location
+  if (/[&\-,]\s*$/.test(title) && location) {
+    const m = location.match(/^(.*)\s+([A-Z][a-zA-Z.]+(?:\s+[A-Z][a-zA-Z.]+){0,2},\s*[A-Z]{2})$/);
+    if (m && m[1].trim()) {
+      return {
+        title: `${title} ${m[1].trim()}`.replace(/\s+/g, " "),
+        location: m[2].trim(),
+      };
+    }
+  }
+  return { title, location };
+}
