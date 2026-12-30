@@ -1,4 +1,5 @@
-import { isAggregatorListing, detectNonUSCountry, inferWorkMode, extractLeverSalary, canonicalAuth, sanitizeTitle } from "../lib/universalJobGuards.mjs";
+import { isAggregatorListing, detectNonUSCountry, inferWorkMode, extractLeverSalary, canonicalAuth, sanitizeTitle, isRoundupTitle } from "../lib/universalJobGuards.mjs";
+// Guard hook: isRoundupTitle available for quarantine audit
 
 const CURRENCY_SYM = { USD: "$", GBP: "£", EUR: "€", CAD: "CA$", AUD: "A$", INR: "₹", SGD: "S$" };
 function fmtComp(n, cur = "USD") {
