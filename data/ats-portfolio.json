@@ -1144,5 +1144,11 @@
     "board_slug": "national",
     "ats_provider": "greenhouse",
     "discovered_at": "2026-12-29T18:42:01.596Z"
+  },
+  {
+    "company_name": "KAYAK",
+    "board_slug": "kayak",
+    "ats_provider": "ashby",
+    "discovered_at": "2026-12-30T18:22:05.603Z"
   }
 ]
