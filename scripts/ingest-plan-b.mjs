@@ -660,20 +660,48 @@ async function main() {
       };
     });
 
+  // Dedupe in-memory by (lower(company), lower(req_id)) to avoid unique-index 409 rollbacks
+  const seenReqKeys = new Set();
+  const dedupedToInsert = [];
+  for (const row of toInsert) {
+    const comp = String(row.company || "").trim().toLowerCase();
+    const req = String(row.req_id || "").trim().toLowerCase();
+    const key = req ? `${comp}::${req}` : "";
+    if (key && seenReqKeys.has(key)) continue;
+    if (key) seenReqKeys.add(key);
+    dedupedToInsert.push(row);
+  }
+
   let insertedCount = 0;
-  if (toInsert.length > 0) {
+  const CHUNK_SIZE = 50;
+  for (let i = 0; i < dedupedToInsert.length; i += CHUNK_SIZE) {
+    const chunk = dedupedToInsert.slice(i, i + CHUNK_SIZE);
     try {
       const insRes = await fetchWithTimeout(
-        `${sbUrl}/rest/v1/verified_jobs?on_conflict=url`,
+        `${sbUrl}/rest/v1/verified_jobs`,
         {
           method: "POST",
           headers: { ...restHeaders, Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify(toInsert),
+          body: JSON.stringify(chunk),
         },
         15000
       );
       if (insRes.ok) {
-        insertedCount = toInsert.length;
+        insertedCount += chunk.length;
+      } else if (insRes.status === 409) {
+        // Fallback row-by-row so one duplicate req_id never drops the rest of the batch
+        for (const row of chunk) {
+          const singleRes = await fetchWithTimeout(
+            `${sbUrl}/rest/v1/verified_jobs`,
+            {
+              method: "POST",
+              headers: { ...restHeaders, Prefer: "resolution=ignore-duplicates,return=minimal" },
+              body: JSON.stringify([row]),
+            },
+            8000
+          ).catch(() => null);
+          if (singleRes?.ok) insertedCount += 1;
+        }
       } else {
         const errText = await insRes.text().catch(() => "");
         warnings.push(`verified_jobs insert HTTP ${insRes.status}: ${errText.slice(0, 120)}`);
