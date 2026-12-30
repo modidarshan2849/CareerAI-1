@@ -365,7 +365,7 @@ export function ApplyTailorPanel({
           disabled={tailoring}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
         >
-          <span>{tailoring ? "Tailoring ATS Resume..." : "Tailor ATS Resume Before Applying"}</span>
+          <span>{tailoring ? "Refining with AI..." : "Refine Resume with AI"}</span>
         </button>
 
         {applyUrl && (
@@ -379,15 +379,7 @@ export function ApplyTailorPanel({
           </a>
         )}
 
-        {tailoredResume && (
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
-          >
-            <span>View Tailored Resume Modal</span>
-          </button>
-        )}
+        
       </div>
 
       {errorMsg && (
@@ -396,9 +388,8 @@ export function ApplyTailorPanel({
         </div>
       )}
 
-      {modalOpen && tailoredResume && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+      {false && modalOpen && tailoredResume && (
+        <div className="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-label="Tailored ATS Resume Preview"
