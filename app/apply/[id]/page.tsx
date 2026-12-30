@@ -129,17 +129,22 @@ async function revalidateClosedJobUrl(
       }
       return false;
     }
-    const html = (await res.text()).slice(0, 100000);
+    const rawHtml = (await res.text()).slice(0, 100000);
+    const visibleText = rawHtml
+      .replace(/<script[sS]*?</script>/gi, " ")
+      .replace(/<style[sS]*?</style>/gi, " ")
+      .replace(/<[^>]+>/g, " ");
     if (
       /no longer accepting applications|not currently accepting applications|no longer available|position has been filled|job is closed|requisition is closed|this role is no longer open|this job has expired|posting has expired|page not found|404 not found|sorry, this job|we couldn't find that job|job opening is no longer active/i.test(
-        html
+        visibleText
       )
     ) {
       return false;
     }
     return true;
   } catch {
-    return false;
+    // Do not mark live ATS jobs expired on transient fetch timeouts or network errors
+    return true;
   }
 }
 
