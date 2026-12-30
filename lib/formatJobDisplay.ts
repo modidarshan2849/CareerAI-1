@@ -1,8 +1,9 @@
 const UPPER_TOKENS = new Set([
   "AI", "ML", "BI", "SQL", "AWS", "GCP", "API", "ETL", "SRE", "QA", "UI", "UX",
   "IT", "HR", "PR", "VP", "SVP", "EVP", "CFO", "CTO", "CEO", "COO", "CISO",
-  "PFG", "S&P", "US", "UK", "EU", "DC", "NYC", "II", "III", "IV", "RN", "LPN",
+  "PFG", "S&P", "US", "USA", "UK", "EU", "DC", "NYC", "II", "III", "IV", "RN", "LPN",
   "CPA", "CFA", "PMP", "B2B", "B2C", "SAAS", "SOC", "HIPAA", "ITAR", "H1B",
+  "FP&A", "GTM", "WMS", "SEC", "RCSA", "ADP", "COGS", "ESOP",
 ]);
 
 const LOWER_WORDS = new Set([
@@ -19,6 +20,7 @@ const COMPANY_ALIASES: Record<string, string> = {
   "databricks": "Databricks",
   "capital one": "Capital One",
   "openai": "OpenAI",
+  "ashby uk": "Ashby",
 };
 
 function formatToken(token: string, isFirst: boolean, isLast: boolean): string {
@@ -38,7 +40,10 @@ function formatToken(token: string, isFirst: boolean, isLast: boolean): string {
   }
 
   if (core.includes("-")) {
-    const parts = core.split("-").map((part, i) => formatToken(part, isFirst && i === 0, isLast && i === core.split("-").length - 1));
+    const dashParts = core.split("-");
+    const parts = dashParts.map((part, i) =>
+      formatToken(part, isFirst && i === 0, isLast && i === dashParts.length - 1),
+    );
     return `${prefix}${parts.join("-")}${suffix}`;
   }
 
@@ -55,8 +60,24 @@ function formatToken(token: string, isFirst: boolean, isLast: boolean): string {
   return `${prefix}${normalized}${suffix}`;
 }
 
+export function formatInitials(raw?: string | null): string {
+  const cleaned = String(raw || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[^A-Za-z0-9 ]+/g, " ")
+    .trim();
+  if (!cleaned) return "CA";
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
+}
+
 export function formatJobTitle(raw?: string | null): string {
-  const cleaned = String(raw || "").replace(/\s+/g, " ").trim();
+  const cleaned = String(raw || "")
+    .replace(/\s+/g, " ")
+    .replace(/\.\.\.\s*$/g, "")
+    .replace(/^\(usa\)\s*/i, "")
+    .replace(/\s+at\s+[A-Z][A-Za-z0-9&.'\- ]+(?:\s+United States)?$/i, "")
+    .trim();
   if (!cleaned) return "Untitled Role";
 
   const words = cleaned.split(" ");
