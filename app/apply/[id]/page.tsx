@@ -131,8 +131,8 @@ async function revalidateClosedJobUrl(
     }
     const rawHtml = (await res.text()).slice(0, 100000);
     const visibleText = rawHtml
-      .replace(/<script[sS]*?</script>/gi, " ")
-      .replace(/<style[sS]*?</style>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
       .replace(/<[^>]+>/g, " ");
     if (
       /no longer accepting applications|not currently accepting applications|no longer available|position has been filled|job is closed|requisition is closed|this role is no longer open|this job has expired|posting has expired|page not found|404 not found|sorry, this job|we couldn't find that job|job opening is no longer active/i.test(
