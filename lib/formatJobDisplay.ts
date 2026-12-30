@@ -102,3 +102,21 @@ export function formatEmployerName(raw?: string | null): string {
 
   return titleCased.toUpperCase();
 }
+
+export function formatJobLocation(raw?: string | null): string {
+  const cleaned = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "United States";
+  return cleaned
+    .replace(/,\s*us\b/gi, ", US")
+    .replace(/,\s*usa\b/gi, ", USA")
+    .replace(/\s+-\s+us\b/gi, " - US");
+}
+
+export function resolveCleanWorkMode(locationRaw?: string | null, workMode?: string | null): string {
+  const loc = String(locationRaw || "").toLowerCase();
+  const mode = String(workMode || "").trim();
+  if (!mode) return "";
+  if (loc.includes("onsite") || loc.includes("on-site")) return "On-site";
+  if (loc.includes("remote") && mode.toLowerCase() === "hybrid") return "Remote";
+  return mode;
+}

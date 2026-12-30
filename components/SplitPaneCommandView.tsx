@@ -21,7 +21,7 @@ function formatJobSalaryRaw(raw: any, job: any): string {
 }
 
 import React, { useMemo, useState } from "react";
-import { formatEmployerName, formatJobTitle } from "@/lib/formatJobDisplay";
+import { formatEmployerName, formatJobTitle, formatJobLocation, resolveCleanWorkMode } from "@/lib/formatJobDisplay";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormattedJobDescription } from "./FormattedJobDescription";
@@ -563,7 +563,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                     <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4338CA]">{formatEmployerName(currentDetail.job.company)}</span>
                     {currentDetail.fit.isFortune500 && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">Fortune 500</span>}
                     {effectiveClosed && <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">Expired</span>}
-                    <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
+                    <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveCleanWorkMode(currentDetail.job.location, resolveWorkMode(currentDetail.job))}</span>
                     <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveJobType(currentDetail.job) === "Not Specified" ? (/intern/i.test(currentDetail.job.title || "") ? "Internship" : /contract/i.test(currentDetail.job.title || "") ? "Contract" : "Full-time") : resolveJobType(currentDetail.job)}</span>
                     {isCitizenOrRestricted && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{effectiveSponsorship}</span>}
                     {formatReqBadge(currentDetail.job.req_id) && <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] text-slate-600">{formatReqBadge(currentDetail.job.req_id)}</span>}
@@ -675,7 +675,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
       </div>
       {items.length > 0 && (
         <div className="mt-6 pt-5 border-t border-slate-200">
-          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Most Popular &middot; Trending</div>
+          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Trending Now</div>
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {popularSpotlight.map((spot) => {
             const views = viewCountsById[spot.job.id] ?? Number(spot.job.view_count || 0);
