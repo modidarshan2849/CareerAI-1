@@ -63,7 +63,7 @@ export default async function SearchPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 font-mono text-xs font-bold text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B132B] font-mono text-xs font-bold text-white"
             >
               CA
             </Link>
@@ -78,7 +78,7 @@ export default async function SearchPage() {
           <div className="flex items-center gap-2.5 text-xs font-semibold">
             <Link
               href="/dashboard"
-              className="rounded-lg bg-indigo-600 px-3.5 py-2 text-white transition hover:bg-indigo-700"
+              className="rounded-lg bg-[#4338CA] px-3.5 py-2 text-white transition hover:bg-[#3730A3]"
             >
               Split-Pane Hub →
             </Link>

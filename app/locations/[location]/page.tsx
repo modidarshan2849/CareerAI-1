@@ -75,7 +75,7 @@ export default async function LocationHubPage({ params }: { params: Promise<{ lo
         <span className="text-slate-800">{label}</span>
       </nav>
 
-      <header className="rounded-2xl border border-slate-800 bg-slate-950 p-6 sm:p-7 text-white shadow-sm space-y-3">
+      <header className="rounded-2xl border border-slate-800 bg-[#0B132B] p-6 sm:p-7 text-white shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-extrabold sm:text-3xl">Verified {label} Jobs</h1>
           <span className="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-1 text-xs font-bold text-emerald-300">

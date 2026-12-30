@@ -430,8 +430,8 @@ export default async function ApplyPreCheckPage({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#0B132B] text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B132B] text-white shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-3.5">
           <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
@@ -455,7 +455,7 @@ export default async function ApplyPreCheckPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-8 space-y-6">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {isExpired && (
           <section className="rounded-2xl border border-amber-300 bg-amber-50/95 p-5 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

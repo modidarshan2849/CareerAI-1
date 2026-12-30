@@ -2660,11 +2660,11 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 font-sans">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans">
       <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0F172A] text-white">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3">
           <div className="flex items-center gap-3">
-            <a href="/" className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-bold text-white shadow-sm hover:bg-indigo-500">
+            <a href="/" className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4338CA] font-mono text-xs font-bold text-white shadow-sm hover:bg-indigo-500">
               CA
             </a>
             <div>
@@ -2750,7 +2750,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               type="button"
               disabled={syncingLive}
               onClick={() => runLiveSync(false)}
-              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-500 disabled:opacity-60"
+              className="rounded-lg bg-[#4338CA] px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-500 disabled:opacity-60"
             >
               {syncingLive ? "Syncing..." : "Sync"}
             </button>
@@ -2769,7 +2769,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   onClick={() => setScopeToTargetTitles((prev) => !prev)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     scopeToTargetTitles
-                      ? "bg-indigo-600 text-white hover:bg-indigo-500"
+                      ? "bg-[#4338CA] text-white hover:bg-indigo-500"
                       : "bg-slate-800 text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700"
                   }`}
                   title="Toggle between profile-matched roles and all loaded open jobs"
@@ -2803,14 +2803,14 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       {/* POP-UP MODAL FOR PER-JOB ATS RESUME */}
       {resumeModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-50 bg-[#0B132B]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
           onClick={() => setResumeModalOpen(false)}
         >
           <div
             className="bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-x-clip"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-slate-950 text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="bg-[#0B132B] text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div>
                 <div className="flex items-center gap-2.5">
                   <span className="text-sm font-extrabold tracking-tight">ATS Resume</span>
@@ -2837,7 +2837,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 <button
                   type="button"
                   onClick={exportPdf}
-                  className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#4338CA] hover:bg-[#3730A3] text-white text-xs font-semibold"
                 >
                   Export PDF
                 </button>
@@ -2901,9 +2901,9 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               </div>
 
               <article className="lg:col-span-8 bg-white rounded-xl border border-slate-300 p-8 shadow-sm space-y-4">
-                <div className="border-b-2 border-indigo-600 pb-3">
+                <div className="border-b-2 border-[#4338CA] pb-3">
                   <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 tracking-tight">{candidateName}</h2>
-                  <div className="text-xs font-bold text-indigo-700 mt-0.5">{candidateHeadline}</div>
+                  <div className="text-xs font-bold text-[#4338CA] mt-0.5">{candidateHeadline}</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">{candidateContact}</div>
                 </div>
 
@@ -2939,7 +2939,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                     <div key={rIdx} className="space-y-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <div className="text-xs font-bold text-slate-900">{role.title}</div>
-                        <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                        <span className="text-[11px] font-semibold text-[#4338CA] bg-indigo-50 px-2 py-0.5 rounded">
                           {role.period}
                         </span>
                       </div>
@@ -2985,7 +2985,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
         <GoogleAdBanner />
       <div data-frozen-kpi-strip="true" className="lg:sticky lg:top-[57px] lg:z-30 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 shadow-sm p-2 sm:p-2.5">
         {/* Compact Template 1 Telemetry Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => {
@@ -3001,14 +3001,14 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Matching Roles</span>
-              <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-semibold text-[#4338CA] bg-indigo-50 px-2 py-0.5 rounded-full">
                 {kpis.total} Total
               </span>
             </div>
             <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 mt-1">{kpis.total}</div>
             <div className="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-x-clip">
               <div
-                className="h-full bg-indigo-600 rounded-full"
+                className="h-full bg-[#4338CA] rounded-full"
                 style={{ width: `${roleScopedJobs.length ? Math.round((kpis.total / roleScopedJobs.length) * 100) : 0}%` }}
               />
             </div>
@@ -3227,7 +3227,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
               {/* Suggested Titles From Master Profile */}
               {suggestedTitlesFromProfile.length > 0 && (
                 <div className="pt-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 block mb-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#4338CA] block mb-1.5">
                     Suggested Titles From Your Master Profile:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -3312,7 +3312,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                           localStorage.setItem("careerai_industry", "ALL");
                         } catch {}
                       }}
-                      className="text-[11px] font-bold text-indigo-600 hover:underline"
+                      className="text-[11px] font-bold text-[#4338CA] hover:underline"
                     >
                       Clear ({selectedIndustries.length})
                     </button>
@@ -3358,7 +3358,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                                 return next;
                               });
                             }}
-                            className="rounded border-slate-400 text-indigo-600"
+                            className="rounded border-slate-400 text-[#4338CA]"
                           />
                           <span className="truncate">{opt.shortLabel}</span>
                         </label>
@@ -3434,7 +3434,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   onClick={() => setHideGreenCard((prev) => !prev)}
                   className={
                     hideGreenCard
-                      ? "text-left rounded-xl bg-indigo-600 px-3 py-2 sm:px-3.5 sm:py-2.5 font-bold text-white"
+                      ? "text-left rounded-xl bg-[#4338CA] px-3 py-2 sm:px-3.5 sm:py-2.5 font-bold text-white"
                       : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
                   }
                 >
@@ -3445,7 +3445,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   onClick={() => setHideMandatoryMasters((prev) => !prev)}
                   className={
                     hideMandatoryMasters
-                      ? "text-left rounded-xl bg-indigo-600 px-3 py-2 sm:px-3.5 sm:py-2.5 font-bold text-white"
+                      ? "text-left rounded-xl bg-[#4338CA] px-3 py-2 sm:px-3.5 sm:py-2.5 font-bold text-white"
                       : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700 hover:bg-slate-100"
                   }
                 >
@@ -3460,7 +3460,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 onClick={() => {
                   if (validateAndSavePreferences()) setTopView("ROLE_COMMAND");
                 }}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                className="px-4 py-2 rounded-lg bg-[#4338CA] text-white text-xs font-semibold hover:bg-[#3730A3]"
               >
                 Save &amp; Update Requisition Hub →
               </button>
@@ -3505,7 +3505,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 <button
                   type="button"
                   onClick={applyLinkedOrIndeedProfile}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shrink-0"
+                  className="px-4 py-2 rounded-lg bg-[#4338CA] hover:bg-[#3730A3] text-white font-semibold shrink-0"
                 >
                   Sync From Profile Link
                 </button>
@@ -3585,7 +3585,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 <button
                   type="button"
                   onClick={() => setSidebarIndustryOpen((prev) => !prev)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white flex items-center gap-2 hover:border-indigo-400 transition"
+                  className="rounded-lg border border-slate-700 bg-[#0B132B] px-3 py-1.5 text-xs font-semibold text-white flex items-center gap-2 hover:border-indigo-400 transition"
                 >
                   <span>
                     {selectedIndustries.length === 0
@@ -3613,7 +3613,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   </button>
                 )}
                 {sidebarIndustryOpen && (
-                  <div className="absolute left-0 top-full z-30 mt-1.5 w-72 max-w-[calc(100vw-2rem)] max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-2 space-y-1 shadow-2xl">
+                  <div className="absolute left-0 top-full z-30 mt-1.5 w-72 max-w-[calc(100vw-2rem)] max-h-64 overflow-y-auto rounded-xl border border-slate-700 bg-[#0B132B] p-2 space-y-1 shadow-2xl">
                     {INDUSTRY_OPTIONS.filter((o) => o.id !== "ALL").map((opt) => {
                       const typedId = opt.id as Exclude<IndustryId, "ALL">;
                       const checked = selectedIndustries.includes(typedId);
@@ -3638,7 +3638,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                                 return next;
                               });
                             }}
-                            className="rounded border-slate-600 text-indigo-600"
+                            className="rounded border-slate-600 text-[#4338CA]"
                           />
                           <span className="truncate">{opt.shortLabel}</span>
                         </label>
@@ -3665,7 +3665,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   type="button"
                   onClick={() => runLiveSync(false)}
                   disabled={syncingLive}
-                  className="whitespace-nowrap rounded-lg border border-indigo-500/40 bg-indigo-600/20 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30 disabled:opacity-50"
+                  className="whitespace-nowrap rounded-lg border border-indigo-500/40 bg-[#4338CA]/20 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-[#4338CA]/30 disabled:opacity-50"
                 >
                   {syncingLive ? "Syncing..." : "Sync Jobs"}
                 </button>

@@ -60,7 +60,7 @@ export default async function CompaniesDirectoryPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-bold text-slate-900 truncate">{c.name}</h2>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 shrink-0">
+              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-[#4338CA] shrink-0">
                 {c.count} {c.count === 1 ? "role" : "roles"}
               </span>
             </div>

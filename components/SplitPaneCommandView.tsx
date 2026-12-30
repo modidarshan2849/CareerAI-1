@@ -353,7 +353,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 minScore > 0,
               ].filter(Boolean).length;
               return activeCount > 0 ? (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 font-mono text-[10px] font-bold text-white">
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#4338CA] px-1 font-mono text-[10px] font-bold text-white">
                   {activeCount}
                 </span>
               ) : null;
@@ -389,7 +389,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           <aside className="lg:col-span-3 min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
-              <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-indigo-600 hover:underline">Reset All</button>
+              <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-[#4338CA] hover:underline">Reset All</button>
             </div>
 
             <div className="space-y-2 text-xs">
@@ -501,13 +501,13 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
         <div className={(sidebarOpen ? "lg:col-span-4" : "lg:col-span-5") + " min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs max-lg:overflow-hidden"}>
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
             <span className="font-semibold text-slate-700">Showing <span className="font-mono font-bold text-slate-900">{visibleItems.length}</span> of <span className="font-mono font-bold text-slate-900">{sortedItems.length.toLocaleString()}</span></span>
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-600">Verified Queue</span>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#4338CA]">Verified Queue</span>
           </div>
 
           {totalFilteredCount === 0 ? (
             <div className="p-10 text-center space-y-3">
               <div className="text-sm font-bold text-slate-900">No roles match these filters</div>
-              <button type="button" onClick={onResetFilters} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white">Reset Filters</button>
+              <button type="button" onClick={onResetFilters} className="rounded-lg bg-[#4338CA] px-4 py-2 text-xs font-bold text-white">Reset Filters</button>
             </div>
           ) : (
             <div className="divide-y divide-slate-200 bg-white">
@@ -537,7 +537,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                           {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString()} views</span>}
                         </div>
                       </div>
-                      <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-indigo-700"}>{fit.score}%</span>
+                      <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-[#4338CA]"}>{fit.score}%</span>
                     </div>
                   </button>
                 );
@@ -547,7 +547,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
           {remainingCount > 0 && (
             <div className="border-t border-slate-200 bg-slate-50 p-3">
-              <button type="button" onClick={onLoadMore} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-700 transition">
+              <button type="button" onClick={onLoadMore} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-[#4338CA] transition">
                 Load More Roles ({Math.min(50, remainingCount)} next &middot; {remainingCount.toLocaleString()} remaining)
               </button>
             </div>
@@ -560,7 +560,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="flex flex-col gap-4 border-b border-slate-200 pb-5">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-indigo-700">{formatEmployerName(currentDetail.job.company)}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4338CA]">{formatEmployerName(currentDetail.job.company)}</span>
                     {currentDetail.fit.isFortune500 && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">Fortune 500</span>}
                     {effectiveClosed && <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">Expired</span>}
                     <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
@@ -582,7 +582,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                       <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
                         Expired Role &middot; View Alternatives &rarr;
                       </Link>
-                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">
+                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-[#4338CA] hover:bg-indigo-100 transition">
                         Tailor ATS Resume
                       </button>
                       <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"}>
@@ -591,10 +591,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                     </>
                   ) : (
                     <>
-                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition">
+                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-[#4338CA] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#3730A3] transition">
                         Apply Now &rarr;
                       </Link>
-                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">Tailor ATS Resume</button>
+                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-[#4338CA] hover:bg-indigo-100 transition">Tailor ATS Resume</button>
                       <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"}>
                         {appliedMap[currentDetail.job.id] ? "Applied" : "Mark Applied"}
                       </button>
@@ -617,7 +617,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                         onClick={() => onSelectJob(r)}
                         className="text-left rounded-lg border border-amber-200/80 bg-white p-2.5 hover:border-indigo-400 transition"
                       >
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-indigo-700 truncate">{formatEmployerName(r.job.company)}</div>
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4338CA] truncate">{formatEmployerName(r.job.company)}</div>
                         <div className="text-[13px] font-semibold text-slate-900 truncate">{formatJobTitle(r.job.title)}</div>
                         <div className="text-[11px] text-slate-500 truncate">{r.job.location || "United States"}</div>
                       </button>
@@ -635,7 +635,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
                   <span>Full Requisition Description</span>
-                  {isHydratingNow && <span className="text-[11px] font-semibold text-indigo-600 normal-case animate-pulse">Fetching live ATS description...</span>}
+                  {isHydratingNow && <span className="text-[11px] font-semibold text-[#4338CA] normal-case animate-pulse">Fetching live ATS description...</span>}
                 </div>
                 {resolvedDescription.length > 40 ? (
                   <FormattedJobDescription text={resolvedDescription} />
@@ -643,7 +643,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <FormattedJobDescription text={currentDetail.fit.formattedBlocks.join("\n\n")} />
                 ) : (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
-                    Verified open requisition for <strong className="text-slate-900">{formatJobTitle(currentDetail.job.title)}</strong> at <strong className="uppercase text-slate-900">{formatEmployerName(currentDetail.job.company)}</strong> ({(currentDetail.job.location || "United States").toLowerCase() === resolveWorkMode(currentDetail.job).toLowerCase() ? resolveWorkMode(currentDetail.job) : `${currentDetail.job.location || "United States"} · ${resolveWorkMode(currentDetail.job)}`}). Use <strong className="text-indigo-700">Tailor ATS Resume</strong> to align your background or click <strong className="text-indigo-700">Apply Now &rarr;</strong> to open the full posting and apply.
+                    Verified open requisition for <strong className="text-slate-900">{formatJobTitle(currentDetail.job.title)}</strong> at <strong className="uppercase text-slate-900">{formatEmployerName(currentDetail.job.company)}</strong> ({(currentDetail.job.location || "United States").toLowerCase() === resolveWorkMode(currentDetail.job).toLowerCase() ? resolveWorkMode(currentDetail.job) : `${currentDetail.job.location || "United States"} · ${resolveWorkMode(currentDetail.job)}`}). Use <strong className="text-[#4338CA]">Tailor ATS Resume</strong> to align your background or click <strong className="text-[#4338CA]">Apply Now &rarr;</strong> to open the full posting and apply.
                   </div>
                 )}
               </div>
@@ -652,7 +652,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 <div className="border-t border-slate-200 pt-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Jobs You May Also Be Interested In</h3>
-                    <span className="text-[11px] font-semibold text-indigo-600">Similar Roles</span>
+                    <span className="text-[11px] font-semibold text-[#4338CA]">Similar Roles</span>
                   </div>
                   <div className="space-y-2">
                     {similarJobs.map((sim) => (
@@ -661,7 +661,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                           <div className="text-[13px] font-semibold text-slate-900 truncate">{formatJobTitle(sim.job.title)}</div>
                           <div className="text-[11px] text-slate-500 truncate">{formatEmployerName(sim.job.company)} &middot; {formatJobSalary(hydratedById[sim.job.id]?.salary_range || sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
                         </button>
-                        <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(sim.job.id), sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
+                        <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(sim.job.id), sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-[#4338CA] hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
                       </div>
                     ))}
                   </div>
@@ -695,7 +695,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             return (
               <button key={"new-" + spot.job.id} type="button" onClick={() => { onSelectJob(spot); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
                 <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-indigo-700 ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[#4338CA] ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
                 <div className="mt-2 text-[15px] font-semibold tracking-tight text-slate-900 truncate">{formatJobTitle(spot.job.title)}</div>
@@ -722,7 +722,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <div className="space-y-1.5 border-b border-slate-200 pb-4">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-indigo-700">{formatEmployerName(currentDetail.job.company)}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4338CA]">{formatEmployerName(currentDetail.job.company)}</span>
                 {currentDetail.fit.isFortune500 && <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">F500</span>}
                 <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
               </div>
@@ -761,7 +761,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)}
-              className="flex-1 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
+              className="flex-1 inline-flex items-center justify-center rounded-xl bg-[#4338CA] px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#3730A3]"
             >
               Apply Now &rarr;
             </Link>
@@ -771,7 +771,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 setMobileDetailOpen(false);
                 onOpenResumeModal();
               }}
-              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-3 text-xs font-bold text-indigo-700"
+              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-3 text-xs font-bold text-[#4338CA]"
             >
               Tailor
             </button>

@@ -28,7 +28,7 @@ export default function RolesIndexPage() {
                   <Link
                     key={r.slug}
                     href={`/roles/${r.slug}`}
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-indigo-400 hover:text-indigo-700"
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-indigo-400 hover:text-[#4338CA]"
                   >
                     {r.label} &rarr;
                   </Link>
