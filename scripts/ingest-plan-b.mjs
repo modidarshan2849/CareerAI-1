@@ -327,7 +327,7 @@ async function main() {
           laneCounts.lane1_ats += 1;
         }
       } else if (board.ats === "lever") {
-        for (const j of (Array.isArray(payload) ? payload : []).slice(0, 50)) {
+        for (const j of (Array.isArray(payload) ? payload : []).slice(0, 500)) {
           const loc = String(j?.categories?.location || location).trim();
           if (!j?.hostedUrl || !j?.text || !isUsOrRemoteLocation(loc)) continue;
           candidates.push({
@@ -380,7 +380,7 @@ async function main() {
       }
       boardsScanned += 1;
       const data = await res.json();
-      for (const j of (data?.content || []).slice(0, 20)) {
+      for (const j of (data?.content || []).slice(0, 100)) {
         const locObj = j?.location || {};
         const loc = [locObj.city, locObj.region, locObj.country].filter(Boolean).join(", ") || location;
         if (!j?.id || !j?.name || !isUsOrRemoteLocation(loc)) continue;
@@ -431,7 +431,7 @@ async function main() {
       }
       boardsScanned += 1;
       const data = await res.json();
-      for (const j of (data?.jobPostings || []).slice(0, 12)) {
+      for (const j of (data?.jobPostings || []).slice(0, 100)) {
         const loc = String(j?.locationsText || location).trim();
         if (!j?.externalPath || !j?.title || !isUsOrRemoteLocation(loc)) continue;
         let wdDesc = "";
@@ -619,7 +619,7 @@ async function main() {
 
   const toInsert = uniqueList
     .filter((c) => !existingUrls.has(c.url))
-    .slice(0, 250)
+    .slice(0, 2500)
     .map((c, idx) => {
       const isRemote = /remote/i.test(c.location);
       const isVaDmv = /virginia|va|mclean|arlington|reston|richmond|dc|washington|maryland|md/i.test(c.location);
