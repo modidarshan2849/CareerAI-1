@@ -149,7 +149,7 @@ function cleanText(html) {
     .replace(/\n[ \t]+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
-    .slice(0, 4000);
+    .slice(0, 12000);
 }
 
 function isExpiredOrJunkJob(title, company, description, url) {
@@ -302,7 +302,7 @@ async function main() {
             location: loc,
             url: String(j.absolute_url).trim(),
             salaryRange: null,
-            description: cleanText(j.content).slice(0, 4000),
+            description: cleanText(j.content).slice(0, 12000),
             source: "Greenhouse Direct",
           });
           laneCounts.lane1_ats += 1;
@@ -321,7 +321,7 @@ async function main() {
             location: loc,
             url: String(applyUrl).trim(),
             salaryRange: compSummary ? String(compSummary).slice(0, 80) : null,
-            description: cleanText(j.descriptionPlain || j.descriptionHtml).slice(0, 4000),
+            description: cleanText(j.descriptionPlain || j.descriptionHtml).slice(0, 12000),
             source: "Ashby Direct",
           });
           laneCounts.lane1_ats += 1;
@@ -337,7 +337,7 @@ async function main() {
             location: loc,
             url: String(j.hostedUrl).trim(),
             salaryRange: null,
-            description: cleanText(j.descriptionPlain || j.description).slice(0, 4000),
+            description: cleanText(j.descriptionPlain || j.description).slice(0, 12000),
             source: "Lever Direct",
           });
           laneCounts.lane1_ats += 1;
@@ -353,7 +353,7 @@ async function main() {
             location: loc,
             url: String(j.url).trim(),
             salaryRange: null,
-            description: cleanText(j.description).slice(0, 4000),
+            description: cleanText(j.description).slice(0, 12000),
             source: "Workable Direct",
           });
           laneCounts.lane1_ats += 1;
@@ -403,7 +403,7 @@ async function main() {
           location: loc,
           url: jobUrl,
           salaryRange: null,
-          description: cleanText(fullDesc || `${j.name} at ${sr.company} (${loc})`).slice(0, 4000),
+          description: cleanText(fullDesc || `${j.name} at ${sr.company} (${loc})`).slice(0, 12000),
           source: "SmartRecruiters Direct",
         });
         laneCounts.lane2_enterprise += 1;
@@ -450,7 +450,7 @@ async function main() {
           location: loc,
           url: jobUrl,
           salaryRange: null,
-          description: cleanText(wdDesc || `${j.title} - ${wd.company} - ${loc}`).slice(0, 4000),
+          description: cleanText(wdDesc || `${j.title} - ${wd.company} - ${loc}`).slice(0, 12000),
           source: "Workday CXS",
         });
         laneCounts.lane2_enterprise += 1;
@@ -483,7 +483,7 @@ async function main() {
           location: loc,
           url: String(landing).trim(),
           salaryRange: null,
-          description: cleanText(j.contents).slice(0, 4000),
+          description: cleanText(j.contents).slice(0, 12000),
           source: "The Muse Feed",
         });
         laneCounts.lane3_open_feeds += 1;
@@ -513,7 +513,7 @@ async function main() {
           location: loc,
           url: String(applyUrl).trim(),
           salaryRange: sal,
-          description: cleanText(j.description || j.excerpt).slice(0, 4000),
+          description: cleanText(j.description || j.excerpt).slice(0, 12000),
           source: "Himalayas Feed",
         });
         laneCounts.lane3_open_feeds += 1;
@@ -567,7 +567,7 @@ async function main() {
               location,
               url: u,
               salaryRange: null,
-              description: cleanText(entry?.snippet).slice(0, 4000),
+              description: cleanText(entry?.snippet).slice(0, 12000),
               source: "Serper ATS Discovery",
             });
             laneCounts.lane4_serper += 1;
@@ -825,7 +825,7 @@ async function main() {
                 method: "PATCH",
                 headers: { ...restHeaders, Prefer: "return=minimal" },
                 body: JSON.stringify({
-                  description: extracted.slice(0, 4000),
+                  description: extracted.slice(0, 12000),
                   ...(sal ? { salary_range: sal } : {}),
                   sponsorship_status: sp.status,
                   sponsorship_code: sp.code,

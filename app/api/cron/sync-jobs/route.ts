@@ -315,7 +315,7 @@ export async function GET(request: Request) {
           location,
           url: landingUrl,
           source: "The Muse Discovery",
-          description: String(item?.contents || "").replace(/<[^>]+>/g, " ").slice(0, 4000),
+          description: String(item?.contents || "").replace(/<[^>]+>/g, " ").slice(0, 12000),
           is_active: true,
         });
 
