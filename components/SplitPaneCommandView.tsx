@@ -21,6 +21,7 @@ function formatJobSalaryRaw(raw: any, job: any): string {
 }
 
 import React, { useMemo, useState } from "react";
+import { formatEmployerName, formatJobTitle } from "@/lib/formatJobDisplay";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormattedJobDescription } from "./FormattedJobDescription";
@@ -523,12 +524,12 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                       <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-lg sm:rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center text-[11px] sm:text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                          <span className="font-bold text-slate-900 truncate">{job.company}</span>
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 truncate">{formatEmployerName(job.company)}</span>
                           {fit.isFortune500 && <span className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">F500</span>}
                           {isApplied && <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">Applied</span>}
                           {job.is_active === false && <span className="rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Expired</span>}
                         </div>
-                        <h3 className="mt-0.5 text-sm font-bold leading-snug text-slate-900 line-clamp-2">{job.title}</h3>
+                        <h3 className="mt-0.5 text-base font-semibold leading-snug tracking-tight text-slate-900 line-clamp-2">{formatJobTitle(job.title)}</h3>
                         <p className="mt-1 text-xs text-slate-600 truncate">{(() => { const loc = String(job.location || "United States"); const wm = String(resolveWorkMode(job) || ""); return !wm || loc.toLowerCase().includes(wm.toLowerCase()) ? loc : `${loc} · ${wm}`; })()}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                           <span className={/not disclosed|not listed/i.test(salaryText) ? "text-[11px] font-medium text-slate-400" : "font-mono font-semibold text-emerald-700"}>{salaryText}</span>
@@ -559,7 +560,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="flex flex-col gap-4 border-b border-slate-200 pb-5">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-bold text-indigo-700">{currentDetail.job.company}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-indigo-700">{formatEmployerName(currentDetail.job.company)}</span>
                     {currentDetail.fit.isFortune500 && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">Fortune 500</span>}
                     {effectiveClosed && <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">Expired</span>}
                     <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
@@ -567,7 +568,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                     {isCitizenOrRestricted && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{effectiveSponsorship}</span>}
                     {formatReqBadge(currentDetail.job.req_id) && <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">{formatReqBadge(currentDetail.job.req_id)}</span>}
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">{currentDetail.job.title}</h2>
+                  <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 leading-snug">{formatJobTitle(currentDetail.job.title)}</h2>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
                     <span>{currentDetail.job.location || "United States"}</span>
                     <span className="text-slate-300">&bull;</span>
@@ -616,8 +617,8 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                         onClick={() => onSelectJob(r)}
                         className="text-left rounded-lg border border-amber-200/80 bg-white p-2.5 hover:border-indigo-400 transition"
                       >
-                        <div className="text-[11px] font-bold text-indigo-700 truncate">{r.job.company}</div>
-                        <div className="text-xs font-bold text-slate-900 truncate">{r.job.title}</div>
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-indigo-700 truncate">{formatEmployerName(r.job.company)}</div>
+                        <div className="text-[13px] font-semibold text-slate-900 truncate">{formatJobTitle(r.job.title)}</div>
                         <div className="text-[11px] text-slate-500 truncate">{r.job.location || "United States"}</div>
                       </button>
                     ))}
@@ -642,7 +643,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <FormattedJobDescription text={currentDetail.fit.formattedBlocks.join("\n\n")} />
                 ) : (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
-                    Verified open requisition for <strong className="text-slate-900">{currentDetail.job.title}</strong> at <strong className="text-slate-900">{currentDetail.job.company}</strong> ({(currentDetail.job.location || "United States").toLowerCase() === resolveWorkMode(currentDetail.job).toLowerCase() ? resolveWorkMode(currentDetail.job) : `${currentDetail.job.location || "United States"} · ${resolveWorkMode(currentDetail.job)}`}). Use <strong className="text-indigo-700">Tailor ATS Resume</strong> to align your background or click <strong className="text-indigo-700">Apply Now &rarr;</strong> to open the full posting and apply.
+                    Verified open requisition for <strong className="text-slate-900">{formatJobTitle(currentDetail.job.title)}</strong> at <strong className="uppercase text-slate-900">{formatEmployerName(currentDetail.job.company)}</strong> ({(currentDetail.job.location || "United States").toLowerCase() === resolveWorkMode(currentDetail.job).toLowerCase() ? resolveWorkMode(currentDetail.job) : `${currentDetail.job.location || "United States"} · ${resolveWorkMode(currentDetail.job)}`}). Use <strong className="text-indigo-700">Tailor ATS Resume</strong> to align your background or click <strong className="text-indigo-700">Apply Now &rarr;</strong> to open the full posting and apply.
                   </div>
                 )}
               </div>
@@ -657,8 +658,8 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                     {similarJobs.map((sim) => (
                       <div key={"sim-" + sim.job.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 hover:border-indigo-300 transition">
                         <button type="button" onClick={() => onSelectJob(sim)} className="text-left min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-900 truncate">{sim.job.title}</div>
-                          <div className="text-[11px] text-slate-500 truncate">{sim.job.company} &middot; {formatJobSalary(hydratedById[sim.job.id]?.salary_range || sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
+                          <div className="text-[13px] font-semibold text-slate-900 truncate">{formatJobTitle(sim.job.title)}</div>
+                          <div className="text-[11px] text-slate-500 truncate">{formatEmployerName(sim.job.company)} &middot; {formatJobSalary(hydratedById[sim.job.id]?.salary_range || sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
                         </button>
                         <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(sim.job.id), sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
                       </div>
@@ -684,8 +685,8 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString() + " views" : "Trending"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
-                <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
+                <div className="mt-2 text-[15px] font-semibold tracking-tight text-slate-900 truncate">{formatJobTitle(spot.job.title)}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
           })}
@@ -697,8 +698,8 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-indigo-700 ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
-                <div className="mt-2 text-sm font-bold text-slate-900 truncate">{spot.job.title}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{spot.job.company} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
+                <div className="mt-2 text-[15px] font-semibold tracking-tight text-slate-900 truncate">{formatJobTitle(spot.job.title)}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
           })}
@@ -721,11 +722,11 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <div className="space-y-1.5 border-b border-slate-200 pb-4">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-bold text-indigo-700">{currentDetail.job.company}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-indigo-700">{formatEmployerName(currentDetail.job.company)}</span>
                 {currentDetail.fit.isFortune500 && <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">F500</span>}
                 <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
               </div>
-              <h2 className="text-lg font-bold text-slate-900 leading-snug">{currentDetail.job.title}</h2>
+              <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 leading-snug">{formatJobTitle(currentDetail.job.title)}</h2>
               <div className="text-xs text-slate-600">{currentDetail.job.location || "United States"}</div>
               <div className="font-mono text-sm font-bold text-emerald-700">{resolvedSalary}</div>
             </div>

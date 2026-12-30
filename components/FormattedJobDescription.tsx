@@ -32,7 +32,18 @@ const SECTION_HEADINGS = [
   "Company Description",
   "Additional Information",
   "EEO Statement",
-  "Equal Opportunity Employer",
+    "The Team",
+  "Responsibilities and Impact",
+  "Compensation and Benefits",
+  "Compensation & Benefits",
+  "What We Offer",
+  "Qualifications & Requirements",
+  "Key Qualifications",
+  "Preferred Skills",
+  "Why Join Us",
+  "How to Apply",
+  "Location Details",
+"Equal Opportunity Employer",
 ];
 
 function escapeRegExp(str: string): string {
@@ -40,9 +51,9 @@ function escapeRegExp(str: string): string {
 }
 
 const INLINE_HEADING_REGEX = new RegExp(
-  "(?:^|(?<=[.!?\\n])\\s+|(?<=\\s))(" +
+  "(?:^|[.!?\\n]+\\s+|(?<=\\s{2,}))(" +
     SECTION_HEADINGS.map(escapeRegExp).join("|") +
-    ")(?::|\\s+(?=[A-Z0-9$]))",
+    ")(?:\\s*\\([^)]*\\))?(?::|\\s+(?=[A-Z0-9$]))",
   "g"
 );
 
@@ -59,7 +70,7 @@ function renderTextWithLinks(text: string): React.ReactNode[] {
           href={part}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-indigo-600 underline hover:text-indigo-800 break-all"
+          className="text-[#4338CA] underline hover:text-indigo-800 break-all"
         >
           {part}
         </a>
@@ -77,11 +88,19 @@ export function FormattedJobDescription({ text }: { text?: string | null }) {
 
   const cleanedRaw = raw
     .replace(/\r\n/g, "\n")
-    .replace(/\u00a0/g, " ")
-    .replace(/\s*[[\]]\s*/g, " ")
+    .replace(/\u00a0|&#xa0;|&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s*[\[\]]\s*/g, " ")
     .replace(/\s+([,;:.!?])/g, "$1")
+    // Unwrap hard ATS line breaks that occur mid-sentence (lowercase -> lowercase/word)
+    .replace(/([a-z,;])\n(?=[a-z(])/g, "$1 ")
     .replace(/\s{2,}/g, " ")
-    .replace(INLINE_HEADING_REGEX, (_match, heading: string) => `\n\n### ${heading}\n`)
+    .replace(INLINE_HEADING_REGEX, (match, heading: string) => {
+      const suffix = match.slice(match.indexOf(heading) + heading.length);
+      const parenMatch = suffix.match(/^\s*\([^)]*\)/);
+      const fullHeading = parenMatch ? `${heading}${parenMatch[0]}` : heading;
+      return `\n\n### ${fullHeading}\n`;
+    })
     .replace(/\s+[-–•▪●]\s+(?=[A-Z0-9$])/g, "\n• ")
     .replace(/\s+•\s+/g, "\n• ")
     .replace(/\n{3,}/g, "\n\n")
@@ -90,6 +109,13 @@ export function FormattedJobDescription({ text }: { text?: string | null }) {
   const lines = cleanedRaw
     .split("\n")
     .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l, idx, arr) => {
+      if (idx === arr.length - 1 && /^[A-Za-z]{1,6}$/.test(l)) {
+        return "";
+      }
+      return l;
+    })
     .filter(Boolean);
 
   const blocks: Array<{ type: "heading" | "bullets" | "paragraph"; items: string[] }> = [];
@@ -148,7 +174,7 @@ export function FormattedJobDescription({ text }: { text?: string | null }) {
           return (
             <h3
               key={idx}
-              className="pt-3 first:pt-0 text-xs font-extrabold uppercase tracking-wider text-indigo-950 border-b border-slate-200 pb-1.5"
+              className="pt-3 first:pt-0 text-xs font-extrabold uppercase tracking-wider text-[#0B132B] border-b border-slate-200 pb-1.5"
             >
               {block.items[0]}
             </h3>
@@ -156,7 +182,7 @@ export function FormattedJobDescription({ text }: { text?: string | null }) {
         }
         if (block.type === "bullets") {
           return (
-            <ul key={idx} className="list-disc pl-5 space-y-2 text-slate-700 marker:text-indigo-500">
+            <ul key={idx} className="list-disc pl-5 space-y-2 text-slate-700 marker:text-[#4338CA]">
               {block.items.map((item, bIdx) => (
                 <li key={bIdx} className="leading-relaxed">
                   {renderTextWithLinks(item)}

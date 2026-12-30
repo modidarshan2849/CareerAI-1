@@ -180,24 +180,21 @@ export async function GET(request: Request) {
         seenIds.add(r.id);
         return true;
       })
-      .slice(0, 20);
+      .slice(0, 6);
 
-    for (const item of sampleActive || []) {
-      if (!item?.id || !item?.url) continue;
+    await Promise.allSettled((sampleActive || []).map(async (item) => {
+      if (!item?.id || !item?.url) return;
       livenessCheckedCount += 1;
       const isDirect = isDirectJobLandingUrl(item.url, item.company || "", item.title || "");
       if (!isDirect) {
-        const recoveredUrl = await findDirectJobUrl({
-          company: item.company,
-          title: item.title,
-        });
+        const recoveredUrl = await findDirectJobUrl({ company: item.company, title: item.title });
         if (recoveredUrl) {
           await admin.from("verified_jobs").update({ url: recoveredUrl, last_verified_at: new Date().toISOString() }).eq("id", item.id);
-          continue;
+          return;
         }
         await admin.from("verified_jobs").update({ is_active: false }).eq("id", item.id);
         livenessExpiredCount += 1;
-        continue;
+        return;
       }
       const check = await verifyLiveJobStatus(item.url);
       if (check.status === "CLOSED") {
@@ -206,7 +203,7 @@ export async function GET(request: Request) {
       } else {
         await admin.from("verified_jobs").update({ last_verified_at: new Date().toISOString() }).eq("id", item.id);
       }
-    }
+    }));
   } catch {}
 
   // 2. Match clean active roles against Pro/Trial user alerts
@@ -364,27 +361,19 @@ export async function GET(request: Request) {
       .select("id, slug, url")
       .eq("is_active", true)
       .order("last_verified_at", { ascending: true, nullsFirst: true })
-      .limit(12);
+      .limit(6);
 
-    for (const row of oldestActive || []) {
+    await Promise.allSettled((oldestActive || []).map(async (row) => {
       staleCheckedCount += 1;
       const check = await verifyLiveJobStatus(row.url);
       if (check.status === "CLOSED") {
-        await admin
-          .from("verified_jobs")
-          .update({ is_active: false, last_verified_at: new Date().toISOString() })
-          .eq("id", row.id);
+        await admin.from("verified_jobs").update({ is_active: false, last_verified_at: new Date().toISOString() }).eq("id", row.id);
         staleExpiredCount += 1;
-        if (row.slug) {
-          expiredJobUrls.push(`${siteUrl}/jobs/${row.slug}`);
-        }
+        if (row.slug) expiredJobUrls.push(`${siteUrl}/jobs/${row.slug}`);
       } else {
-        await admin
-          .from("verified_jobs")
-          .update({ last_verified_at: new Date().toISOString() })
-          .eq("id", row.id);
+        await admin.from("verified_jobs").update({ last_verified_at: new Date().toISOString() }).eq("id", row.id);
       }
-    }
+    }));
 
     if (expiredJobUrls.length > 0) {
       await pingIndexNow(expiredJobUrls);
@@ -415,19 +404,17 @@ export async function GET(request: Request) {
       .select("id, url")
       .eq("is_active", false)
       .order("last_verified_at", { ascending: false, nullsFirst: true })
-      .limit(10);
+      .limit(6);
 
-    for (const item of inactiveSample || []) {
-      if (!item?.url || !/^https?:\/\//i.test(item.url)) continue;
+    await Promise.allSettled((inactiveSample || []).map(async (item) => {
+      if (!item?.url || !/^https?:\/\//i.test(item.url)) return;
       const check = await verifyLiveJobStatus(item.url);
       if (check.status === "OPEN") {
-        await admin
-          .from("verified_jobs")
-          .update({ is_active: true, last_verified_at: new Date().toISOString() })
-          .eq("id", item.id);
+        await admin.from("verified_jobs").update({ is_active: true, last_verified_at: new Date().toISOString() }).eq("id", item.id);
         recoveredFalseExpiredCount += 1;
       }
-    }
+    }));
+
   } catch {}
 
   // Autonomous 24-Gate Self-Repair (runs automatically on cron every ~25m or immediately if stale)
@@ -441,7 +428,10 @@ export async function GET(request: Request) {
       .gte("created_at", twentyFiveMinsAgo)
       .limit(1);
     if (!recentHeal || recentHeal.length === 0) {
-      autonomousHealSummary = await executeFullAppHeal({ triggerSource: "cron_sync_jobs" });
+      const skipFullHeal = request.headers?.get?.("x-cloudflare-cron") === "1" || process.env.SKIP_CRON_FULL_HEAL === "1";
+      autonomousHealSummary = skipFullHeal
+        ? { skipped: true, reason: "delegated_to_auto_heal_lane", triggerSource: "cron_sync_jobs" }
+        : await executeFullAppHeal({ triggerSource: "cron_sync_jobs" });
     }
   } catch {}
 

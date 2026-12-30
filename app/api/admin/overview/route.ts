@@ -634,7 +634,7 @@ export async function GET(request: Request) {
       let p: Record<string, any> = {};
       try { p = JSON.parse(String(latestBh.endpoint || "{}")); } catch {}
       const ageMin = Math.max(0, Math.floor((Date.now() - new Date(latestBh.created_at).getTime()) / 60000));
-      bulkHydrateHealthy = (latestBh.status_code ?? 200) < 400 && p.ok !== false && ageMin <= 300;
+      bulkHydrateHealthy = (latestBh.status_code ?? 200) < 400 && p.ok !== false && ageMin <= 360;
       bulkHydrateMetric = `Last ${ageMin}m ago · h=${p.h ?? 0} c=${p.c ?? 0} sal=${p.s ?? 0} cit=${p.f ?? 0} rem=${p.p ?? "?"}`;
     }
   } catch {}

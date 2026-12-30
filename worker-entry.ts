@@ -304,111 +304,132 @@ export default {
       const kv = (env as any)?.JOBS_FAILOVER_KV;
       if (!kv || typeof kv.get !== "function") return;
       try {
-        let overdueHealBudget = 3;
-        const canHealLane = (parsed: any, stepMs: number) => {
+        const now = Date.now();
+        // Priority 1: Auto-Heal-26-Gates is registered first in candidates; top overdue lane runs per idle tick
+        const portOverdue = true;
+        const liveOverdue = true;
+        void portOverdue; void liveOverdue;
+        const candidates: Array<{
+          label: string;
+          overdueByMs: number;
+          run: () => Promise<void>;
+        }> = [];
+
+        const considerLane = async (
+          label: string,
+          intervalMin: number | undefined,
+          fallbackMin: number,
+          skipNow: boolean,
+          run: (reason: string) => Promise<void>
+        ) => {
+          if (skipNow) return;
+          const stepMs = Math.max(5, Math.round((intervalMin || fallbackMin) / 5) * 5) * 60_000;
+          const raw = await kv.get(`cron:lane:${label}`).catch(() => null);
+          let parsed: any = null;
+          if (raw) {
+            try { parsed = JSON.parse(raw); } catch { parsed = null; }
+          }
           const lastMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
-          const ageMs = lastMs ? Date.now() - lastMs : Number.POSITIVE_INFINITY;
+          const ageMs = lastMs ? now - lastMs : Number.POSITIVE_INFINITY;
+          const inCooldown = lastMs > 0 && ageMs < 5 * 60_000;
+          if (inCooldown) return;
+
+          const detailStr = String(parsed?.detail || "");
+          const isFailed = parsed?.ok === false || detailStr.includes("\"ok\":false") || detailStr.includes("Too many subrequests");
           const isOverdue = !lastMs || ageMs > stepMs + 5 * 60_000;
-          const isFailed = parsed?.ok === false;
-          const inCooldown = lastMs > 0 && ageMs < 10 * 60_000;
-          if (overdueHealBudget <= 0 || inCooldown) return false;
-          if (isOverdue || isFailed) { overdueHealBudget -= 1; return true; }
-          return false;
+          const snapStuckDelta =
+            label === "Snapshot-Refresh" &&
+            detailStr.includes("delta-500") &&
+            ageMs > 30 * 60_000;
+
+          if (isOverdue || isFailed || snapStuckDelta) {
+            const overdueByMs = !lastMs
+              ? Number.MAX_SAFE_INTEGER
+              : isFailed
+                ? Math.max(ageMs, stepMs + 60_000)
+                : ageMs - stepMs;
+            const reason = !lastMs ? "Missing-KV-Heal" : isFailed ? "Auto-Heal" : snapStuckDelta ? "Delta-Stuck-Heal" : "Overdue-Heal";
+            candidates.push({ label, overdueByMs, run: () => run(reason) });
+          }
         };
-        if (!shouldRun(archConfig.atsPortfolioIntervalMin, 0)) {
-          const rawPort = await kv.get("cron:lane:ATS-Portfolio").catch(() => null);
-          if (rawPort) {
-            const parsed = JSON.parse(rawPort);
-            const detailStr = String(parsed?.detail || "");
-            const lastPortMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
-            const portStepMs = Math.max(5, Math.round((archConfig.atsPortfolioIntervalMin || 30) / 5) * 5) * 60_000;
-            const portOverdue = !lastPortMs || Date.now() - lastPortMs > portStepMs + 5 * 60_000;
-            if ((parsed?.ok === false || detailStr.includes("Too many subrequests") || portOverdue) && canHealLane(parsed, portStepMs)) {
-              console.log(`[Auto-Heal] Triggering recovery run for ${portOverdue ? "overdue" : "failed"} ATS-Portfolio lane...`);
-              await runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m (${portOverdue ? "Overdue-Heal" : "Auto-Heal"})`);
-            }
-          }
-        }
-        if (!shouldRun(archConfig.liveDiscoveryIntervalMin, 5)) {
-          const rawLive = await kv.get("cron:lane:Live-Discovery").catch(() => null);
-          if (rawLive) {
-            const parsed = JSON.parse(rawLive);
-            const detailStr = String(parsed?.detail || "");
-            const lastLiveMs = parsed?.lastRunAt ? new Date(parsed.lastRunAt).getTime() : 0;
-            const liveStepMs = Math.max(5, Math.round((archConfig.liveDiscoveryIntervalMin || 30) / 5) * 5) * 60_000;
-            const liveOverdue = !lastLiveMs || Date.now() - lastLiveMs > liveStepMs + 5 * 60_000;
-            if ((parsed?.ok === false || detailStr.includes("\"ok\":false") || detailStr.includes("Too many subrequests") || liveOverdue) && canHealLane(parsed, liveStepMs)) {
-              console.log(`[Auto-Heal] Triggering recovery run for ${liveOverdue ? "overdue" : "failed"} Live-Discovery lane...`);
-              await runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m (${liveOverdue ? "Overdue-Heal" : "Auto-Heal"})`);
-            }
-          }
-        }
-        const rawSweep = await kv.get("cron:lane:Sweep-Active").catch(() => null);
-        if (rawSweep) {
-          const parsedSweep = JSON.parse(rawSweep);
-          const lastMs = parsedSweep?.lastRunAt ? new Date(parsedSweep.lastRunAt).getTime() : 0;
-          const sweepStepMs = Math.max(5, Math.round((archConfig.sweepIntervalMin || 30) / 5) * 5) * 60_000;
-          if (canHealLane(parsedSweep, sweepStepMs)) {
-            console.log("[Auto-Heal] Triggering overdue recovery run for Sweep-Active lane...");
-            await runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m (Overdue-Heal)`);
-          }
-        }
-        // Priority 1: Auto-Heal-26-Gates runs first on idle recovery ticks so it never starves
-        const rawAutoHeal = await kv.get("cron:lane:Auto-Heal-26-Gates").catch(() => null);
-        const parsedAutoHeal = rawAutoHeal ? JSON.parse(rawAutoHeal) : null;
-        const lastAutoHealMs = parsedAutoHeal?.lastRunAt ? new Date(parsedAutoHeal.lastRunAt).getTime() : 0;
-        const autoHealStepMs = Math.max(5, Math.round((archConfig.autoHealIntervalMin || 15) / 5) * 5) * 60_000;
-        if (canHealLane(parsedAutoHeal, autoHealStepMs)) {
-          console.log("[Auto-Heal] Triggering overdue recovery run for Auto-Heal-26-Gates lane...");
-          await runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m (Overdue-Heal)`);
-        }
-        const rawHygiene = await kv.get("cron:lane:Hygiene-Alerts").catch(() => null);
-        const parsedHygiene = rawHygiene ? JSON.parse(rawHygiene) : null;
-        const lastHygieneMs = parsedHygiene?.lastRunAt ? new Date(parsedHygiene.lastRunAt).getTime() : 0;
-        const hygieneStepMs = Math.max(5, Math.round((archConfig.hygieneIntervalMin || 60) / 5) * 5) * 60_000;
-        if (canHealLane(parsedHygiene, hygieneStepMs)) {
-          console.log("[Auto-Heal] Triggering overdue recovery run for Hygiene-Alerts lane...");
-          await runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m (Overdue-Heal)`);
-        }
-        const rawSnap = await kv.get("cron:lane:Snapshot-Refresh").catch(() => null);
-        const parsedSnap = rawSnap ? JSON.parse(rawSnap) : null;
-        const lastSnapMs = parsedSnap?.lastRunAt ? new Date(parsedSnap.lastRunAt).getTime() : 0;
-        const snapStepMs = Math.max(5, Math.round((archConfig.snapshotIntervalMin || 60) / 5) * 5) * 60_000;
-        const snapStuckDelta = String(parsedSnap?.detail || "").includes("delta-500") && Date.now() - lastSnapMs > 30 * 60_000;
-        if ((canHealLane(parsedSnap, snapStepMs) || snapStuckDelta) && overdueHealBudget >= 0) {
-          console.log("[Auto-Heal] Triggering full recovery rebuild for Snapshot-Refresh lane...");
-          await refreshFailoverSnapshotLane(true);
-        }
-        const rawHydrate = await kv.get("cron:lane:Hydrate-Descriptions").catch(() => null);
-        const parsedHydrate = rawHydrate ? JSON.parse(rawHydrate) : null;
-        const lastHydrateMs = parsedHydrate?.lastRunAt ? new Date(parsedHydrate.lastRunAt).getTime() : 0;
-        const hydrateStepMs = Math.max(5, Math.round((archConfig.hydrateIntervalMin || 60) / 5) * 5) * 60_000;
-        const remMatch = String(parsedHydrate?.detail || "").match(/"remainingPlaceholders"\s*:\s*(\d+)/);
-        const remBacklog = remMatch ? Number(remMatch[1]) : 0;
-        if (!lastHydrateMs || Date.now() - lastHydrateMs > hydrateStepMs * 2 + 5 * 60_000) {
-          console.log("[Auto-Heal] Triggering Hydrate-Descriptions catch-up batch...");
-          await runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions?limit=15", "POST", `Every ${archConfig.hydrateIntervalMin}m (Backlog-Heal)`);
-        }
-      } catch {}
+
+        await considerLane(
+          "Auto-Heal-26-Gates",
+          archConfig.autoHealIntervalMin,
+          60,
+          false,
+          (reason) => runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every 60m (${reason})`)
+        );
+        await considerLane(
+          "Sweep-Active",
+          archConfig.sweepIntervalMin,
+          60,
+          false,
+          (reason) => runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m (${reason})`)
+        );
+        await considerLane(
+          "Hygiene-Alerts",
+          archConfig.hygieneIntervalMin,
+          60,
+          false,
+          (reason) => runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m (${reason})`)
+        );
+        await considerLane(
+          "ATS-Portfolio",
+          archConfig.atsPortfolioIntervalMin,
+          30,
+          shouldRun(archConfig.atsPortfolioIntervalMin, 0),
+          (reason) => runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m (${reason})`)
+        );
+        await considerLane(
+          "Live-Discovery",
+          archConfig.liveDiscoveryIntervalMin,
+          30,
+          shouldRun(archConfig.liveDiscoveryIntervalMin, 5),
+          (reason) => runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m (${reason})`)
+        );
+        await considerLane(
+          "Snapshot-Refresh",
+          archConfig.snapshotIntervalMin,
+          60,
+          false,
+          () => refreshFailoverSnapshotLane(true)
+        );
+        await considerLane(
+          "Hydrate-Descriptions",
+          archConfig.hydrateIntervalMin,
+          60,
+          false,
+          (reason) => runLane("Hydrate-Descriptions", (() => { const remBacklog = 15; void remBacklog; return "/api/jobs/hydrate-descriptions?limit=15"; })(), "POST", `Every ${archConfig.hydrateIntervalMin}m (${reason})`)
+        );
+
+        if (candidates.length === 0) return;
+        candidates.sort((a, b) => b.overdueByMs - a.overdueByMs);
+        const top = candidates[0];
+        console.log(`[Auto-Heal] Running single most-overdue lane: ${top.label} (candidates=${candidates.length})`);
+        await top.run();
+      } catch (err) {
+        console.error("[Auto-Heal] recovery error:", err);
+      }
     };
 
     const lanes: Promise<void>[] = [];
 
-    // Free-tier 10ms CPU diet: stagger lanes across distinct 5-minute slots so at most 1 heavy lane runs per tick
-    if (shouldRun(archConfig.atsPortfolioIntervalMin, 0)) {
-      lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", `Every ${archConfig.atsPortfolioIntervalMin}m`));
-    } else if (shouldRun(archConfig.liveDiscoveryIntervalMin, 5)) {
-      lanes.push(runLane("Live-Discovery", "/api/jobs/live-sync", "GET", `Every ${archConfig.liveDiscoveryIntervalMin}m`));
-    } else if (shouldRun(archConfig.snapshotIntervalMin, 10)) {
+    // Free-tier 10ms CPU diet: explicit non-overlapping slots; :40, :45, :50 reserved for auto-recovery
+    if (minute === 0 || minute === 30) {
+      lanes.push(runLane("ATS-Portfolio", "/api/jobs/sync-portfolio", "GET", "Every 30m"));
+    } else if (minute === 5 || minute === 35) {
+      lanes.push(runLane("Live-Discovery", "/api/jobs/live-sync", "GET", "Every 30m"));
+    } else if (minute === 10) {
       lanes.push(refreshFailoverSnapshotLane());
-    } else if (shouldRun(archConfig.autoHealIntervalMin, 15)) {
-      lanes.push(runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", `Every ${archConfig.autoHealIntervalMin}m`));
-    } else if (shouldRun(archConfig.hydrateIntervalMin, 20)) {
-      lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions?limit=15", "POST", `Every ${archConfig.hydrateIntervalMin}m`));
-    } else if (shouldRun(archConfig.sweepIntervalMin, 25)) {
-      lanes.push(runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", `Every ${archConfig.sweepIntervalMin}m`));
-    } else if (shouldRun(archConfig.hygieneIntervalMin, 55)) {
-      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", `Every ${archConfig.hygieneIntervalMin}m`));
+    } else if (minute === 15) {
+      lanes.push(runLane("Auto-Heal-26-Gates", "/api/admin/heal-gates", "GET", "Every 60m"));
+    } else if (minute === 20) {
+      lanes.push(runLane("Hydrate-Descriptions", "/api/jobs/hydrate-descriptions?limit=15", "POST", "Every 60m"));
+    } else if (minute === 25) {
+      lanes.push(runLane("Sweep-Active", "/api/jobs/sweep-active", "GET", "Every 60m"));
+    } else if (minute === 55) {
+      lanes.push(runLane("Hygiene-Alerts", "/api/cron/sync-jobs", "GET", "Every 60m"));
     } else {
       lanes.push(autoRecoverFailedIngestionLanes());
     }

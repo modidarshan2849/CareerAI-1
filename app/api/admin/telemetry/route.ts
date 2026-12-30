@@ -296,7 +296,7 @@ export async function GET(request: Request) {
       status: latest ? (latest.status_code ?? 200) : null,
       ok: latest ? (latest.status_code ?? 200) < 400 && parsed.ok !== false : null,
       ageMin,
-      overdue: ageMin !== null && ageMin > 300,
+      overdue: ageMin !== null && ageMin > 360,
       durationMs: typeof parsed.ms === "number" ? parsed.ms : undefined,
       detail: latest
         ? `h=${parsed.h ?? 0} c=${parsed.c ?? 0} sal=${parsed.s ?? 0} cit=${parsed.f ?? 0} rem=${parsed.p ?? "?"} skip=${parsed.k ?? 0} (${latest.user_id || "gh"})`

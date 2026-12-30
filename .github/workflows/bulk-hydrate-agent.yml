@@ -3,7 +3,7 @@ name: CareerAI Bulk ATS Hydration Agent
 on:
   schedule:
     # Runs every 4 hours at :15 UTC (offset away from Worker :10/:40 snapshot rebuilds)
-    - cron: "15 */4 * * *"
+    - cron: "15 */2 * * *"
   workflow_dispatch:
     inputs:
       dry_run:

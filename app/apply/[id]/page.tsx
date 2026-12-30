@@ -1,3 +1,4 @@
+import { formatJobTitle, formatEmployerName } from "@/lib/formatJobDisplay";
 import { resolveLocationSalary } from "@/lib/resolveLocationSalary";
 import type { Metadata } from "next";
 import { verifyLiveJobStatus } from "@/lib/jobValidator";
@@ -130,7 +131,7 @@ async function revalidateClosedJobUrl(
     }
     const html = (await res.text()).slice(0, 100000);
     if (
-      /no longer available|position has been filled|job is closed|requisition is closed|this job has expired|posting has expired|page not found|404 not found|sorry, this job|we couldn't find that job|job opening is no longer active/i.test(
+      /no longer accepting applications|not currently accepting applications|no longer available|position has been filled|job is closed|requisition is closed|this role is no longer open|this job has expired|posting has expired|page not found|404 not found|sorry, this job|we couldn't find that job|job opening is no longer active/i.test(
         html
       )
     ) {
@@ -138,9 +139,6 @@ async function revalidateClosedJobUrl(
     }
     return true;
   } catch {
-    if (/careers|jobs|apply|workday|greenhouse|lever|ashby|icims|smartrecruiters|jobvite|reynolds/i.test(url)) {
-      return true;
-    }
     return false;
   }
 }
@@ -288,19 +286,9 @@ export default async function ApplyPreCheckPage({
       const nextViews = Number(job?.view_count || 0) + (isBotUa ? 0 : 1);
       let reactivated = false;
       let newlyExpired = false;
-      if (job?.is_active === false && job?.url) {
-        const liveCheck = await verifyLiveJobStatus(job.url);
-        if (liveCheck.status === "OPEN") {
-          reactivated = true;
-          job.is_active = true;
-        } else if (liveCheck.status === "UNKNOWN") {
-          const pageStillOpen = await revalidateClosedJobUrl(job.url, job.title, job.req_id);
-          if (pageStillOpen) {
-            reactivated = true;
-            job.is_active = true;
-          }
-        }
-      } else if (job?.is_active !== false && job?.url) {
+      if (job?.is_active === false) {
+        // Keep deactivated/expired rows closed on render; never auto-resurrect from HTTP 200
+      } else if (job?.url) {
         const atsPatch: Record<string, any> = {};
         if (isPlaceholderDescription(job.description)) {
           const atsRes = await fetchAtsPostingDetails(job.company || "", job.url);
@@ -441,8 +429,8 @@ export default async function ApplyPreCheckPage({
   const hasSpecificCompany = displayJob.company !== "Verified Employer";
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-slate-950 text-white">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-[#0B132B] text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-3">
             <Link
@@ -483,7 +471,7 @@ export default async function ApplyPreCheckPage({
                 href={hasSpecificCompany ? `/companies/${companySlug}` : "/search"}
                 className="text-xs font-semibold text-indigo-700 hover:underline"
               >
-                {hasSpecificCompany ? `View all open ${displayJob.company} roles →` : "Browse all active jobs →"}
+                {hasSpecificCompany ? `View all open ${formatEmployerName(displayJob.company)} roles →` : "Browse all active jobs →"}
               </Link>
             </div>
             {similarJobs.length > 0 && (
@@ -494,8 +482,8 @@ export default async function ApplyPreCheckPage({
                     href={`/apply/${item.id}`}
                     className="rounded-xl border border-amber-200 bg-white p-3.5 hover:border-indigo-400 transition block"
                   >
-                    <div className="text-[11px] font-bold text-indigo-600 truncate">{item.company}</div>
-                    <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{item.title}</div>
+                    <div className="text-[11px] font-bold text-[#4338CA] truncate">{formatEmployerName(item.company)}</div>
+                    <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{formatJobTitle(item.title)}</div>
                     <div className="text-[11px] text-slate-500 mt-1 truncate">{item.location || "United States"}</div>
                   </Link>
                 ))}
@@ -510,7 +498,7 @@ export default async function ApplyPreCheckPage({
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Link
                   href={hasSpecificCompany ? `/companies/${companySlug}` : "/companies"}
-                  className="font-bold text-indigo-600 uppercase tracking-wider hover:underline"
+                  className="font-bold text-[#4338CA] uppercase tracking-wider hover:underline"
                 >
                   {displayJob.company}
                 </Link>
@@ -570,7 +558,7 @@ export default async function ApplyPreCheckPage({
                           ? `/companies/${companySlug}`
                           : "/search"
                     }
-                    className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
+                    className="inline-flex items-center justify-center rounded-xl bg-[#4338CA] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
                   >
                     {similarJobs.length > 0
                       ? "Apply to Active Similar Role →"
@@ -667,10 +655,10 @@ export default async function ApplyPreCheckPage({
                 Recommended Courses to Close Skill Gaps
               </h2>
               <p className="text-xs text-slate-500">
-                Matched to {displayJob.title} &middot; Partner affiliate links (at no extra cost to you)
+                Matched to {formatJobTitle(displayJob.title)} &middot; Partner affiliate links (at no extra cost to you)
               </p>
             </div>
-            <Link href="/courses" className="text-xs font-semibold text-indigo-600 hover:underline">
+            <Link href="/courses" className="text-xs font-semibold text-[#4338CA] hover:underline">
               Browse all courses &rarr;
             </Link>
           </div>
@@ -690,7 +678,7 @@ export default async function ApplyPreCheckPage({
                   <div className="text-xs font-bold text-slate-900 leading-snug">{course.title}</div>
                   <div className="text-[11px] text-slate-500">{course.duration} &middot; {course.level}</div>
                 </div>
-                <span className="text-xs font-bold text-indigo-600">View Course &rarr;</span>
+                <span className="text-xs font-bold text-[#4338CA]">View Course &rarr;</span>
               </a>
             ))}
           </div>
@@ -702,7 +690,7 @@ export default async function ApplyPreCheckPage({
               <h2 className="text-sm font-bold text-slate-900">
                 Jobs You May Also Be Interested In
               </h2>
-              <Link href="/dashboard" className="text-xs font-semibold text-indigo-600 hover:underline">
+              <Link href="/dashboard" className="text-xs font-semibold text-[#4338CA] hover:underline">
                 View all &rarr;
               </Link>
             </div>
@@ -716,8 +704,8 @@ export default async function ApplyPreCheckPage({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="text-xs font-bold text-indigo-600">{item.company}</div>
-                        <div className="text-sm font-bold text-slate-900">{item.title}</div>
+                        <div className="text-xs font-bold text-[#4338CA]">{formatEmployerName(item.company)}</div>
+                        <div className="text-sm font-bold text-slate-900">{formatJobTitle(item.title)}</div>
                         <div className="text-xs text-slate-500 mt-0.5">
                           {item.location || "United States"} &middot; {item.work_mode || "Remote"}
                           {item.salary_range ? ` · ${item.salary_range}` : ""}
@@ -753,8 +741,8 @@ export default async function ApplyPreCheckPage({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-xs font-bold text-slate-700">{item.company}</div>
-                      <div className="text-sm font-bold text-slate-900">{item.title}</div>
+                      <div className="text-xs font-bold text-slate-700">{formatEmployerName(item.company)}</div>
+                      <div className="text-sm font-bold text-slate-900">{formatJobTitle(item.title)}</div>
                       <div className="text-xs text-slate-500 mt-0.5">
                         {item.location || "United States"}
                         {item.salary_range ? ` · ${item.salary_range}` : ""}

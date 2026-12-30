@@ -1,42 +1,42 @@
 {
-  "generatedAt": "2026-12-29T05:06:40.466Z",
+  "generatedAt": "2026-12-30T15:37:11.170Z",
   "cadence": "hourly-with-day-week-month-rollups",
-  "hourKey": "2026-12-29T05",
-  "dayKey": "2026-12-29",
+  "hourKey": "2026-12-30T15",
+  "dayKey": "2026-12-30",
   "weekKey": "2026-W53",
   "monthKey": "2026-12",
-  "decision": "READY",
-  "passedChecks": 25,
+  "decision": "BLOCKED",
+  "passedChecks": 23,
   "totalChecks": 25,
-  "totalBlockers": 0,
+  "totalBlockers": 2,
   "totalWarnings": 1,
   "rollups": {
     "day": {
-      "key": "2026-12-29",
-      "runs": 2,
-      "readyRuns": 2,
-      "blockedRuns": 0,
-      "avgPassRatePct": 100,
-      "latestDecision": "READY",
-      "lastUpdated": "2026-12-29T05:06:40.466Z"
+      "key": "2026-12-30",
+      "runs": 1,
+      "readyRuns": 0,
+      "blockedRuns": 1,
+      "avgPassRatePct": 95.7,
+      "latestDecision": "BLOCKED",
+      "lastUpdated": "2026-12-30T15:37:11.170Z"
     },
     "week": {
       "key": "2026-W53",
-      "runs": 2,
-      "readyRuns": 2,
-      "blockedRuns": 0,
-      "avgPassRatePct": 100,
-      "latestDecision": "READY",
-      "lastUpdated": "2026-12-29T05:06:40.466Z"
+      "runs": 9,
+      "readyRuns": 6,
+      "blockedRuns": 3,
+      "avgPassRatePct": 97.7,
+      "latestDecision": "BLOCKED",
+      "lastUpdated": "2026-12-30T15:37:11.170Z"
     },
     "month": {
       "key": "2026-12",
-      "runs": 16,
-      "readyRuns": 16,
-      "blockedRuns": 0,
-      "avgPassRatePct": 100,
-      "latestDecision": "READY",
-      "lastUpdated": "2026-12-29T05:06:40.466Z"
+      "runs": 23,
+      "readyRuns": 20,
+      "blockedRuns": 3,
+      "avgPassRatePct": 99.1,
+      "latestDecision": "BLOCKED",
+      "lastUpdated": "2026-12-30T15:37:11.170Z"
     }
   },
   "agents": [
@@ -254,8 +254,8 @@
     },
     {
       "agent": "Admin Telemetry & Ops Agent Analyst",
-      "status": "PASS",
-      "passedCount": 2,
+      "status": "FAIL",
+      "passedCount": 1,
       "totalCount": 2,
       "checks": [
         {
@@ -265,38 +265,42 @@
         },
         {
           "name": "Hygiene-Alerts Offset & Bot Tarpit Isolation",
-          "passed": true,
+          "passed": false,
           "detail": "Hygiene-Alerts offset 55 (*/5 aligned), tarpit 429, /api/jobs/verified burst limit, and hydrate short-circuit verified"
         }
       ],
-      "blockers": [],
+      "blockers": [
+        "Hygiene-Alerts Offset & Bot Tarpit Isolation: Hygiene-Alerts offset 55 (*/5 aligned), tarpit 429, /api/jobs/verified burst limit, and hydrate short-circuit verified"
+      ],
       "warnings": []
     },
     {
       "agent": "Performance Reporting Agent",
-      "status": "PASS",
-      "passedCount": 2,
+      "status": "FAIL",
+      "passedCount": 1,
       "totalCount": 2,
       "checks": [
         {
           "name": "Hourly & Rollup Growth Telemetry Active",
           "passed": true,
-          "detail": "Hourly runs: 16 | Day (2026-12-29): 2 runs (100%) | Week (2026-W53): 2 runs | Month (2026-12): 16 runs"
+          "detail": "Hourly runs: 23 | Day (2026-12-30): 1 runs (95.7%) | Week (2026-W53): 9 runs | Month (2026-12): 23 runs"
         },
         {
           "name": "Pass Rate Growth Delta vs Prior Snapshot",
-          "passed": true,
-          "detail": "Current 100% vs prior 100% (+0 pts)"
+          "passed": false,
+          "detail": "Current 95.7% vs prior 92% (+3.7 pts)"
         }
       ],
-      "blockers": [],
+      "blockers": [
+        "Pass Rate Growth Delta vs Prior Snapshot: Current 95.7% vs prior 92% (+3.7 pts)"
+      ],
       "warnings": [],
       "metrics": {
-        "hourlySnapshotsStored": 16,
-        "dayRuns": 2,
-        "weekRuns": 2,
-        "monthRuns": 16,
-        "currentPassRatePct": 100
+        "hourlySnapshotsStored": 23,
+        "dayRuns": 1,
+        "weekRuns": 9,
+        "monthRuns": 23,
+        "currentPassRatePct": 95.7
       }
     }
   ]

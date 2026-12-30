@@ -13,6 +13,7 @@ import { isPlaceholderDescription } from "@/lib/jobDescriptionExtractor";
 import { AdSlot } from "@/components/AdSlot";
 import { createClient } from "@/lib/supabase/client";
 import React, { useEffect, useMemo, useState } from "react";
+import { formatEmployerName, formatJobTitle } from "@/lib/formatJobDisplay";
 
 export interface JobRecord {
   view_count?: number;
@@ -2820,7 +2821,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 <p className="text-xs text-slate-400 mt-0.5">
                   Role:{" "}
                   <span className="text-indigo-300 font-semibold">
-                    {atsAudit.job ? `${atsAudit.job.title} — ${atsAudit.job.company}` : "Senior Data Analyst"}
+                    {atsAudit.job ? `${formatJobTitle(atsAudit.job.title)} — ${formatEmployerName(atsAudit.job.company)}` : "Senior Data Analyst"}
                   </span>
                 </p>
               </div>

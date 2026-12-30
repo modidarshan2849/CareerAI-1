@@ -6,6 +6,19 @@ interface AuditSnapshot {
   generatedAt: string;
   totalActiveJobs: number;
   byCountry: Record<string, number>;
+  byCountryMetrics?: Record<string, {
+    total: number;
+    exactUrlDuplicates: number;
+    multiLocationGroups: number;
+    missingDescriptionCount: number;
+    stubDescriptionCount: number;
+    missingSalaryCount: number;
+    gcCitizenRequiredCount: number;
+    geoMixedCount: number;
+    stackedCurrencyCount: number;
+    expiredDashboardVsDetailDrift: number;
+    accuracyPct: number;
+  }>;
   exactUrlDuplicates: number;
   multiLocationGroups: number;
   missingDescriptionCount: number;
@@ -63,6 +76,10 @@ export function AdminCatalogAuditCard() {
     { label: "Expired Drift (Dash vs. Detail)", value: data.expiredDashboardVsDetailDrift.toLocaleString(), note: "Target: 0" },
   ];
 
+  const isZeroBaseline = !data.totalActiveJobs || data.totalActiveJobs <= 0;
+  const ageHours = data.generatedAt ? (Date.now() - new Date(data.generatedAt).getTime()) / 3_600_000 : Infinity;
+  const isStale = ageHours > 24;
+  const effectiveSlaMet = !isZeroBaseline && !isStale && data.slaMet;
   const countries = Object.entries(data.byCountry).sort((a, b) => b[1] - a[1]);
 
   return (
@@ -80,12 +97,12 @@ export function AdminCatalogAuditCard() {
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-              data.slaMet
+              effectiveSlaMet
                 ? "bg-emerald-100 text-emerald-800"
                 : "bg-amber-100 text-amber-800"
             }`}
           >
-            {data.slaMet ? `SLA Met (≥${data.slaTargetPct}%)` : `Below ${data.slaTargetPct}% SLA`}
+            {isZeroBaseline ? "Zero Baseline (Rebuild Needed)" : isStale ? "Stale Snapshot (>24h)" : data.slaMet ? `SLA Met (≥${data.slaTargetPct}%)` : `Below ${data.slaTargetPct}% SLA`}
           </span>
         </div>
       </div>
@@ -121,6 +138,46 @@ export function AdminCatalogAuditCard() {
           </span>
         ))}
       </div>
+    
+      {data.byCountryMetrics && (data.byCountryMetrics.US || data.byCountryMetrics.GB) && (
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            US vs. UK Breakdown
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-1.5 pr-3 font-medium">Metric</th>
+                  <th className="py-1.5 px-3 font-medium">US</th>
+                  <th className="py-1.5 px-3 font-medium">UK (GB)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {[
+                  ["Active Jobs", (m: any) => m?.total?.toLocaleString() ?? "0"],
+                  ["Exact URL Duplicates", (m: any) => m?.exactUrlDuplicates?.toLocaleString() ?? "0"],
+                  ["Multi-Location Groups", (m: any) => m?.multiLocationGroups?.toLocaleString() ?? "0"],
+                  ["Missing Descriptions", (m: any) => m?.missingDescriptionCount?.toLocaleString() ?? "0"],
+                  ["Stub Descriptions (<150 chars)", (m: any) => m?.stubDescriptionCount?.toLocaleString() ?? "0"],
+                  ["Missing Salary", (m: any) => m?.missingSalaryCount?.toLocaleString() ?? "0"],
+                  ["GC / Citizen / ITAR", (m: any) => m?.gcCitizenRequiredCount?.toLocaleString() ?? "0"],
+                  ["Geo-Mixed Leaks", (m: any) => m?.geoMixedCount?.toLocaleString() ?? "0"],
+                  ["Stacked Currency", (m: any) => m?.stackedCurrencyCount?.toLocaleString() ?? "0"],
+                  ["Expired Drift", (m: any) => m?.expiredDashboardVsDetailDrift?.toLocaleString() ?? "0"],
+                  ["Accuracy %", (m: any) => m ? `${m.accuracyPct.toFixed(3)}%` : "—"],
+                ].map(([label, fmt]: any) => (
+                  <tr key={label}>
+                    <td className="py-1.5 pr-3 font-medium text-slate-800">{label}</td>
+                    <td className="py-1.5 px-3">{fmt(data.byCountryMetrics?.US)}</td>
+                    <td className="py-1.5 px-3">{fmt(data.byCountryMetrics?.GB)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
