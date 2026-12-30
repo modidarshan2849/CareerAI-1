@@ -73,6 +73,7 @@ export function AtsResumeModal({
   candidate,
   checkTerms = DEFAULT_ATS_CHECK_TERMS,
 }: AtsResumeModalProps) {
+  if (!open && !inline) return null;
   const atsAudit = useMemo(() => {
     const jobText = `${job?.title || ""} ${job?.description || ""} ${(job?.keywords || []).join(" ")}`.toLowerCase();
     const resumeBlob = [
