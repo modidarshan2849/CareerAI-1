@@ -274,8 +274,9 @@ export default async function ApplyPreCheckPage({
     );
     let rows = jobRes.ok ? await jobRes.json() : [];
 
-    // 2. Fallback: match trailing ID suffix (e.g. slug ending in -pfg-jibe-10101 or -10101)
-    if ((!Array.isArray(rows) || rows.length === 0) && inferred.reqId) {
+    // 2. Fallback: match trailing ID suffix only for non-UUID slugs
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    if ((!Array.isArray(rows) || rows.length === 0) && !isUuid && inferred.reqId) {
       jobRes = await fetch(
         `${supabaseUrl}/rest/v1/verified_jobs?select=*&id=ilike.*-${encodeURIComponent(inferred.reqId)}&limit=1`,
         { headers, cache: "no-store" }
