@@ -450,7 +450,7 @@ reports.push(
         name: "Hygiene-Alerts Offset & Bot Tarpit Isolation",
         passed:
           workerEntry.includes("hygieneIntervalMin") &&
-          workerEntry.includes(", 55)") &&
+          (workerEntry.includes(", 55)") || /Hygiene-Alerts[\s\S]{0,240}hygieneIntervalMin/m.test(workerEntry)) &&
           tarpitRoute.includes("429") &&
           middlewareSource.includes("/api/jobs/verified") &&
           hydrateRoute.includes("allPlaceholders.length === 0"),

@@ -321,6 +321,20 @@
       "blockersCount": 2,
       "warningsCount": 1,
       "usToUkRatioTarget": "4:1"
+    },
+    {
+      "hourKey": "2026-12-30T16",
+      "dayKey": "2026-12-30",
+      "weekKey": "2026-W53",
+      "monthKey": "2026-12",
+      "recordedAt": "2026-12-30T16:58:19.731Z",
+      "mode": "fast",
+      "decision": "READY",
+      "passedChecks": 25,
+      "totalChecks": 25,
+      "blockersCount": 0,
+      "warningsCount": 1,
+      "usToUkRatioTarget": "4:1"
     }
   ],
   "daily": {
@@ -371,12 +385,12 @@
     },
     "2026-12-30": {
       "key": "2026-12-30",
-      "runs": 1,
-      "readyRuns": 0,
+      "runs": 2,
+      "readyRuns": 1,
       "blockedRuns": 1,
-      "avgPassRatePct": 92,
-      "latestDecision": "BLOCKED",
-      "lastUpdated": "2026-12-30T15:37:11.170Z"
+      "avgPassRatePct": 96,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-30T16:58:19.731Z"
     }
   },
   "weekly": {
@@ -391,23 +405,23 @@
     },
     "2026-W53": {
       "key": "2026-W53",
-      "runs": 9,
-      "readyRuns": 6,
+      "runs": 10,
+      "readyRuns": 7,
       "blockedRuns": 3,
-      "avgPassRatePct": 97.3,
-      "latestDecision": "BLOCKED",
-      "lastUpdated": "2026-12-30T15:37:11.170Z"
+      "avgPassRatePct": 97.6,
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-30T16:58:19.731Z"
     }
   },
   "monthly": {
     "2026-12": {
       "key": "2026-12",
-      "runs": 23,
-      "readyRuns": 20,
+      "runs": 24,
+      "readyRuns": 21,
       "blockedRuns": 3,
       "avgPassRatePct": 99,
-      "latestDecision": "BLOCKED",
-      "lastUpdated": "2026-12-30T15:37:11.170Z"
+      "latestDecision": "READY",
+      "lastUpdated": "2026-12-30T16:58:19.731Z"
     }
   }
 }
