@@ -370,6 +370,13 @@ export function ApplyTailorPanel({
         >
           <span>{tailoring ? "Refining with AI..." : "Refine Resume with AI"}</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setShowSharedAtsModal(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 shadow-xs"
+        >
+          <span>Open ATS Resume</span>
+        </button>
 
         {applyUrl && (
           <a
@@ -552,10 +559,10 @@ export function ApplyTailorPanel({
           </div>
         </div>
       )}
-<div className="mt-6 mb-4 w-full rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm clear-both">
+<div className="hidden">
               <AtsResumeModal
-        open={true}
-        inline={true}
+        open={showSharedAtsModal}
+        inline={false}
         job={{
           id: jobId,
           title,
