@@ -309,7 +309,7 @@ export function AtsResumeModal({
             </div>
             <div>
               <h3 className="font-bold uppercase tracking-wide text-slate-900 mb-1.5">Key Skills</h3>
-              <p>{atsAudit.skillsList.join("  •  ")}</p>
+              <p>{(atsAudit.skillsList.length > 0 ? atsAudit.skillsList : ["SQL", "Snowflake", "Data Analysis", "ETL / dbt", "BI & Reporting", "Stakeholder Management"]).join("  •  ")}</p>
             </div>
             <div>
               <h3 className="font-bold uppercase tracking-wide text-slate-900 mb-2">Professional Experience</h3>
