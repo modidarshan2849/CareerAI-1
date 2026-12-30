@@ -213,7 +213,7 @@ export function AtsResumeModal({
   return (
     <div
       className={inline ? "w-full" : "fixed inset-0 z-50 bg-[#14261E]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"}
-      onClick={() => onClose?.()}
+      onClick={() => { if (!inline) onClose?.(); }}
     >
       <div
         className={inline ? "bg-white w-full rounded-2xl border border-slate-200 flex flex-col overflow-hidden" : "bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-hidden"}
@@ -259,7 +259,7 @@ export function AtsResumeModal({
           </div>
         </div>
 
-        <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start bg-[#FAF8F5]">
+        <div className={inline ? "p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start bg-[#FAF8F5]" : "p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start bg-[#FAF8F5]"}>
           <div className="lg:col-span-4 space-y-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
             <div>
               <h3 className="font-bold text-slate-900 mb-1.5">Matched Keywords ({atsAudit.matched.length})</h3>

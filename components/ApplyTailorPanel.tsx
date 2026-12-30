@@ -108,7 +108,10 @@ export function ApplyTailorPanel({
         .filter(Boolean)
         .join("\n");
 
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
       const res = await fetch("/api/tailor", {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
