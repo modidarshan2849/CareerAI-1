@@ -14,6 +14,7 @@ import { FormattedJobDescription } from "@/components/FormattedJobDescription";
 import { matchCoursesForJob } from "@/lib/affiliateCourses";
 import { buildCompanySlug } from "@/lib/jobSlug";
 import { ApplyTailorPanel } from "@/components/ApplyTailorPanel";
+import { ApplyActionBar } from "@/components/ApplyActionBar";
 
 export const dynamic = "force-dynamic";
 
@@ -769,7 +770,14 @@ export default async function ApplyPreCheckPage({
             </div>
           </div>
         </section>
-      </main>
+            <ApplyActionBar
+        jobId={String(job?.id || id)}
+        title={String(displayJob.title || "Verified Role")}
+        company={String(displayJob.company || "Verified Employer")}
+        applyUrl={String(job?.url || "")}
+        isClosed={displayJob?.is_active === false}
+      />
+    </main>
     </div>
   );
 }
