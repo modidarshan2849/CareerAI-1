@@ -341,7 +341,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
       <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-xs px-2.5 sm:px-4 py-2 shadow-xs">
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-[#F8FAFC] px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-[#F8FAFC] transition">
+          <button type="button" onClick={() => setSidebarOpen((p: boolean) => !p)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-[#FAF8F5] transition">
             <span>{sidebarOpen ? "Hide Filters" : "Filters"}</span>
             {(() => {
               const activeCount = [
@@ -353,7 +353,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 minScore > 0,
               ].filter(Boolean).length;
               return activeCount > 0 ? (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#4338CA] px-1 font-mono text-[10px] font-bold text-white">
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0F766E] px-1 font-mono text-[10px] font-bold text-white">
                   {activeCount}
                 </span>
               ) : null;
@@ -365,7 +365,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
         </div>
         <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs shrink-0">
           {(["PREFS", "POPULAR", "NEW"] as const).map((tab) => (
-            <button key={tab} type="button" onClick={() => setFeedSort(tab)} className={feedSort === tab ? "whitespace-nowrap rounded-lg bg-[#0B132B] px-2 sm:px-3 py-1 font-bold text-white transition" : "whitespace-nowrap rounded-lg bg-[#F8FAFC] px-2 sm:px-3 py-1 font-semibold text-slate-700 hover:bg-slate-200 transition"}>
+            <button key={tab} type="button" onClick={() => setFeedSort(tab)} className={feedSort === tab ? "whitespace-nowrap rounded-lg bg-[#14261E] px-2 sm:px-3 py-1 font-bold text-white transition" : "whitespace-nowrap rounded-lg bg-[#FAF8F5] px-2 sm:px-3 py-1 font-semibold text-slate-700 hover:bg-slate-200 transition"}>
               {tab === "PREFS" ? "Best Match" : tab === "POPULAR" ? "Popular" : "Newest"}
             </button>
           ))}
@@ -377,7 +377,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               setSidebarMinSalary(0);
               onResetFilters();
             }}
-            className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 sm:px-2.5 py-1 font-bold text-slate-700 hover:bg-[#F8FAFC] transition"
+            className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 sm:px-2.5 py-1 font-bold text-slate-700 hover:bg-[#FAF8F5] transition"
           >
             Reset
           </button>
@@ -389,13 +389,13 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           <aside className="lg:col-span-3 min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
-              <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-[#4338CA] hover:underline">Reset All</button>
+              <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-[#0F766E] hover:underline">Reset All</button>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div><label className="block font-bold text-slate-800 mb-1">Role Title / Company</label><input type="text" value={sidebarTitleFilter} onChange={(e) => setSidebarTitleFilter(e.target.value)} placeholder="e.g. Data Analyst, Stripe..." className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs text-[#0B132B] placeholder-slate-400 focus:border-[#4338CA] focus:bg-white focus:outline-none" /></div>
-              <div><label className="block font-bold text-slate-800 mb-1">City, State, or Area</label><input type="text" value={sidebarLocationFilter} onChange={(e) => setSidebarLocationFilter(e.target.value)} placeholder="e.g. Virginia, NY, Remote..." className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs text-[#0B132B] placeholder-slate-400 focus:border-[#4338CA] focus:bg-white focus:outline-none" /></div>
-              <div><label className="block font-bold text-slate-800 mb-1">Minimum Salary</label>{(() => { const isUkComp = String(countryFilter || "").toUpperCase() === "GB"; const sym = isUkComp ? "£" : "$"; return (<select value={sidebarMinSalary} onChange={(e) => setSidebarMinSalary(Number(e.target.value))} className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-slate-800"><option value={0}>Any Compensation</option><option value={80}>{sym}80k+ / yr</option><option value={100}>{sym}100k+ / yr</option><option value={120}>{sym}120k+ / yr</option><option value={150}>{sym}150k+ / yr</option><option value={180}>{sym}180k+ / yr</option></select>); })()}</div>
+              <div><label className="block font-bold text-slate-800 mb-1">Role Title / Company</label><input type="text" value={sidebarTitleFilter} onChange={(e) => setSidebarTitleFilter(e.target.value)} placeholder="e.g. Data Analyst, Stripe..." className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs text-[#14261E] placeholder-slate-400 focus:border-[#0F766E] focus:bg-white focus:outline-none" /></div>
+              <div><label className="block font-bold text-slate-800 mb-1">City, State, or Area</label><input type="text" value={sidebarLocationFilter} onChange={(e) => setSidebarLocationFilter(e.target.value)} placeholder="e.g. Virginia, NY, Remote..." className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs text-[#14261E] placeholder-slate-400 focus:border-[#0F766E] focus:bg-white focus:outline-none" /></div>
+              <div><label className="block font-bold text-slate-800 mb-1">Minimum Salary</label>{(() => { const isUkComp = String(countryFilter || "").toUpperCase() === "GB"; const sym = isUkComp ? "£" : "$"; return (<select value={sidebarMinSalary} onChange={(e) => setSidebarMinSalary(Number(e.target.value))} className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-semibold text-slate-800"><option value={0}>Any Compensation</option><option value={80}>{sym}80k+ / yr</option><option value={100}>{sym}100k+ / yr</option><option value={120}>{sym}120k+ / yr</option><option value={150}>{sym}150k+ / yr</option><option value={180}>{sym}180k+ / yr</option></select>); })()}</div>
             </div>
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Country</label>
@@ -412,7 +412,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                     } catch {}
                     if (nextC === "GB" && setWorkStatus && workStatus === "SPONSORSHIP_FRIENDLY") setWorkStatus("ALL");
                   }}
-                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 text-xs font-semibold text-slate-800"
+                className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-2 text-xs font-semibold text-slate-800"
               >
                 {[
                   { value: "US", label: "United States ($)" },
@@ -433,7 +433,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   { id: "VA_DMV", label: String(countryFilter || "").toUpperCase() === "GB" ? "UK Metro" : "Local / Target" },
                   { id: "REMOTE", label: String(countryFilter || "").toUpperCase() === "GB" ? "UK Remote" : "Remote" },
                 ] as const).map((z) => (
-                  <button key={z.id} type="button" onClick={() => setZone && setZone(z.id)} className={zone === z.id ? "rounded-lg bg-[#0B132B] py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-[#F8FAFC] py-1.5 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{z.label}</button>
+                  <button key={z.id} type="button" onClick={() => setZone && setZone(z.id)} className={zone === z.id ? "rounded-lg bg-[#14261E] py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-[#FAF8F5] py-1.5 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{z.label}</button>
                 ))}
               </div>
             </div>
@@ -442,7 +442,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="font-bold text-slate-800">Work Mode</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {["ALL", "Remote", "Hybrid", "On-site"].map((m) => (
-                  <button key={m} type="button" onClick={() => setWorkMode && setWorkMode(m)} className={workMode === m ? "rounded-lg bg-[#0B132B] py-1.5 font-bold text-white" : "rounded-lg border border-slate-200 bg-[#F8FAFC] py-1.5 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{m === "ALL" ? "Any Mode" : m}</button>
+                  <button key={m} type="button" onClick={() => setWorkMode && setWorkMode(m)} className={workMode === m ? "rounded-lg bg-[#14261E] py-1.5 font-bold text-white" : "rounded-lg border border-slate-200 bg-[#FAF8F5] py-1.5 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{m === "ALL" ? "Any Mode" : m}</button>
                 ))}
               </div>
             </div>
@@ -451,14 +451,14 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="font-bold text-slate-800">Minimum Fit Score</div>
               <div className="grid grid-cols-4 gap-1.5">
                 {[{ val: 0, label: "All" }, { val: 75, label: "75%+" }, { val: 85, label: "85%+" }, { val: 90, label: "90%+" }].map((s) => (
-                  <button key={s.val} type="button" onClick={() => setMinScore && setMinScore(s.val)} className={minScore === s.val ? "rounded-lg bg-[#0B132B] py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-[#F8FAFC] py-1.5 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{s.label}</button>
+                  <button key={s.val} type="button" onClick={() => setMinScore && setMinScore(s.val)} className={minScore === s.val ? "rounded-lg bg-[#14261E] py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-[#FAF8F5] py-1.5 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{s.label}</button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Employment Type</label>
-              <select value={jobTypeFilter} onChange={(e) => setJobTypeFilter && setJobTypeFilter(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 text-xs font-semibold text-slate-800">
+              <select value={jobTypeFilter} onChange={(e) => setJobTypeFilter && setJobTypeFilter(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-2 text-xs font-semibold text-slate-800">
                 <option value="ALL">All Employment Types</option>
                 <option value="Full-time">Full-time</option>
                 <option value="Contract">Contract</option>
@@ -469,7 +469,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
             <div className="space-y-1.5 text-xs">
               <label className="block font-bold text-slate-800">Work Authorization</label>
-              <select value={workStatus} onChange={(e) => setWorkStatus && setWorkStatus(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 text-xs font-semibold text-slate-800">
+              <select value={workStatus} onChange={(e) => setWorkStatus && setWorkStatus(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-2 text-xs font-semibold text-slate-800">
                 <option value="ALL">{String(countryFilter || "").toUpperCase() === "GB" ? "All UK Work Statuses" : "All Work Statuses"}</option>
                 {String(countryFilter || "").toUpperCase() !== "GB" && <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly</option>}
                 <option value="GC_OR_CITIZEN_REQ">{String(countryFilter || "").toUpperCase() === "GB" ? "UK Right to Work / Citizenship" : String(countryFilter || "").toUpperCase() === "US" ? "GC / Citizen Required" : "Work Auth Restricted"}</option>
@@ -481,33 +481,33 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="font-bold text-slate-800">Freshness Window</div>
               <div className="grid grid-cols-3 gap-1.5">
                 {[{ id: "24H", label: "< 24h" }, { id: "48H", label: "< 48h" }, { id: "EXPIRING", label: "Closing" }].map((f) => (
-                  <button key={f.id} type="button" onClick={() => setFreshnessFilter && setFreshnessFilter((prev: string) => (prev === f.id ? "ALL" : f.id))} className={freshnessFilter === f.id ? "rounded-lg bg-[#0B132B] py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-[#F8FAFC] py-1.5 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{f.label}</button>
+                  <button key={f.id} type="button" onClick={() => setFreshnessFilter && setFreshnessFilter((prev: string) => (prev === f.id ? "ALL" : f.id))} className={freshnessFilter === f.id ? "rounded-lg bg-[#14261E] py-1.5 font-bold text-white shadow-xs" : "rounded-lg border border-slate-200 bg-[#FAF8F5] py-1.5 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{f.label}</button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-2 border-t border-slate-200 pt-3 text-xs">
               <div className="font-bold text-slate-800">Eligibility &amp; Quality</div>
-              <button type="button" onClick={() => setFortune500Only && setFortune500Only((p) => !p)} className={fortune500Only ? "w-full text-left rounded-lg bg-[#0B132B] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{fortune500Only ? "✓ Fortune 500 Only" : "Fortune 500 Only"}</button>
-              <button type="button" onClick={() => setHideGreenCard && setHideGreenCard((p) => !p)} className={hideGreenCard ? "w-full text-left rounded-lg bg-[#0B132B] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{String(countryFilter || "").toUpperCase() === "GB" ? (hideGreenCard ? "✓ Hiding UK Right-to-Work Only" : "Hide UK Right-to-Work Only") : String(countryFilter || "").toUpperCase() === "US" ? (hideGreenCard ? "✓ No GC / Citizen Req" : "No GC / Citizen Req") : (hideGreenCard ? "✓ No Work-Auth Restricted" : "No Work-Auth Restricted")}</button>
-              <button type="button" onClick={() => setHideMandatoryMasters && setHideMandatoryMasters((p) => !p)} className={hideMandatoryMasters ? "w-full text-left rounded-lg bg-[#0B132B] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{hideMandatoryMasters ? "✓ No Master's Required" : "No Master's Required"}</button>
-              <button type="button" onClick={() => setHideApplied && setHideApplied((p) => !p)} className={hideApplied ? "w-full text-left rounded-lg bg-[#0B132B] px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{hideApplied ? "✓ Hiding Applied Jobs" : "Hide Already Applied"}</button>
-              <button type="button" onClick={() => setShowExpiredJobs && setShowExpiredJobs((p) => !p)} className={showExpiredJobs ? "w-full text-left rounded-lg bg-[#0B132B] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{showExpiredJobs ? "✓ Showing Expired Jobs" : "Include Expired Jobs"}</button>
-              <button type="button" onClick={() => onToggleTitleScope && onToggleTitleScope()} className={bypassTitleScope ? "w-full text-left rounded-lg bg-[#0B132B] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 font-semibold text-slate-700 hover:bg-[#F8FAFC]"}>{bypassTitleScope ? "✓ All Roles (Unfiltered)" : "Show All Roles (Incl. New)"}</button>
+              <button type="button" onClick={() => setFortune500Only && setFortune500Only((p) => !p)} className={fortune500Only ? "w-full text-left rounded-lg bg-[#14261E] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#FAF8F5] px-3 py-2 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{fortune500Only ? "✓ Fortune 500 Only" : "Fortune 500 Only"}</button>
+              <button type="button" onClick={() => setHideGreenCard && setHideGreenCard((p) => !p)} className={hideGreenCard ? "w-full text-left rounded-lg bg-[#14261E] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#FAF8F5] px-3 py-2 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{String(countryFilter || "").toUpperCase() === "GB" ? (hideGreenCard ? "✓ Hiding UK Right-to-Work Only" : "Hide UK Right-to-Work Only") : String(countryFilter || "").toUpperCase() === "US" ? (hideGreenCard ? "✓ No GC / Citizen Req" : "No GC / Citizen Req") : (hideGreenCard ? "✓ No Work-Auth Restricted" : "No Work-Auth Restricted")}</button>
+              <button type="button" onClick={() => setHideMandatoryMasters && setHideMandatoryMasters((p) => !p)} className={hideMandatoryMasters ? "w-full text-left rounded-lg bg-[#14261E] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#FAF8F5] px-3 py-2 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{hideMandatoryMasters ? "✓ No Master's Required" : "No Master's Required"}</button>
+              <button type="button" onClick={() => setHideApplied && setHideApplied((p) => !p)} className={hideApplied ? "w-full text-left rounded-lg bg-[#14261E] px-3 py-2 font-bold text-white" : "w-full text-left rounded-lg border border-slate-200 bg-[#FAF8F5] px-3 py-2 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{hideApplied ? "✓ Hiding Applied Jobs" : "Hide Already Applied"}</button>
+              <button type="button" onClick={() => setShowExpiredJobs && setShowExpiredJobs((p) => !p)} className={showExpiredJobs ? "w-full text-left rounded-lg bg-[#14261E] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#FAF8F5] px-3 py-2 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{showExpiredJobs ? "✓ Showing Expired Jobs" : "Include Expired Jobs"}</button>
+              <button type="button" onClick={() => onToggleTitleScope && onToggleTitleScope()} className={bypassTitleScope ? "w-full text-left rounded-lg bg-[#14261E] px-3 py-2 font-bold text-white shadow-xs" : "w-full text-left rounded-lg border border-slate-200 bg-[#FAF8F5] px-3 py-2 font-semibold text-slate-700 hover:bg-[#FAF8F5]"}>{bypassTitleScope ? "✓ All Roles (Unfiltered)" : "Show All Roles (Incl. New)"}</button>
             </div>
           </aside>
         )}
 
         <div className={(sidebarOpen ? "lg:col-span-4" : "lg:col-span-5") + " min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs max-lg:overflow-hidden"}>
-          <div className="flex items-center justify-between border-b border-slate-200 bg-[#F8FAFC] px-4 py-2.5 text-xs">
-            <span className="font-semibold text-slate-700">Showing <span className="font-mono font-bold text-[#0B132B]">{visibleItems.length}</span> of <span className="font-mono font-bold text-[#0B132B]">{sortedItems.length.toLocaleString()}</span></span>
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#4338CA]">Verified Queue</span>
+          <div className="flex items-center justify-between border-b border-slate-200 bg-[#FAF8F5] px-4 py-2.5 text-xs">
+            <span className="font-semibold text-slate-700">Showing <span className="font-mono font-bold text-[#14261E]">{visibleItems.length}</span> of <span className="font-mono font-bold text-[#14261E]">{sortedItems.length.toLocaleString()}</span></span>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0F766E]">Verified Queue</span>
           </div>
 
           {totalFilteredCount === 0 ? (
             <div className="p-10 text-center space-y-3">
-              <div className="text-sm font-bold text-[#0B132B]">No roles match these filters</div>
-              <button type="button" onClick={onResetFilters} className="rounded-lg bg-[#4338CA] px-4 py-2 text-xs font-bold text-white">Reset Filters</button>
+              <div className="text-sm font-bold text-[#14261E]">No roles match these filters</div>
+              <button type="button" onClick={onResetFilters} className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-bold text-white">Reset Filters</button>
             </div>
           ) : (
             <div className="divide-y divide-slate-200 bg-white">
@@ -519,9 +519,9 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 const salaryText = formatJobSalary(hydratedById[job.id]?.salary_range || job.salary_range || fit.salaryLabel, job);
 
                 return (
-                  <button key={job.id} type="button" onClick={() => { onSelectJob({ job, fit }); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className={(job.is_active === false ? "opacity-55 grayscale bg-[#F8FAFC]/80 " : "") + (isSelected ? "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75 active:bg-indigo-100/60" : "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-[#F8FAFC] active:bg-[#F8FAFC]/80")}>
+                  <button key={job.id} type="button" onClick={() => { onSelectJob({ job, fit }); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className={(job.is_active === false ? "opacity-55 grayscale bg-[#FAF8F5]/80 " : "") + (isSelected ? "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-indigo-600 bg-indigo-50/75 active:bg-indigo-100/60" : "w-full text-left px-3 py-3 sm:px-4 sm:py-4 transition-colors block border-l-4 border-l-transparent bg-white hover:bg-[#FAF8F5] active:bg-[#FAF8F5]/80")}>
                     <div className="flex items-start gap-3">
-                      <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-lg sm:rounded-xl border border-slate-200 bg-[#F8FAFC] flex items-center justify-center text-[11px] sm:text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
+                      <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-lg sm:rounded-xl border border-slate-200 bg-[#FAF8F5] flex items-center justify-center text-[11px] sm:text-xs font-extrabold text-slate-700">{companyInitials(job.company)}</div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 truncate">{formatEmployerName(job.company)}</span>
@@ -529,7 +529,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                           {isApplied && <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">Applied</span>}
                           {job.is_active === false && <span className="rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Expired</span>}
                         </div>
-                        <h3 className="mt-0.5 text-base font-semibold leading-snug tracking-tight text-[#0B132B] line-clamp-2">{formatJobTitle(job.title)}</h3>
+                        <h3 className="mt-0.5 text-base font-semibold leading-snug tracking-tight text-[#14261E] line-clamp-2">{formatJobTitle(job.title)}</h3>
                         <p className="mt-1 text-xs text-slate-600 truncate">{(() => { const loc = String(job.location || "United States"); const wm = String(resolveWorkMode(job) || ""); return !wm || loc.toLowerCase().includes(wm.toLowerCase()) ? loc : `${loc} · ${wm}`; })()}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                           <span className={/not disclosed|not listed/i.test(salaryText) ? "text-[11px] font-medium text-slate-400" : "font-mono font-semibold text-emerald-700"}>{salaryText}</span>
@@ -537,7 +537,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                           {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString()} views</span>}
                         </div>
                       </div>
-                      <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-[#4338CA]"}>{fit.score}%</span>
+                      <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-[#0F766E]"}>{fit.score}%</span>
                     </div>
                   </button>
                 );
@@ -546,8 +546,8 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           )}
 
           {remainingCount > 0 && (
-            <div className="border-t border-slate-200 bg-[#F8FAFC] p-3">
-              <button type="button" onClick={onLoadMore} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-[#4338CA] transition">
+            <div className="border-t border-slate-200 bg-[#FAF8F5] p-3">
+              <button type="button" onClick={onLoadMore} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-[#0F766E] transition">
                 Load More Roles ({Math.min(50, remainingCount)} next &middot; {remainingCount.toLocaleString()} remaining)
               </button>
             </div>
@@ -560,15 +560,15 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="flex flex-col gap-4 border-b border-slate-200 pb-5">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4338CA]">{formatEmployerName(currentDetail.job.company)}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0F766E]">{formatEmployerName(currentDetail.job.company)}</span>
                     {currentDetail.fit.isFortune500 && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">Fortune 500</span>}
                     {effectiveClosed && <span className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">Expired</span>}
-                    <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveCleanWorkMode(currentDetail.job.location, resolveWorkMode(currentDetail.job))}</span>
-                    <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveJobType(currentDetail.job) === "Not Specified" ? (/intern/i.test(currentDetail.job.title || "") ? "Internship" : /contract/i.test(currentDetail.job.title || "") ? "Contract" : "Full-time") : resolveJobType(currentDetail.job)}</span>
+                    <span className="rounded-md border border-slate-200 bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveCleanWorkMode(currentDetail.job.location, resolveCleanWorkMode(currentDetail.job.location, resolveWorkMode(currentDetail.job)))}</span>
+                    <span className="rounded-md border border-slate-200 bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveJobType(currentDetail.job) === "Not Specified" ? (/intern/i.test(currentDetail.job.title || "") ? "Internship" : /contract/i.test(currentDetail.job.title || "") ? "Contract" : "Full-time") : resolveJobType(currentDetail.job)}</span>
                     {isCitizenOrRestricted && <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{effectiveSponsorship}</span>}
-                    {formatReqBadge(currentDetail.job.req_id) && <span className="rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] text-slate-600">{formatReqBadge(currentDetail.job.req_id)}</span>}
+                    {formatReqBadge(currentDetail.job.req_id) && <span className="rounded-md border border-slate-200 bg-[#FAF8F5] px-2 py-0.5 font-mono text-[11px] text-slate-600">{formatReqBadge(currentDetail.job.req_id)}</span>}
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#0B132B] leading-snug">{formatJobTitle(currentDetail.job.title)}</h2>
+                  <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#14261E] leading-snug">{formatJobTitle(currentDetail.job.title)}</h2>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
                     <span>{currentDetail.job.location || "United States"}</span>
                     <span className="text-slate-300">&bull;</span>
@@ -582,20 +582,20 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                       <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
                         Expired Role &middot; View Alternatives &rarr;
                       </Link>
-                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-[#4338CA] hover:bg-indigo-100 transition">
+                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-[#0F766E] hover:bg-indigo-100 transition">
                         Tailor ATS Resume
                       </button>
-                      <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-[#0B132B] px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#F8FAFC] transition"}>
+                      <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-[#14261E] px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#FAF8F5] transition"}>
                         {appliedMap[currentDetail.job.id] ? "Applied" : "Mark Applied"}
                       </button>
                     </>
                   ) : (
                     <>
-                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-[#4338CA] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#3730A3] transition">
+                      <Link href={"/apply/" + encodeURIComponent(currentDetail.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)} className="inline-flex items-center justify-center rounded-xl bg-[#0F766E] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#115E59] transition">
                         Apply Now &rarr;
                       </Link>
-                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-[#4338CA] hover:bg-indigo-100 transition">Tailor ATS Resume</button>
-                      <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-[#0B132B] px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#F8FAFC] transition"}>
+                      <button type="button" onClick={onOpenResumeModal} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-[#0F766E] hover:bg-indigo-100 transition">Tailor ATS Resume</button>
+                      <button type="button" onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)} className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-[#14261E] px-3.5 py-2.5 text-xs font-semibold text-white transition" : "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-[#FAF8F5] transition"}>
                         {appliedMap[currentDetail.job.id] ? "Applied" : "Mark Applied"}
                       </button>
                     </>
@@ -617,8 +617,8 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                         onClick={() => onSelectJob(r)}
                         className="text-left rounded-lg border border-amber-200/80 bg-white p-2.5 hover:border-indigo-400 transition"
                       >
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4338CA] truncate">{formatEmployerName(r.job.company)}</div>
-                        <div className="text-[13px] font-semibold text-[#0B132B] truncate">{formatJobTitle(r.job.title)}</div>
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0F766E] truncate">{formatEmployerName(r.job.company)}</div>
+                        <div className="text-[13px] font-semibold text-[#14261E] truncate">{formatJobTitle(r.job.title)}</div>
                         <div className="text-[11px] text-slate-500 truncate">{r.job.location || "United States"}</div>
                       </button>
                     ))}
@@ -626,7 +626,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-[#FAF8F5] p-3.5 text-xs">
                 <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Compensation</span><span className="mt-0.5 block font-mono font-bold text-emerald-700">{resolvedSalary}</span></div>
                 <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Verification</span><span className="mt-0.5 block font-semibold text-slate-800">{cleanDisplayDate(currentDetail.fit.dates.verifiedDate)}</span></div>
                 <div><span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Authorization</span><span className={isCitizenOrRestricted ? "mt-0.5 block font-bold text-amber-800" : "mt-0.5 block font-semibold text-slate-800"}>{effectiveSponsorship}</span></div>
@@ -635,15 +635,15 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
                   <span>Full Requisition Description</span>
-                  {isHydratingNow && <span className="text-[11px] font-semibold text-[#4338CA] normal-case animate-pulse">Fetching live ATS description...</span>}
+                  {isHydratingNow && <span className="text-[11px] font-semibold text-[#0F766E] normal-case animate-pulse">Fetching live ATS description...</span>}
                 </div>
                 {resolvedDescription.length > 40 ? (
                   <FormattedJobDescription text={resolvedDescription} />
                 ) : currentDetail.fit.formattedBlocks && currentDetail.fit.formattedBlocks.length > 0 ? (
                   <FormattedJobDescription text={currentDetail.fit.formattedBlocks.join("\n\n")} />
                 ) : (
-                  <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 text-sm leading-relaxed text-slate-600">
-                    Verified open requisition for <strong className="text-[#0B132B]">{formatJobTitle(currentDetail.job.title)}</strong> at <strong className="uppercase text-[#0B132B]">{formatEmployerName(currentDetail.job.company)}</strong> ({(currentDetail.job.location || "United States").toLowerCase() === resolveWorkMode(currentDetail.job).toLowerCase() ? resolveWorkMode(currentDetail.job) : `${currentDetail.job.location || "United States"} · ${resolveWorkMode(currentDetail.job)}`}). Use <strong className="text-[#4338CA]">Tailor ATS Resume</strong> to align your background or click <strong className="text-[#4338CA]">Apply Now &rarr;</strong> to open the full posting and apply.
+                  <div className="rounded-xl border border-slate-200 bg-[#FAF8F5] p-4 text-sm leading-relaxed text-slate-600">
+                    Verified open requisition for <strong className="text-[#14261E]">{formatJobTitle(currentDetail.job.title)}</strong> at <strong className="uppercase text-[#14261E]">{formatEmployerName(currentDetail.job.company)}</strong> ({(currentDetail.job.location || "United States").toLowerCase() === resolveWorkMode(currentDetail.job).toLowerCase() ? resolveWorkMode(currentDetail.job) : `${currentDetail.job.location || "United States"} · ${resolveWorkMode(currentDetail.job)}`}). Use <strong className="text-[#0F766E]">Tailor ATS Resume</strong> to align your background or click <strong className="text-[#0F766E]">Apply Now &rarr;</strong> to open the full posting and apply.
                   </div>
                 )}
               </div>
@@ -652,16 +652,16 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 <div className="border-t border-slate-200 pt-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Jobs You May Also Be Interested In</h3>
-                    <span className="text-[11px] font-semibold text-[#4338CA]">Similar Roles</span>
+                    <span className="text-[11px] font-semibold text-[#0F766E]">Similar Roles</span>
                   </div>
                   <div className="space-y-2">
                     {similarJobs.map((sim) => (
-                      <div key={"sim-" + sim.job.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 hover:border-indigo-300 transition">
+                      <div key={"sim-" + sim.job.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#FAF8F5] p-3 hover:border-indigo-300 transition">
                         <button type="button" onClick={() => onSelectJob(sim)} className="text-left min-w-0 flex-1">
-                          <div className="text-[13px] font-semibold text-[#0B132B] truncate">{formatJobTitle(sim.job.title)}</div>
+                          <div className="text-[13px] font-semibold text-[#14261E] truncate">{formatJobTitle(sim.job.title)}</div>
                           <div className="text-[11px] text-slate-500 truncate">{formatEmployerName(sim.job.company)} &middot; {formatJobSalary(hydratedById[sim.job.id]?.salary_range || sim.job.salary_range || sim.fit.salaryLabel, sim.job)}</div>
                         </button>
-                        <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(sim.job.id), sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-[#4338CA] hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
+                        <Link href={"/apply/" + encodeURIComponent(sim.job.id)} target={isDesktopViewport ? "_blank" : undefined} rel={isDesktopViewport ? "noopener noreferrer" : undefined} onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(sim.job.id), sim.job, sim.fit.workStatusText)} className="shrink-0 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-[#0F766E] hover:bg-indigo-50">Apply ({sim.fit.score}%)</Link>
                       </div>
                     ))}
                   </div>
@@ -685,7 +685,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString() + " views" : "Trending"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
-                <div className="mt-2 text-[15px] font-semibold tracking-tight text-[#0B132B] truncate">{formatJobTitle(spot.job.title)}</div>
+                <div className="mt-2 text-[15px] font-semibold tracking-tight text-[#14261E] truncate">{formatJobTitle(spot.job.title)}</div>
                 <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
@@ -695,10 +695,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             return (
               <button key={"new-" + spot.job.id} type="button" onClick={() => { onSelectJob(spot); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
                 <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[#4338CA] ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[#0F766E] ring-1 ring-indigo-200">Just Added {added ? "· " + added : "Today"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
-                <div className="mt-2 text-[15px] font-semibold tracking-tight text-[#0B132B] truncate">{formatJobTitle(spot.job.title)}</div>
+                <div className="mt-2 text-[15px] font-semibold tracking-tight text-[#14261E] truncate">{formatJobTitle(spot.job.title)}</div>
                 <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
@@ -722,16 +722,16 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <div className="space-y-1.5 border-b border-slate-200 pb-4">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4338CA]">{formatEmployerName(currentDetail.job.company)}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0F766E]">{formatEmployerName(currentDetail.job.company)}</span>
                 {currentDetail.fit.isFortune500 && <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">F500</span>}
-                <span className="rounded border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
+                <span className="rounded border border-slate-200 bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-medium text-slate-700">{resolveWorkMode(currentDetail.job)}</span>
               </div>
-              <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#0B132B] leading-snug">{formatJobTitle(currentDetail.job.title)}</h2>
+              <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#14261E] leading-snug">{formatJobTitle(currentDetail.job.title)}</h2>
               <div className="text-xs text-slate-600">{currentDetail.job.location || "United States"}</div>
               <div className="font-mono text-sm font-bold text-emerald-700">{resolvedSalary}</div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3 text-xs">
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200 bg-[#FAF8F5] p-3 text-xs">
               <div>
                 <span className="block text-[10px] font-bold uppercase text-slate-400">Status</span>
                 <span className="font-semibold text-slate-800">{cleanDisplayDate(currentDetail.fit.dates.verifiedDate)}</span>
@@ -761,7 +761,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => handleApplyClick(e, "/apply/" + encodeURIComponent(currentDetail.job.id), currentDetail.job, currentDetail.fit.workStatusText)}
-              className="flex-1 inline-flex items-center justify-center rounded-xl bg-[#4338CA] px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#3730A3]"
+              className="flex-1 inline-flex items-center justify-center rounded-xl bg-[#0F766E] px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#115E59]"
             >
               Apply Now &rarr;
             </Link>
@@ -771,14 +771,14 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 setMobileDetailOpen(false);
                 onOpenResumeModal();
               }}
-              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-3 text-xs font-bold text-[#4338CA]"
+              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-3 text-xs font-bold text-[#0F766E]"
             >
               Tailor
             </button>
             <button
               type="button"
               onClick={() => onToggleApplied(currentDetail.job, currentDetail.fit.workStatusText)}
-              className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-[#0B132B] px-3 py-3 text-xs font-semibold text-white" : "rounded-xl border border-slate-300 bg-white px-3 py-3 text-xs font-semibold text-slate-700"}
+              className={appliedMap[currentDetail.job.id] ? "rounded-xl border border-slate-900 bg-[#14261E] px-3 py-3 text-xs font-semibold text-white" : "rounded-xl border border-slate-300 bg-white px-3 py-3 text-xs font-semibold text-slate-700"}
             >
               {appliedMap[currentDetail.job.id] ? "Applied" : "Save"}
             </button>

@@ -11,15 +11,15 @@
 @tailwind utilities;
 
 :root {
-  --surface-canvas: #F8FAFC;
+  --surface-canvas: #FAF8F5;
   --surface-card: #FFFFFF;
-  --surface-dark: #0B132B;
+  --surface-dark: #14261E;
   --border-subtle: #E2E8F0;
-  --ink-primary: #0B132B;
+  --ink-primary: #14261E;
   --ink-secondary: #334155;
   --ink-muted: #64748B;
-  --brand-primary: #4338CA;
-  --brand-hover: #3730A3;
+  --brand-primary: #0F766E;
+  --brand-hover: #115E59;
   --status-verified: #059669;
   --status-warning: #D97706;
   --status-danger: #E11D48;

@@ -429,8 +429,8 @@ export default async function ApplyPreCheckPage({
   const hasSpecificCompany = displayJob.company !== "Verified Employer";
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B132B] text-white shadow-sm">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#14261E]">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#14261E] text-white shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-3.5">
           <div className="flex items-center gap-3">
             <Link
@@ -463,13 +463,13 @@ export default async function ApplyPreCheckPage({
                 <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800 mr-2">
                   Expired Role
                 </span>
-                <span className="text-sm font-bold text-slate-900">
+                <span className="text-sm font-bold text-[#14261E]">
                   This posting has expired — explore active recommended roles below
                 </span>
               </div>
               <Link
                 href={hasSpecificCompany ? `/companies/${companySlug}` : "/search"}
-                className="text-xs font-semibold text-indigo-700 hover:underline"
+                className="text-xs font-semibold text-[#115E59] hover:underline"
               >
                 {hasSpecificCompany ? `View all open ${formatEmployerName(displayJob.company)} roles →` : "Browse all active jobs →"}
               </Link>
@@ -482,8 +482,8 @@ export default async function ApplyPreCheckPage({
                     href={`/apply/${item.id}`}
                     className="rounded-xl border border-amber-200 bg-white p-3.5 hover:border-indigo-400 transition block"
                   >
-                    <div className="text-[11px] font-bold text-[#4338CA] truncate">{formatEmployerName(item.company)}</div>
-                    <div className="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">{formatJobTitle(item.title)}</div>
+                    <div className="text-[11px] font-bold text-[#0F766E] truncate">{formatEmployerName(item.company)}</div>
+                    <div className="text-xs font-bold text-[#14261E] line-clamp-2 mt-0.5">{formatJobTitle(item.title)}</div>
                     <div className="text-[11px] text-slate-500 mt-1 truncate">{item.location || "United States"}</div>
                   </Link>
                 ))}
@@ -498,28 +498,28 @@ export default async function ApplyPreCheckPage({
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Link
                   href={hasSpecificCompany ? `/companies/${companySlug}` : "/companies"}
-                  className="font-bold text-[#4338CA] uppercase tracking-wider hover:underline"
+                  className="font-bold text-[#0F766E] uppercase tracking-wider hover:underline"
                 >
                   {displayJob.company}
                 </Link>
                 {displayJob.work_mode && (
-                  <span className="rounded-md bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                  <span className="rounded-md bg-[#FAF8F5] px-2.5 py-0.5 font-medium text-slate-700">
                     {displayJob.work_mode}
                   </span>
                 )}
                 {displayJob.job_type && (
-                  <span className="rounded-md bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                  <span className="rounded-md bg-[#FAF8F5] px-2.5 py-0.5 font-medium text-slate-700">
                     {displayJob.job_type}
                   </span>
                 )}
                 {displayJob.req_id && (
-                  <span className="rounded-md bg-slate-100 px-2.5 py-0.5 font-mono text-slate-600">
+                  <span className="rounded-md bg-[#FAF8F5] px-2.5 py-0.5 font-mono text-slate-600">
                     Req #{displayJob.req_id}
                   </span>
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#14261E]">
                 {displayJob.title}
               </h1>
 
@@ -558,7 +558,7 @@ export default async function ApplyPreCheckPage({
                           ? `/companies/${companySlug}`
                           : "/search"
                     }
-                    className="inline-flex items-center justify-center rounded-xl bg-[#4338CA] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition"
+                    className="inline-flex items-center justify-center rounded-xl bg-[#0F766E] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#115E59] transition"
                   >
                     {similarJobs.length > 0
                       ? "Apply to Active Similar Role →"
@@ -571,14 +571,14 @@ export default async function ApplyPreCheckPage({
                       href={displayJob.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+                      className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-800 hover:bg-[#FAF8F5] transition"
                     >
                       Check Original {displayJob.company} Link ↗
                     </a>
                   )}
                   <Link
                     href={hasSpecificCompany ? `/companies/${companySlug}` : "/companies"}
-                    className="inline-flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition"
+                    className="inline-flex items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-2 text-xs font-bold text-[#115E59] hover:bg-indigo-100 transition"
                   >
                     {hasSpecificCompany ? `All Open Roles at ${displayJob.company}` : "Browse All Hiring Companies"}
                   </Link>
@@ -598,7 +598,7 @@ export default async function ApplyPreCheckPage({
             />
                   <Link
                     href={`/companies/${companySlug}`}
-                    className="inline-flex items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50/70 px-5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition"
+                    className="inline-flex items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50/70 px-5 py-2 text-xs font-semibold text-[#115E59] hover:bg-indigo-100 transition"
                   >
                     More Roles at {displayJob.company} &rarr;
                   </Link>
@@ -630,11 +630,11 @@ export default async function ApplyPreCheckPage({
               Full Requisition Description
             </div>
             {formattedDescription ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-6 sm:p-7">
+              <div className="rounded-xl border border-slate-200 bg-[#FAF8F5]/50 p-6 sm:p-7">
                 <FormattedJobDescription text={formattedDescription} />
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600 space-y-2">
+              <div className="rounded-xl border border-slate-200 bg-[#FAF8F5] p-5 text-sm text-slate-600 space-y-2">
                 <p>
                   {isExpired
                     ? "This requisition has closed on the employer's Applicant Tracking System, so the full archived text is no longer available."
@@ -651,14 +651,14 @@ export default async function ApplyPreCheckPage({
         <section className="rounded-2xl border border-indigo-200/80 bg-white p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#14261E]">
                 Recommended Courses to Close Skill Gaps
               </h2>
               <p className="text-xs text-slate-500">
                 Matched to {formatJobTitle(displayJob.title)} &middot; Partner affiliate links (at no extra cost to you)
               </p>
             </div>
-            <Link href="/courses" className="text-xs font-semibold text-[#4338CA] hover:underline">
+            <Link href="/courses" className="text-xs font-semibold text-[#0F766E] hover:underline">
               Browse all courses &rarr;
             </Link>
           </div>
@@ -669,16 +669,16 @@ export default async function ApplyPreCheckPage({
                 href={`/api/out/course?id=${encodeURIComponent(course.id)}&src=job_detail`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex flex-col justify-between gap-3"
+                className="rounded-xl border border-slate-200 bg-[#FAF8F5]/70 p-4 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5">
                   <span className="inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
                     {course.provider}
                   </span>
-                  <div className="text-xs font-bold text-slate-900 leading-snug">{course.title}</div>
+                  <div className="text-xs font-bold text-[#14261E] leading-snug">{course.title}</div>
                   <div className="text-[11px] text-slate-500">{course.duration} &middot; {course.level}</div>
                 </div>
-                <span className="text-xs font-bold text-[#4338CA]">View Course &rarr;</span>
+                <span className="text-xs font-bold text-[#0F766E]">View Course &rarr;</span>
               </a>
             ))}
           </div>
@@ -687,10 +687,10 @@ export default async function ApplyPreCheckPage({
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#14261E]">
                 Jobs You May Also Be Interested In
               </h2>
-              <Link href="/dashboard" className="text-xs font-semibold text-[#4338CA] hover:underline">
+              <Link href="/dashboard" className="text-xs font-semibold text-[#0F766E] hover:underline">
                 View all &rarr;
               </Link>
             </div>
@@ -700,18 +700,18 @@ export default async function ApplyPreCheckPage({
                   <Link
                     key={item.id}
                     href={`/apply/${item.id}`}
-                    className="block py-3 hover:bg-slate-50 rounded-lg px-2 transition"
+                    className="block py-3 hover:bg-[#FAF8F5] rounded-lg px-2 transition"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="text-xs font-bold text-[#4338CA]">{formatEmployerName(item.company)}</div>
-                        <div className="text-sm font-bold text-slate-900">{formatJobTitle(item.title)}</div>
+                        <div className="text-xs font-bold text-[#0F766E]">{formatEmployerName(item.company)}</div>
+                        <div className="text-sm font-bold text-[#14261E]">{formatJobTitle(item.title)}</div>
                         <div className="text-xs text-slate-500 mt-0.5">
                           {item.location || "United States"} &middot; {item.work_mode || "Remote"}
                           {item.salary_range ? ` · ${item.salary_range}` : ""}
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      <span className="shrink-0 rounded-lg bg-[#FAF8F5] px-2.5 py-1 text-xs font-semibold text-slate-700">
                         View &rarr;
                       </span>
                     </div>
@@ -725,7 +725,7 @@ export default async function ApplyPreCheckPage({
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#14261E]">
                 Most Popular Roles Right Now
               </h2>
               <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
@@ -737,18 +737,18 @@ export default async function ApplyPreCheckPage({
                 <Link
                   key={item.id}
                   href={`/apply/${item.id}`}
-                  className="block py-3 hover:bg-slate-50 rounded-lg px-2 transition"
+                  className="block py-3 hover:bg-[#FAF8F5] rounded-lg px-2 transition"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-xs font-bold text-slate-700">{formatEmployerName(item.company)}</div>
-                      <div className="text-sm font-bold text-slate-900">{formatJobTitle(item.title)}</div>
+                      <div className="text-sm font-bold text-[#14261E]">{formatJobTitle(item.title)}</div>
                       <div className="text-xs text-slate-500 mt-0.5">
                         {item.location || "United States"}
                         {item.salary_range ? ` · ${item.salary_range}` : ""}
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                    <span className="shrink-0 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-[#115E59]">
                       {Number(item.view_count || 1).toLocaleString()} views
                     </span>
                   </div>

@@ -260,7 +260,7 @@ export default function PreferencesPage() {
       <div className="min-h-screen bg-zinc-50 text-zinc-900">
         <Nav active="/preferences" />
         <main className="max-w-4xl mx-auto px-6 py-20 text-center">
-          <div className="h-6 w-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <div className="h-6 w-6 border-2 border-[#0F766E] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-sm text-slate-500">Loading your career preferences...</p>
         </main>
       </div>
@@ -268,17 +268,17 @@ export default function PreferencesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#14261E]">
       <Nav active="/preferences" />
 
       <main className="max-w-4xl mx-auto px-6 py-10 space-y-6">
         <div>
-          <p className="font-mono text-xs uppercase tracking-wider text-indigo-600 font-bold">
+          <p className="font-mono text-xs uppercase tracking-wider text-[#0F766E] font-bold">
             Auto-Applied Home Feed Preferences
           </p>
           <div className="flex flex-wrap items-center gap-2.5 mt-1">
             <h1 className="text-3xl font-extrabold tracking-tight">Career &amp; Filter Preferences</h1>
-            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-extrabold text-white">v2.3.0 Live</span>
+            <span className="rounded-full bg-[#0F766E] px-2.5 py-0.5 text-xs font-extrabold text-white">v2.3.0 Live</span>
           </div>
           <p className="text-sm text-slate-500 mt-1">
             Every filter and keyword rule here is automatically applied when you open the Home Requisition Hub.
@@ -297,7 +297,7 @@ export default function PreferencesPage() {
         )}
 
         
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
+        <section className="rounded-2xl border border-slate-800 bg-[#14261E]/80 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-white">Target Country &amp; Currency</h2>
@@ -305,7 +305,7 @@ export default function PreferencesPage() {
                 Choose one country so your feed shows only that country&apos;s jobs and currency ($ for US, £ for UK).
               </p>
             </div>
-            <span className="rounded-full border border-indigo-500/40 bg-indigo-500/15 px-3 py-1 font-mono text-xs font-semibold text-indigo-200">
+            <span className="rounded-full border border-[#0F766E]/40 bg-indigo-500/15 px-3 py-1 font-mono text-xs font-semibold text-indigo-200">
               {country === "GB" ? "United Kingdom (GBP £)" : "United States (USD $)"}
             </span>
           </div>
@@ -317,7 +317,7 @@ export default function PreferencesPage() {
                 try { localStorage.setItem("careerai_country", "US"); } catch {}
                 if (location === "United Kingdom") setLocation("United States");
               }}
-              className={`rounded-xl border p-3.5 text-left transition ${country === "US" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
+              className={`rounded-xl border p-3.5 text-left transition ${country === "US" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-[#14261E] text-slate-300 hover:border-slate-700"}`}
             >
               <div className="text-sm font-bold">United States (US)</div>
               <div className="mt-0.5 text-xs text-slate-400">US roles only · Salaries in USD ($)</div>
@@ -329,7 +329,7 @@ export default function PreferencesPage() {
                 try { localStorage.setItem("careerai_country", "GB"); } catch {}
                 if (location === "United States") setLocation("United Kingdom");
               }}
-              className={`rounded-xl border p-3.5 text-left transition ${country === "GB" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700"}`}
+              className={`rounded-xl border p-3.5 text-left transition ${country === "GB" ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-800 bg-[#14261E] text-slate-300 hover:border-slate-700"}`}
             >
               <div className="text-sm font-bold">United Kingdom (GB)</div>
               <div className="mt-0.5 text-xs text-slate-400">UK roles only · Salaries in GBP (£)</div>
@@ -337,7 +337,7 @@ export default function PreferencesPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
+        <section className="rounded-2xl border border-slate-800 bg-[#14261E]/80 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-white">Target Industries (Multi-Select · {country === "GB" ? "UK" : "US"})</h2>
@@ -356,7 +356,7 @@ export default function PreferencesPage() {
             <button
               type="button"
               onClick={() => setIndustryDropdownOpen((prev) => !prev)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-left text-sm text-white flex items-center justify-between hover:border-indigo-400 transition"
+              className="w-full rounded-xl border border-slate-700 bg-[#14261E] px-4 py-2.5 text-left text-sm text-white flex items-center justify-between hover:border-indigo-400 transition"
             >
               <span>
                 {selectedIndustries.length === 0
@@ -369,7 +369,7 @@ export default function PreferencesPage() {
             </button>
 
             {industryDropdownOpen && (
-              <div className="mt-2 rounded-xl border border-slate-700 bg-slate-950 p-2 space-y-1 shadow-xl">
+              <div className="mt-2 rounded-xl border border-slate-700 bg-[#14261E] p-2 space-y-1 shadow-xl">
                 <div className="flex items-center justify-between px-2 py-1 border-b border-slate-800 text-[11px]">
                   <button
                     type="button"
@@ -408,7 +408,7 @@ export default function PreferencesPage() {
                   return (
                     <label
                       key={opt.id}
-                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-slate-900 cursor-pointer text-xs"
+                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-[#14261E] cursor-pointer text-xs"
                     >
                       <input
                         type="checkbox"
@@ -425,7 +425,7 @@ export default function PreferencesPage() {
                             return next;
                           });
                         }}
-                        className="mt-0.5 rounded border-slate-600 text-indigo-600 focus:ring-indigo-500"
+                        className="mt-0.5 rounded border-slate-600 text-[#0F766E] focus:ring-[#0F766E]"
                       />
                       <div>
                         <div className="font-semibold text-white">{opt.shortLabel}</div>
@@ -469,14 +469,14 @@ export default function PreferencesPage() {
           <div className="p-6 bg-white border-2 border-indigo-200 rounded-2xl shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#115E59]">
                   Always Show Jobs Containing Title Words (OR Match)
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Any requisition whose job title contains any word below (such as <strong>analyst</strong> or <strong>data</strong>) will always appear in your feed even when Show All Roles is turned off.
                 </p>
               </div>
-              <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
+              <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-[#115E59]">
                 {containsKeywords.length} active word{containsKeywords.length === 1 ? "" : "s"}
               </span>
             </div>
@@ -491,8 +491,8 @@ export default function PreferencesPage() {
                     onClick={() => toggleContainsKeyword(kw)}
                     className={
                       active
-                        ? "px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors bg-indigo-600 text-white border-indigo-600"
-                        : "px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                        ? "px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors bg-[#0F766E] text-white border-[#0F766E]"
+                        : "px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors bg-[#FAF8F5] border-slate-200 text-slate-700 hover:bg-[#FAF8F5]"
                     }
                   >
                     *{kw}* {active && "✓"}
@@ -506,7 +506,7 @@ export default function PreferencesPage() {
                     key={kw}
                     type="button"
                     onClick={() => toggleContainsKeyword(kw)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-indigo-600 text-white border-indigo-600"
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-[#0F766E] text-white border-[#0F766E]"
                   >
                     *{kw}* ✓
                   </button>
@@ -519,12 +519,12 @@ export default function PreferencesPage() {
                 placeholder="Add title words separated by commas (e.g., analyst, data, reporting, sql)..."
                 value={customKeyword}
                 onChange={(e) => setCustomKeyword(e.target.value)}
-                className="flex-1 px-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
+                className="flex-1 px-4 py-2 text-sm bg-[#FAF8F5] border border-slate-200 rounded-xl"
               />
               <button
                 type="button"
                 onClick={addCustomContainsKeyword}
-                className="px-4 py-2 bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl text-xs font-bold"
+                className="px-4 py-2 bg-[#0F766E] text-white hover:bg-[#115E59] rounded-xl text-xs font-bold"
               >
                 Add Word
               </button>
@@ -536,12 +536,12 @@ export default function PreferencesPage() {
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Target Job Titles &amp; Role Families
               </h2>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-700 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#115E59] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={aiExpansion}
                   onChange={(e) => setAiExpansion(e.target.checked)}
-                  className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                  className="rounded border-indigo-300 text-[#0F766E] focus:ring-[#0F766E]"
                 />
                 AI Smart Title Expansion (Auto-include related roles)
               </label>
@@ -557,8 +557,8 @@ export default function PreferencesPage() {
                     onClick={() => toggleRole(role)}
                     className={
                       active
-                        ? "px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors bg-indigo-600 text-white border-indigo-600"
-                        : "px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                        ? "px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors bg-[#0F766E] text-white border-[#0F766E]"
+                        : "px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors bg-[#FAF8F5] border-slate-200 text-slate-700 hover:bg-[#FAF8F5]"
                     }
                   >
                     {role} {active && "✓"}
@@ -573,12 +573,12 @@ export default function PreferencesPage() {
                 placeholder="Add exact title (e.g., Lead Data Analyst, Snowflake Architect)..."
                 value={customRole}
                 onChange={(e) => setCustomRole(e.target.value)}
-                className="flex-1 px-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
+                className="flex-1 px-4 py-2 text-sm bg-[#FAF8F5] border border-slate-200 rounded-xl"
               />
               <button
                 type="button"
                 onClick={addCustomRole}
-                className="px-4 py-2 bg-slate-900 text-white hover:bg-slate-800 rounded-xl text-xs font-bold"
+                className="px-4 py-2 bg-[#14261E] text-white hover:bg-slate-800 rounded-xl text-xs font-bold"
               >
                 Add
               </button>
@@ -587,7 +587,7 @@ export default function PreferencesPage() {
             {aiExpansion && expandedPreview.length > selectedRoles.length && (
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 text-xs text-indigo-900">
                 <span className="font-bold">AI Auto-Included ({expandedPreview.length} titles): </span>
-                <span className="text-indigo-700">{expandedPreview.join(", ")}</span>
+                <span className="text-[#115E59]">{expandedPreview.join(", ")}</span>
               </div>
             )}
           </div>
@@ -597,7 +597,7 @@ export default function PreferencesPage() {
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Location &amp; Country</h2>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Country Scope</label>
-                <select value={country} onChange={(e) => { const next = e.target.value === "GB" ? "GB" : "US"; setCountry(next); try { localStorage.setItem("careerai_country", next); } catch {} }} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={country} onChange={(e) => { const next = e.target.value === "GB" ? "GB" : "US"; setCountry(next); try { localStorage.setItem("careerai_country", next); } catch {} }} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-slate-200 rounded-xl">
                   <option value="US">United States (US · USD $)</option>
                   <option value="GB">United Kingdom (GB · GBP £)</option>
                 </select>
@@ -609,7 +609,7 @@ export default function PreferencesPage() {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g., Virginia Beach, VA or Remote"
-                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-slate-200 rounded-xl"
                 />
               </div>
             </div>
@@ -618,7 +618,7 @@ export default function PreferencesPage() {
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Employment &amp; Sponsorship</h2>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Employment Type</label>
-                <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-slate-200 rounded-xl">
                   <option value="ALL">All Employment Types</option>
                   <option value="Full-time">Full-time</option>
                   <option value="Contract">Contract</option>
@@ -628,7 +628,7 @@ export default function PreferencesPage() {
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Visa Sponsorship &amp; Authorization</label>
-                <select value={workStatus} onChange={(e) => setWorkStatus(e.target.value)} className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={workStatus} onChange={(e) => setWorkStatus(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-slate-200 rounded-xl">
                   <option value="ALL">All Sponsorship Statuses (Any)</option>
                   <option value="SPONSORSHIP_FRIENDLY">Sponsorship Friendly (H1B / OPT / Visa)</option>
                   <option value="NOT_SPECIFIED">Not Specified (Open / Standard US)</option>
@@ -642,7 +642,7 @@ export default function PreferencesPage() {
             <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Minimum Base Salary</h2>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-extrabold font-mono text-slate-900">{"$" + minSalary.toLocaleString()}</span>
+                <span className="text-2xl font-extrabold font-mono text-[#14261E]">{"$" + minSalary.toLocaleString()}</span>
                 <span className="text-xs text-slate-400">/ year</span>
               </div>
               <input
@@ -668,8 +668,8 @@ export default function PreferencesPage() {
                       onClick={() => toggleMode(mode)}
                       className={
                         active
-                          ? "flex-1 py-2 capitalize rounded-xl text-xs font-bold border transition bg-slate-900 text-white border-slate-900"
-                          : "flex-1 py-2 capitalize rounded-xl text-xs font-bold border transition bg-slate-50 border-slate-200 text-slate-600"
+                          ? "flex-1 py-2 capitalize rounded-xl text-xs font-bold border transition bg-[#14261E] text-white border-slate-900"
+                          : "flex-1 py-2 capitalize rounded-xl text-xs font-bold border transition bg-[#FAF8F5] border-slate-200 text-slate-600"
                       }
                     >
                       {mode}
@@ -686,7 +686,7 @@ export default function PreferencesPage() {
                     className={
                       minScore === s.val
                         ? "rounded-lg bg-emerald-700 py-1.5 text-xs font-bold text-white"
-                        : "rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-xs font-semibold text-slate-700"
+                        : "rounded-lg border border-slate-200 bg-[#FAF8F5] py-1.5 text-xs font-semibold text-slate-700"
                     }
                   >
                     {s.label}
@@ -699,22 +699,22 @@ export default function PreferencesPage() {
           <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Eligibility &amp; Feed Quality Filters</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-              <button type="button" onClick={() => setFortune500Only((p) => !p)} className={fortune500Only ? "text-left rounded-xl bg-amber-600 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+              <button type="button" onClick={() => setFortune500Only((p) => !p)} className={fortune500Only ? "text-left rounded-xl bg-amber-600 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-[#FAF8F5] px-3.5 py-2.5 font-semibold text-slate-700"}>
                 {fortune500Only ? "✓ Fortune 500 Only" : "Fortune 500 Only"}
               </button>
-              <button type="button" onClick={() => setHideGreenCard((p) => !p)} className={hideGreenCard ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+              <button type="button" onClick={() => setHideGreenCard((p) => !p)} className={hideGreenCard ? "text-left rounded-xl bg-[#0F766E] px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-[#FAF8F5] px-3.5 py-2.5 font-semibold text-slate-700"}>
                 {hideGreenCard ? "✓ No GC / Clearance Required" : "No GC / Clearance Required"}
               </button>
-              <button type="button" onClick={() => setHideMandatoryMasters((p) => !p)} className={hideMandatoryMasters ? "text-left rounded-xl bg-indigo-600 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+              <button type="button" onClick={() => setHideMandatoryMasters((p) => !p)} className={hideMandatoryMasters ? "text-left rounded-xl bg-[#0F766E] px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-[#FAF8F5] px-3.5 py-2.5 font-semibold text-slate-700"}>
                 {hideMandatoryMasters ? "✓ No Master's Required" : "No Master's Required"}
               </button>
-              <button type="button" onClick={() => setHideApplied((p) => !p)} className={hideApplied ? "text-left rounded-xl bg-slate-900 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+              <button type="button" onClick={() => setHideApplied((p) => !p)} className={hideApplied ? "text-left rounded-xl bg-[#14261E] px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-[#FAF8F5] px-3.5 py-2.5 font-semibold text-slate-700"}>
                 {hideApplied ? "✓ Hide Already Applied Jobs" : "Hide Already Applied Jobs"}
               </button>
-              <button type="button" onClick={() => setHideStale30d((p) => !p)} className={hideStale30d ? "text-left rounded-xl bg-slate-900 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+              <button type="button" onClick={() => setHideStale30d((p) => !p)} className={hideStale30d ? "text-left rounded-xl bg-[#14261E] px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-[#FAF8F5] px-3.5 py-2.5 font-semibold text-slate-700"}>
                 {hideStale30d ? "✓ Hide Stale (>30 Days)" : "Hide Stale (>30 Days)"}
               </button>
-              <button type="button" onClick={() => setShowExpiredJobs((p) => !p)} className={showExpiredJobs ? "text-left rounded-xl bg-amber-700 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-semibold text-slate-700"}>
+              <button type="button" onClick={() => setShowExpiredJobs((p) => !p)} className={showExpiredJobs ? "text-left rounded-xl bg-amber-700 px-3.5 py-2.5 font-bold text-white" : "text-left rounded-xl border border-slate-200 bg-[#FAF8F5] px-3.5 py-2.5 font-semibold text-slate-700"}>
                 {showExpiredJobs ? "✓ Include Expired Jobs" : "Include Expired Jobs"}
               </button>
             </div>
@@ -722,7 +722,7 @@ export default function PreferencesPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Role Track</label>
-                <select value={trackFilter} onChange={(e) => setTrackFilter(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={trackFilter} onChange={(e) => setTrackFilter(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-slate-200 rounded-xl">
                   <option value="ALL">All Tracks</option>
                   <option value="ANALYST">Data Analyst</option>
                   <option value="ENGINEER">Data / Analytics Eng</option>
@@ -732,7 +732,7 @@ export default function PreferencesPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Geographic Zone</label>
-                <select value={zone} onChange={(e) => setZone(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={zone} onChange={(e) => setZone(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-slate-200 rounded-xl">
                   <option value="ALL">All Zones</option>
                   <option value="VA_DMV">VA / DMV Metro</option>
                   <option value="REMOTE">Remote US</option>
@@ -740,7 +740,7 @@ export default function PreferencesPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Years of Experience</label>
-                <select value={yearsExp} onChange={(e) => setYearsExp(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={yearsExp} onChange={(e) => setYearsExp(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-slate-200 rounded-xl">
                   <option value="ALL">Any Experience</option>
                   <option value="0-3">0–3 Years</option>
                   <option value="3-5">3–5 Years</option>
@@ -750,7 +750,7 @@ export default function PreferencesPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Posted Freshness</label>
-                <select value={freshness} onChange={(e) => setFreshness(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                <select value={freshness} onChange={(e) => setFreshness(e.target.value as any)} className="w-full px-3 py-2 text-xs bg-[#FAF8F5] border border-slate-200 rounded-xl">
                   <option value="ALL">Any Time</option>
                   <option value="NEW">New Today</option>
                   <option value="24H">Last 24 Hours</option>
@@ -764,7 +764,7 @@ export default function PreferencesPage() {
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-sm transition text-sm"
+            className="w-full py-4 bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white font-bold rounded-xl shadow-sm transition text-sm"
           >
             {isSaving ? "Saving & Applying Filters..." : "Save & Auto-Apply Preferences to Home Feed →"}
           </button>

@@ -346,11 +346,11 @@ export function GatedSearchClient({
       {/* Header Row */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+          <h1 className="text-2xl font-bold text-[#14261E] sm:text-3xl">
             Verified Role Explorer
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Showing <span className="font-semibold text-slate-900">{filteredJobs.length.toLocaleString()}</span> of{" "}
+            Showing <span className="font-semibold text-[#14261E]">{filteredJobs.length.toLocaleString()}</span> of{" "}
             {totalActiveCount.toLocaleString()} verified direct-ATS roles
           </p>
         </div>
@@ -359,7 +359,7 @@ export function GatedSearchClient({
           <button
             type="button"
             onClick={() => (isPro ? setShowAlertModal(true) : setShowTrialModal(true))}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 sm:text-sm"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0F766E] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#115E59] sm:text-sm"
           >
             <span>🔔 {isPro ? "Save Role Alert" : "Instant Role Alerts (Pro)"}</span>
           </button>
@@ -378,7 +378,7 @@ export function GatedSearchClient({
               value={titleQuery}
               onChange={(e) => setTitleQuery(e.target.value)}
               placeholder="e.g. Data Analyst, Snowflake, Stripe..."
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-[#14261E] focus:border-[#0F766E] focus:outline-none"
             />
           </div>
 
@@ -392,7 +392,7 @@ export function GatedSearchClient({
                 setCountryFilter(e.target.value);
                 setStateFilter("all");
               }}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#14261E] focus:border-[#0F766E] focus:outline-none"
             >
               <option value="all">All Countries (US &amp; UK)</option>
               {countryOptions.map((cc) => (
@@ -407,7 +407,7 @@ export function GatedSearchClient({
             <button
               type="button"
               onClick={() => setShowMoreFilters((prev) => !prev)}
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              className="flex-1 rounded-xl border border-slate-200 bg-[#FAF8F5] px-3.5 py-2 text-sm font-semibold text-slate-800 transition hover:bg-[#FAF8F5]"
             >
               {showMoreFilters ? "Hide Filters ▲" : `More Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ""} ▼`}
             </button>
@@ -415,7 +415,7 @@ export function GatedSearchClient({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-[#FAF8F5]"
               >
                 Reset
               </button>
@@ -430,8 +430,8 @@ export function GatedSearchClient({
             onClick={() => setWorkModeFilter((prev) => (prev === "remote" ? "all" : "remote"))}
             className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
               workModeFilter === "remote"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-[#0F766E] text-white"
+                : "bg-[#FAF8F5] text-slate-700 hover:bg-slate-200"
             }`}
           >
             100% Remote
@@ -441,8 +441,8 @@ export function GatedSearchClient({
             onClick={() => setCountryFilter((prev) => (prev === "US" ? "all" : "US"))}
             className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
               countryFilter === "US"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-[#0F766E] text-white"
+                : "bg-[#FAF8F5] text-slate-700 hover:bg-slate-200"
             }`}
           >
             United States ($)
@@ -452,8 +452,8 @@ export function GatedSearchClient({
             onClick={() => setCountryFilter((prev) => (prev === "GB" ? "all" : "GB"))}
             className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
               countryFilter === "GB"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "bg-[#0F766E] text-white"
+                : "bg-[#FAF8F5] text-slate-700 hover:bg-slate-200"
             }`}
           >
             United Kingdom (£)
@@ -492,7 +492,7 @@ export function GatedSearchClient({
               <select
                 value={stateFilter}
                 onChange={(e) => setStateFilter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#14261E]"
               >
                 <option value="all">All States / Regions</option>
                 {stateOptions.map((st) => (
@@ -513,7 +513,7 @@ export function GatedSearchClient({
                 value={cityQuery}
                 onChange={(e) => setCityQuery(e.target.value)}
                 placeholder="Select or type city..."
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#14261E]"
               />
               <datalist id="careerai-city-options">
                 {cityOptions.map((ct) => (
@@ -529,7 +529,7 @@ export function GatedSearchClient({
               <select
                 value={experienceFilter}
                 onChange={(e) => setExperienceFilter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#14261E]"
               >
                 <option value="all">All Experience Levels</option>
                 <option value="entry">Entry / Junior</option>
@@ -545,7 +545,7 @@ export function GatedSearchClient({
               <select
                 value={maxAgeDays}
                 onChange={(e) => setMaxAgeDays(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#14261E]"
               >
                 <option value="all">Any Time</option>
                 <option value="1">Last 24 Hours</option>
@@ -562,7 +562,7 @@ export function GatedSearchClient({
               <select
                 value={minSalaryFilter}
                 onChange={(e) => setMinSalaryFilter(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#14261E]"
               >
                 <option value={0}>Any Salary</option>
                 <option value={80000}>$80,000+</option>
@@ -579,7 +579,7 @@ export function GatedSearchClient({
               <select
                 value={workModeFilter}
                 onChange={(e) => setWorkModeFilter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#14261E]"
               >
                 <option value="all">All Work Modes</option>
                 <option value="remote">100% Remote</option>
@@ -595,7 +595,7 @@ export function GatedSearchClient({
               <select
                 value={visaFilter}
                 onChange={(e) => setVisaFilter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#14261E]"
               >
                 <option value="all">All Eligibility Types</option>
                 <option value="greencard">Green Card / Sponsorship Friendly</option>
@@ -620,7 +620,7 @@ export function GatedSearchClient({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                className="mt-3 rounded-xl bg-[#14261E] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
               >
                 Reset Filters
               </button>
@@ -634,13 +634,13 @@ export function GatedSearchClient({
                   onClick={() => setSelectedJob(job)}
                   className={`cursor-pointer rounded-2xl border p-4 transition ${
                     isSelected
-                      ? "border-indigo-500 bg-indigo-50/40 shadow-sm"
+                      ? "border-[#0F766E] bg-indigo-50/40 shadow-sm"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-bold text-slate-900">
+                      <h3 className="font-bold text-[#14261E]">
                         {sanitizeJobTitle(job.title)}
                       </h3>
                       <p className="text-xs font-medium text-slate-600">
@@ -650,7 +650,7 @@ export function GatedSearchClient({
                     <Link
                       href={`/jobs/${buildJobSlug(job)}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="text-xs font-semibold text-indigo-600 hover:underline"
+                      className="text-xs font-semibold text-[#0F766E] hover:underline"
                     >
                       Details ↗
                     </Link>
@@ -662,7 +662,7 @@ export function GatedSearchClient({
                       </span>
                     )}
                     {job.work_mode && (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700">
+                      <span className="rounded-full bg-[#FAF8F5] px-2.5 py-0.5 text-slate-700">
                         {job.work_mode}
                       </span>
                     )}
@@ -672,11 +672,11 @@ export function GatedSearchClient({
                       </span>
                     )}
                     {formatPortalAddedEastern(job.first_seen_at) && (
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-600">
+                      <span className="rounded-full border border-slate-200 bg-[#FAF8F5] px-2.5 py-0.5 text-slate-600">
                         Added {formatPortalAddedEastern(job.first_seen_at)}
                       </span>
                     )}
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-500">
+                    <span className="rounded-full bg-[#FAF8F5] px-2.5 py-0.5 text-slate-500">
                       {getJobAgeDays(job)}d ago
                     </span>
                   </div>
@@ -689,7 +689,7 @@ export function GatedSearchClient({
               <button
                 type="button"
                 onClick={() => setVisibleLimit((prev) => prev + 50)}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-[#FAF8F5]"
               >
                 Show More ({filteredJobs.length - visibleLimit} remaining)
               </button>
@@ -703,7 +703,7 @@ export function GatedSearchClient({
             {activePreviewJob ? (
               <div className="space-y-4">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">
+                  <h2 className="text-lg font-bold text-[#14261E]">
                     {sanitizeJobTitle(activePreviewJob.title)}
                   </h2>
                   <p className="text-xs font-medium text-slate-600">
@@ -717,14 +717,14 @@ export function GatedSearchClient({
                       href={activePreviewJob.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                      className="rounded-xl bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#115E59]"
                     >
                       Apply Direct ↗
                     </a>
                   )}
                   <Link
                     href={`/jobs/${buildJobSlug(activePreviewJob)}`}
-                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-[#FAF8F5]"
                   >
                     Full Page
                   </Link>
@@ -735,7 +735,7 @@ export function GatedSearchClient({
                 </div>
 
                 <div className="border-t border-slate-100 pt-3">
-                  <p className="mb-2 text-xs font-bold text-slate-900">Free-First Skill Courses</p>
+                  <p className="mb-2 text-xs font-bold text-[#14261E]">Free-First Skill Courses</p>
                   <ul className="space-y-1.5">
                     {extractJobSkillsAndCourses(
                       sanitizeJobTitle(activePreviewJob.title),
@@ -749,7 +749,7 @@ export function GatedSearchClient({
                             href={c.url}
                             target="_blank"
                             rel={c.isAffiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"}
-                            className="text-xs text-indigo-600 hover:underline"
+                            className="text-xs text-[#0F766E] hover:underline"
                           >
                             [{c.isFree ? "Free" : "Partner"}] {c.title} ↗
                           </a>
@@ -768,14 +768,14 @@ export function GatedSearchClient({
       </div>
 
       {showTrialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14261E]/60 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between">
               <div>
-                <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-[#115E59]">
                   CareerAI Pro • Cancel Anytime
                 </span>
-                <h2 className="mt-2 text-xl font-bold text-slate-900">
+                <h2 className="mt-2 text-xl font-bold text-[#14261E]">
                   Unlock Instant Role Alerts, AI Resume Tailoring &amp; Ad-Free Mode
                 </h2>
               </div>
@@ -798,13 +798,13 @@ export function GatedSearchClient({
               <button
                 type="button"
                 onClick={() => setShowTrialModal(false)}
-                className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-[#FAF8F5]"
               >
                 Continue Browsing Free
               </button>
               <Link
                 href="/pricing"
-                className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                className="rounded-xl bg-[#0F766E] px-5 py-2 text-xs font-semibold text-white hover:bg-[#115E59]"
               >
                 View Pro Plans →
               </Link>
@@ -814,13 +814,13 @@ export function GatedSearchClient({
       )}
 
       {showAlertModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14261E]/60 p-4">
           <form
             onSubmit={handleSaveAlert}
             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">🔔 Create New Role Alert</h2>
+              <h2 className="text-lg font-bold text-[#14261E]">🔔 Create New Role Alert</h2>
               <button
                 type="button"
                 onClick={() => setShowAlertModal(false)}
@@ -870,14 +870,14 @@ export function GatedSearchClient({
               <button
                 type="button"
                 onClick={() => setShowAlertModal(false)}
-                className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-[#FAF8F5]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={alertSaving}
-                className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="rounded-xl bg-[#0F766E] px-5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50"
               >
                 {alertSaving ? "Saving..." : "Save Alert"}
               </button>
