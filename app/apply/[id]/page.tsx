@@ -468,7 +468,7 @@ export default async function ApplyPreCheckPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-24">
         {isExpired && (
           <section className="rounded-2xl border border-amber-300 bg-amber-50/95 p-5 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

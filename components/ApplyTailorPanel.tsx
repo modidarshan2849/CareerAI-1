@@ -569,24 +569,53 @@ export function ApplyTailorPanel({
           keywords: skills,
           url: applyUrl,
         }}
-        candidate={{
-          candidateName: "Darshan Modi",
-          candidateHeadline: "Senior Data Analyst II | Snowflake, SQL & Enterprise Analytics",
-          candidateContact: "Virginia Beach, VA • modidarshan@gmail.com",
-          executiveSummary:
-            "Senior Data Analyst II with 10+ years delivering enterprise Snowflake/SQL pipelines, executive KPI models, and audit-ready financial and supply-chain analytics.",
-          profileSkillsText: Array.isArray(skills) && skills.length > 0
-            ? skills.join(", ")
-            : "SQL, Snowflake, dbt, ETL, Python, Data Modeling, KPI Reporting, Dashboarding",
-          roles: DEFAULT_MIRROR_ROLES.map((r) => ({
-            title: r.position,
-            org: r.company,
-            period: r.period,
-            bullets: r.alignedBullets,
-          })),
-          educationAndCerts: ["Bachelor of Computer Applications (BCA) — Navgujarat College, Ahmedabad"],
-          awardsAndImpact: ["Led revenue protection analytics team of ~20 analysts at Royal Mail Group"],
-        }}
+        candidate={(() => {
+          const info: any = buildExportPayload();
+          return {
+            candidateName: info?.candidateName || "Candidate",
+            candidateHeadline:
+              (typeof info?.profile === "object" &&
+                (info.profile?.candidateHeadline || info.profile?.headline)) ||
+              "Senior Data Analyst II — Snowflake, SQL & Enterprise BI",
+            candidateContact: [
+              info?.candidateLocation,
+              info?.candidateEmail,
+              info?.candidatePhone,
+            ]
+              .filter(Boolean)
+              .join(" • "),
+            executiveSummary: tailoredResume?.summary || "",
+            profileSkillsText: (
+              Array.isArray(tailoredResume?.coreCompetencies) && tailoredResume.coreCompetencies.length > 0
+                ? tailoredResume.coreCompetencies.flatMap((g: any) => (Array.isArray(g.skills) ? g.skills : []))
+                : skills
+            ).join(", "),
+            roles: (
+              Array.isArray(tailoredResume?.tailoredExperience) && tailoredResume.tailoredExperience.length > 0
+                ? tailoredResume.tailoredExperience
+                : DEFAULT_MIRROR_ROLES
+            ).map((r: any) => ({
+              title: r.position,
+              org: r.company,
+              period: r.period,
+              bullets: Array.isArray(r.alignedBullets) ? r.alignedBullets : [],
+            })),
+            educationAndCerts: (
+              Array.isArray(tailoredResume?.education) && tailoredResume.education.length > 0
+                ? tailoredResume.education
+                : DEFAULT_MIRROR_EDUCATION
+            ).map((ed: any) =>
+              typeof ed === "string"
+                ? ed
+                : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")
+            ),
+            awardsAndImpact: (
+              Array.isArray(tailoredResume?.awards) && tailoredResume.awards.length > 0
+                ? tailoredResume.awards
+                : DEFAULT_MIRROR_AWARDS
+            ).map((aw: any) => String(aw)),
+          };
+        })()}
       />
     </div>
   );
