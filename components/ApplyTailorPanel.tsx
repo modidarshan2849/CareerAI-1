@@ -549,7 +549,7 @@ export function ApplyTailorPanel({
           </div>
         </div>
       )}
-<div className="mt-4 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+<div className="mt-6 mb-4 w-full rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm clear-both">
               <AtsResumeModal
         open={true}
         inline={true}
@@ -576,7 +576,7 @@ export function ApplyTailorPanel({
             ]
               .filter(Boolean)
               .join(" • "),
-            executiveSummary: tailoredResume?.summary || "",
+            executiveSummary: tailoredResume?.summary || `Senior Data Analyst II with extensive experience in Snowflake, SQL, enterprise BI, and revenue-protection analytics, aligning verified delivery outcomes directly with ${title} at ${company}.`,
             profileSkillsText: (
               Array.isArray(tailoredResume?.coreCompetencies) && tailoredResume.coreCompetencies.length > 0
                 ? tailoredResume.coreCompetencies.flatMap((g: any) => (Array.isArray(g.skills) ? g.skills : []))

@@ -249,13 +249,13 @@ export function AtsResumeModal({
             >
               Export PDF
             </button>
-            <button
+            {!inline && (<button
               type="button"
               onClick={() => onClose?.()}
               className="px-3.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold"
             >
               ✕ Close
-            </button>
+            </button>)}
           </div>
         </div>
 
