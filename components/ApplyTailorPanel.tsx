@@ -558,7 +558,7 @@ export function ApplyTailorPanel({
           </div>
         </div>
       )}
-<div className="mt-4 rounded-2xl border border-slate-200 bg-white overflow-hidden">
+<div className="mt-4 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
               <AtsResumeModal
         open={true}
         inline={true}
@@ -592,7 +592,9 @@ export function ApplyTailorPanel({
                 : skills
             ).join(", "),
             roles: (
-              Array.isArray(tailoredResume?.tailoredExperience) && tailoredResume.tailoredExperience.length > 0
+              Array.isArray(tailoredResume?.tailoredExperience) &&
+              tailoredResume.tailoredExperience.length > 0 &&
+              !String(tailoredResume.tailoredExperience[0]?.position || "").toLowerCase().includes("aligned experience")
                 ? tailoredResume.tailoredExperience
                 : DEFAULT_MIRROR_ROLES
             ).map((r: any) => ({
