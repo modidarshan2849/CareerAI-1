@@ -58,7 +58,8 @@ export const DEFAULT_ATS_CHECK_TERMS = [
 
 interface AtsResumeModalProps {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
+  inline?: boolean;
   job: AtsResumeJob | null;
   candidate: AtsResumeCandidate;
   checkTerms?: string[];
@@ -67,6 +68,7 @@ interface AtsResumeModalProps {
 export function AtsResumeModal({
   open,
   onClose,
+  inline = false,
   job,
   candidate,
   checkTerms = DEFAULT_ATS_CHECK_TERMS,
@@ -100,7 +102,7 @@ export function AtsResumeModal({
     return { matched, missing, pct, skillsList };
   }, [job, candidate, checkTerms]);
 
-  if (!open) return null;
+  if (!inline && !open) return null;
 
   const downloadWordDoc = () => {
     const html = `
@@ -210,11 +212,11 @@ export function AtsResumeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#14261E]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
-      onClick={onClose}
+      className={inline ? "w-full" : "fixed inset-0 z-50 bg-[#14261E]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"}
+      onClick={() => onClose?.()}
     >
       <div
-        className="bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-hidden"
+        className={inline ? "bg-white w-full rounded-2xl border border-slate-200 flex flex-col overflow-hidden" : "bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-hidden"}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bg-[#14261E] text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
@@ -249,7 +251,7 @@ export function AtsResumeModal({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => onClose?.()}
               className="px-3.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold"
             >
               ✕ Close

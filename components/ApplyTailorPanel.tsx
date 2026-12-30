@@ -558,7 +558,68 @@ export function ApplyTailorPanel({
           </div>
         </div>
       )}
-      <AtsResumeModal
+<div className="mt-4 rounded-2xl border border-slate-200 bg-white overflow-hidden">
+              <AtsResumeModal
+        open={true}
+        inline={true}
+        job={{
+          id: jobId,
+          title,
+          company,
+          description,
+          keywords: skills,
+          url: applyUrl,
+        }}
+        candidate={(() => {
+          const info: any = buildExportPayload();
+          return {
+            candidateName: info?.candidateName || "Candidate",
+            candidateHeadline:
+              (typeof info?.profile === "object" &&
+                (info.profile?.candidateHeadline || info.profile?.headline)) ||
+              "Senior Data Analyst II — Snowflake, SQL & Enterprise BI",
+            candidateContact: [
+              info?.candidateLocation,
+              info?.candidateEmail,
+              info?.candidatePhone,
+            ]
+              .filter(Boolean)
+              .join(" • "),
+            executiveSummary: tailoredResume?.summary || "",
+            profileSkillsText: (
+              Array.isArray(tailoredResume?.coreCompetencies) && tailoredResume.coreCompetencies.length > 0
+                ? tailoredResume.coreCompetencies.flatMap((g: any) => (Array.isArray(g.skills) ? g.skills : []))
+                : skills
+            ).join(", "),
+            roles: (
+              Array.isArray(tailoredResume?.tailoredExperience) && tailoredResume.tailoredExperience.length > 0
+                ? tailoredResume.tailoredExperience
+                : DEFAULT_MIRROR_ROLES
+            ).map((r: any) => ({
+              title: r.position,
+              org: r.company,
+              period: r.period,
+              bullets: Array.isArray(r.alignedBullets) ? r.alignedBullets : [],
+            })),
+            educationAndCerts: (
+              Array.isArray(tailoredResume?.education) && tailoredResume.education.length > 0
+                ? tailoredResume.education
+                : DEFAULT_MIRROR_EDUCATION
+            ).map((ed: any) =>
+              typeof ed === "string"
+                ? ed
+                : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")
+            ),
+            awardsAndImpact: (
+              Array.isArray(tailoredResume?.awards) && tailoredResume.awards.length > 0
+                ? tailoredResume.awards
+                : DEFAULT_MIRROR_AWARDS
+            ).map((aw: any) => String(aw)),
+          };
+        })()}
+      />
+      </div>
+            <AtsResumeModal
         open={showSharedAtsModal}
         onClose={() => setShowSharedAtsModal(false)}
         job={{
