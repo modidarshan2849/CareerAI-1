@@ -129,7 +129,7 @@ export default function AdminCommandCenterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-[#0B132B] text-slate-100">
 
         {opsRedCount > 0 && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/50 bg-rose-950/80 px-4 py-3 text-rose-100 shadow-sm">
@@ -163,19 +163,19 @@ export default function AdminCommandCenterPage() {
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <Link
               href="/dashboard"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:bg-slate-800"
+              className="rounded-lg border border-slate-700 bg-[#0B132B] px-3 py-2 font-semibold text-slate-200 hover:bg-slate-800"
             >
               ← Dashboard
             </Link>
             <Link
               href="/admin/architecture"
-              className="rounded-lg border border-indigo-500/40 bg-indigo-950/60 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-900/70"
+              className="rounded-lg border border-[#4338CA]/40 bg-indigo-950/60 px-3 py-2 font-semibold text-indigo-200 hover:bg-indigo-900/70"
             >
               Architecture &amp; Quotas
             </Link>
             <Link
               href="/admin/tasks"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:bg-slate-800"
+              className="rounded-lg border border-slate-700 bg-[#0B132B] px-3 py-2 font-semibold text-slate-200 hover:bg-slate-800"
             >
               Ops Tasks
             </Link>
@@ -190,7 +190,7 @@ export default function AdminCommandCenterPage() {
             <button
               type="button"
               onClick={loadOverview}
-              className="rounded-lg bg-indigo-600 px-3.5 py-2 font-semibold text-white hover:bg-indigo-500"
+              className="rounded-lg bg-[#4338CA] px-3.5 py-2 font-semibold text-white hover:bg-indigo-500"
             >
               Refresh
             </button>
@@ -238,7 +238,7 @@ export default function AdminCommandCenterPage() {
               type="button"
               onClick={() => setTab(t)}
               className={`rounded-lg px-4 py-2 transition ${
-                tab === t ? "bg-indigo-600 text-white" : "bg-slate-900 text-slate-400 hover:text-white"
+                tab === t ? "bg-[#4338CA] text-white" : "bg-[#0B132B] text-slate-400 hover:text-white"
               }`}
             >
               {t === "OVERVIEW"
@@ -258,7 +258,7 @@ export default function AdminCommandCenterPage() {
           <div className="space-y-6">
             <ReliabilityAccuracyCard />
           <AdminCatalogAuditCard />
-            <div className="rounded-2xl border border-purple-500/40 bg-slate-900/90 p-5 space-y-3">
+            <div className="rounded-2xl border border-purple-500/40 bg-[#0B132B]/90 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-white">AI Assistant &amp; Search Visibility (Plain-English Summary)</h2>
@@ -271,28 +271,28 @@ export default function AdminCommandCenterPage() {
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                <div className="rounded-xl border border-slate-800 bg-[#0B132B] p-3.5">
                   <div className="text-[11px] text-slate-400">AI Resume &amp; Prep Actions</div>
                   <div className="mt-1 text-base font-extrabold text-white">
                     {data.aiTelemetry?.aiCallsLast24h ?? 0} today · {data.aiTelemetry?.totalAiCallsMtd ?? 0} this month
                   </div>
                   <div className="mt-0.5 text-[11px] text-slate-400">Tailored resumes, cover letters &amp; prep</div>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                <div className="rounded-xl border border-slate-800 bg-[#0B132B] p-3.5">
                   <div className="text-[11px] text-slate-400">Free AI Credits Remaining</div>
                   <div className="mt-1 text-base font-extrabold text-emerald-300">
                     {Math.max(0, Math.round(100 - (((data.aiTelemetry?.geminiUnitsMtd ?? 0) / 15000) * 100)))}% left ($0.00 cost)
                   </div>
                   <div className="mt-0.5 text-[11px] text-emerald-400">Primary + 2 automatic AI backups</div>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                <div className="rounded-xl border border-slate-800 bg-[#0B132B] p-3.5">
                   <div className="text-[11px] text-slate-400">AI Search Recommendations</div>
                   <div className="mt-1 text-sm font-bold text-purple-200">
                     ChatGPT · Perplexity · Claude · Google
                   </div>
                   <div className="mt-0.5 text-[11px] text-slate-400">AI engines can read &amp; cite your jobs</div>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+                <div className="rounded-xl border border-slate-800 bg-[#0B132B] p-3.5">
                   <div className="text-[11px] text-slate-400">Multi-Lane Auto-Failover</div>
                   <div className="mt-1 text-sm font-bold text-indigo-300">
                     4 Independent Job Lanes
@@ -302,7 +302,7 @@ export default function AdminCommandCenterPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-amber-500/30 bg-slate-900/90 p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl border border-amber-500/30 bg-[#0B132B]/90 p-3.5 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Automation Gating &amp; Release Control</div>
                 <div className="mt-0.5 text-xs text-slate-300">
@@ -321,14 +321,14 @@ export default function AdminCommandCenterPage() {
                   type="button"
                   disabled={healingAllGates}
                   onClick={runFullAppHeal}
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  className="rounded-lg bg-[#4338CA] px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50"
                 >
                   {healingAllGates ? "Verifying..." : "Run Gate Sweep"}
                 </button>
               </div>
             </div>
             {Array.isArray(data.elevenGateMatrix) && data.elevenGateMatrix.length > 0 && (
-              <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
+              <div className="rounded-2xl border border-cyan-500/40 bg-[#0B132B]/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-white">38-Gate Autonomous Quality, Edge HTTP, SEO, Employer Growth, AI &amp; &lt;=5m SLA Matrix</h2>
@@ -405,7 +405,7 @@ export default function AdminCommandCenterPage() {
             )}
 
             {Array.isArray(data.gateIncidentLog) && data.gateIncidentLog.length > 0 && (
-              <div className="rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-5 space-y-3 overflow-x-auto">
+              <div className="rounded-2xl border border-emerald-500/30 bg-[#0B132B]/90 p-5 space-y-3 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-white">Gate Incident &amp; &lt;=5-Minute Self-Heal Recovery Audit</h2>
@@ -453,7 +453,7 @@ export default function AdminCommandCenterPage() {
             )}
 
             {Array.isArray(data.manualActionQueue) && data.manualActionQueue.length > 0 && (
-              <div className="rounded-2xl border border-amber-500/40 bg-slate-900/90 p-5 space-y-3">
+              <div className="rounded-2xl border border-amber-500/40 bg-[#0B132B]/90 p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-white">Action Required Queue (External Launch &amp; Auto-Escalated API Quotas)</h2>
@@ -474,10 +474,10 @@ export default function AdminCommandCenterPage() {
                         key={item.id}
                         className={`rounded-xl border p-4 space-y-1.5 ${
                           isDone
-                            ? "border-emerald-500/30 bg-slate-950/70"
+                            ? "border-emerald-500/30 bg-[#0B132B]/70"
                             : isHigh
                             ? "border-rose-500/40 bg-rose-950/15"
-                            : "border-amber-500/30 bg-slate-950/90"
+                            : "border-amber-500/30 bg-[#0B132B]/90"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -508,7 +508,7 @@ export default function AdminCommandCenterPage() {
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+              <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5">
                 <div className="text-xs font-semibold text-slate-400">Active Verified Jobs</div>
                 <div className="mt-2 text-3xl font-extrabold text-white">
                   {(data.jobsAndInventory?.activeJobs || 0).toLocaleString()}
@@ -517,7 +517,7 @@ export default function AdminCommandCenterPage() {
                   {(data.jobsAndInventory?.expiredJobs || 0).toLocaleString()} Expired / Deadlinks Auto-Removed
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+              <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5">
                 <div className="text-xs font-semibold text-slate-400">Registered Users</div>
                 <div className="mt-2 text-3xl font-extrabold text-white">
                   {data.users?.totalUsers || 0}
@@ -526,7 +526,7 @@ export default function AdminCommandCenterPage() {
                   {data.users?.activeLast24h || 0} active in 24h
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+              <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5">
                 <div className="text-xs font-semibold text-slate-400">Paid Pro &amp; MRR</div>
                 <div className="mt-2 text-3xl font-extrabold text-white">
                   ${data.subscriptions?.estimatedMrrUsd || 0}/mo
@@ -535,7 +535,7 @@ export default function AdminCommandCenterPage() {
                   {data.subscriptions?.paidPro || 0} Paid • {data.subscriptions?.trialing || 0} Trial
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+              <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5">
                 <div className="text-xs font-semibold text-slate-400">Pageviews Today</div>
                 <div className="mt-2 text-3xl font-extrabold text-white">
                   {data.traffic?.todayPageviews || 0}
@@ -546,7 +546,7 @@ export default function AdminCommandCenterPage() {
               </div>
             </div>
 
-                        <div className="rounded-2xl border border-indigo-500/30 bg-slate-900/90 p-5 space-y-4">
+                        <div className="rounded-2xl border border-[#4338CA]/30 bg-[#0B132B]/90 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-white">Executing APIs &amp; Pipeline Lanes (Live Flow &amp; Auto-Fix)</h2>
@@ -555,17 +555,17 @@ export default function AdminCommandCenterPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200">
+                  <span className="rounded-lg border border-slate-700 bg-[#0B132B] px-3 py-1.5 text-slate-200">
                     Runs (24h): <strong className="text-emerald-400">{data.pipelineHealth?.runsLast24h || 0}</strong>
                   </span>
-                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200">
+                  <span className="rounded-lg border border-slate-700 bg-[#0B132B] px-3 py-1.5 text-slate-200">
                     Serper Lifetime: <strong className="text-amber-300">{data.pipelineHealth?.serperLifetimeUsed || 0}</strong> / {data.pipelineHealth?.serperLifetimeLimit || 2500}
                   </span>
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {(data.executingApisAndLanes || []).map((lane: any) => (
-                  <div key={lane.id} className="rounded-xl border border-slate-800 bg-slate-950/90 p-4 flex flex-col justify-between gap-3">
+                  <div key={lane.id} className="rounded-xl border border-slate-800 bg-[#0B132B]/90 p-4 flex flex-col justify-between gap-3">
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-white">{lane.name}</span>
@@ -592,7 +592,7 @@ export default function AdminCommandCenterPage() {
                             setIngestResult(err?.message || "Action failed");
                           }
                         }}
-                        className="rounded-lg bg-slate-800 hover:bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white transition"
+                        className="rounded-lg bg-slate-800 hover:bg-[#4338CA] px-2.5 py-1 text-[11px] font-semibold text-white transition"
                       >
                         {lane.fixLabel}
                       </button>
@@ -603,7 +603,7 @@ export default function AdminCommandCenterPage() {
             </div>
 
             {Array.isArray(data.dailyEvolutionInsights) && data.dailyEvolutionInsights.length > 0 && (
-              <div className="rounded-2xl border border-indigo-500/40 bg-slate-900/90 p-5 space-y-3">
+              <div className="rounded-2xl border border-[#4338CA]/40 bg-[#0B132B]/90 p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-white">Daily Evolution &amp; Continuous Improvement Brief (G28–G30)</h2>
@@ -617,7 +617,7 @@ export default function AdminCommandCenterPage() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {data.dailyEvolutionInsights.map((ev: any) => (
-                    <div key={ev.id} className="rounded-xl border border-slate-800 bg-slate-950/90 p-3.5 space-y-1">
+                    <div key={ev.id} className="rounded-xl border border-slate-800 bg-[#0B132B]/90 p-3.5 space-y-1">
                       <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">{ev.pillar}</div>
                       <div className="text-xs font-bold text-white">{ev.headline}</div>
                       <div className="text-[11px] text-slate-400">{ev.autoAction}</div>
@@ -627,7 +627,7 @@ export default function AdminCommandCenterPage() {
               </div>
             )}
 
-            <div className="rounded-2xl border border-amber-500/30 bg-slate-900/90 p-5 overflow-x-auto">
+            <div className="rounded-2xl border border-amber-500/30 bg-[#0B132B]/90 p-5 overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                   <h2 className="text-sm font-bold text-white">Expiring / Trial API Quota &amp; Key Action Center</h2>
@@ -682,17 +682,17 @@ export default function AdminCommandCenterPage() {
               </table>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5 overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                   <h2 className="text-sm font-bold text-white">Configured APIs — Usage vs. Cost ({data.apiUsage?.month || "MTD"})</h2>
                   <p className="text-[11px] text-slate-400">Live quota tracking across all configured providers</p>
                 </div>
                 <div className="flex items-center gap-3 text-xs">
-                  <span className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-300">
+                  <span className="rounded-lg bg-[#0B132B] border border-slate-800 px-3 py-1.5 text-slate-300">
                     MTD Est: <strong className="text-emerald-400">${Number(data.apiUsage?.totalMtdUsd || 0).toFixed(2)}</strong>
                   </span>
-                  <span className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-slate-300">
+                  <span className="rounded-lg bg-[#0B132B] border border-slate-800 px-3 py-1.5 text-slate-300">
                     Monthly Forecast: <strong className="text-amber-300">${Number(data.apiUsage?.totalForecastUsd || 0).toFixed(2)}</strong>
                   </span>
                 </div>
@@ -732,7 +732,7 @@ export default function AdminCommandCenterPage() {
               </table>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5 overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                   <h2 className="text-sm font-bold text-white">Today&apos;s Visitor Sources &amp; Activity</h2>
@@ -740,7 +740,7 @@ export default function AdminCommandCenterPage() {
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
                   {(data.traffic?.todaySources || []).map((s: any) => (
-                    <span key={s.source} className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-200">
+                    <span key={s.source} className="rounded-lg border border-slate-700 bg-[#0B132B] px-2.5 py-1 text-slate-200">
                       <strong className="text-indigo-300">{s.source}</strong>: {s.visitors} visitors ({s.pageviews} views)
                     </span>
                   ))}
@@ -777,7 +777,7 @@ export default function AdminCommandCenterPage() {
               </table>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+            <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5">
               <h2 className="text-sm font-bold text-white mb-3">Most Viewed Active Roles</h2>
               <div className="divide-y divide-slate-800 text-xs">
                 {(data.topViewedJobs || []).slice(0, 6).map((j: any) => (
@@ -810,7 +810,7 @@ export default function AdminCommandCenterPage() {
                   Active catalog & programmatic hubs indexed via /sitemap.xml, /robots.txt, /llms.txt & IndexNow
                 </p>
               </div>
-              <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-5">
+              <div className="rounded-2xl border border-[#4338CA]/30 bg-indigo-500/10 p-5">
                 <div className="text-xs font-semibold text-indigo-300">Page-1 Growth Action</div>
                 <div className="mt-1.5 text-lg font-extrabold text-white">Connect Custom Domain</div>
                 <p className="mt-1 text-xs text-indigo-200/80">
@@ -819,7 +819,7 @@ export default function AdminCommandCenterPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5 overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h2 className="text-sm font-bold text-white">
                   Page-by-Page Google Ranking &amp; Optimization Tracker
@@ -828,7 +828,7 @@ export default function AdminCommandCenterPage() {
                   href="https://search.google.com/search-console"
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                  className="rounded-lg bg-[#4338CA] px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
                 >
                   Open Google Search Console ↗
                 </a>
@@ -880,7 +880,7 @@ export default function AdminCommandCenterPage() {
                 { label: "Alert Subscribed", val: data.userFunnel?.alertSubscribed ?? 0, sub: "Active email digests" },
                 { label: "Pro / Trial", val: data.userFunnel?.paidOrTrialPro ?? 0, sub: `${data.subscriptions?.estimatedMrrUsd || 0}/mo MRR` },
               ].map((step) => (
-                <div key={step.label} className="rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
+                <div key={step.label} className="rounded-xl border border-slate-800 bg-[#0B132B]/90 p-3.5">
                   <div className="text-[11px] font-semibold text-slate-400">{step.label}</div>
                   <div className="mt-1 text-2xl font-extrabold text-white">{step.val}</div>
                   <div className="mt-0.5 text-[11px] text-indigo-300">{step.sub}</div>
@@ -888,7 +888,7 @@ export default function AdminCommandCenterPage() {
               ))}
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+            <div className="rounded-2xl border border-slate-800 bg-[#0B132B]/80 p-5 overflow-x-auto">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                   <h2 className="text-sm font-bold text-white">User Activation Funnel &amp; Directory ({users.length})</h2>
@@ -901,7 +901,7 @@ export default function AdminCommandCenterPage() {
                     type="button"
                     disabled={healingAllGates}
                     onClick={runFullAppHeal}
-                    className="rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
+                    className="rounded-lg border border-[#4338CA]/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
                   >
                     {healingAllGates ? "Sending..." : "Send Verification Reminders"}
                   </button>
@@ -910,7 +910,7 @@ export default function AdminCommandCenterPage() {
                     value={searchEmail}
                     onChange={(e) => setSearchEmail(e.target.value)}
                     placeholder="Search email..."
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+                    className="rounded-lg border border-slate-700 bg-[#0B132B] px-3 py-1.5 text-xs text-white"
                   />
                 </div>
               </div>
@@ -956,7 +956,7 @@ export default function AdminCommandCenterPage() {
           </div>
         ) : null}
       </div>
-      <section className="rounded-xl border border-slate-700/60 bg-slate-900/70 p-4 my-4">
+      <section className="rounded-xl border border-slate-700/60 bg-[#0B132B]/70 p-4 my-4">
         <h2 className="text-base font-semibold text-white">Failover Lanes &amp; Free-Tier Guardrails</h2>
         <p className="text-xs text-slate-300 mt-1">
           KV Namespace <code>a0968eb320314aa39cb84a5b6b92baf4</code> (<code>careerai:jobs_snapshot_v1</code>, up to 15,000 jobs across 6 KV shards + delta buffer) + Edge Cache primary · Supabase active in <strong>Lane-X</strong> (toggleable live in <a href="/admin/architecture" className="underline text-indigo-300 hover:text-indigo-200">Architecture &amp; Quotas</a>).
