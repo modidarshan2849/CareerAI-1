@@ -148,6 +148,12 @@ async function revalidateClosedJobUrl(
   }
 }
 
+function formatViewLabel(viewCount?: number | null): string {
+  const n = Number(viewCount || 0);
+  if (!Number.isFinite(n) || n < 25) return "New today";
+  return `${n.toLocaleString()} views`;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -451,11 +457,11 @@ export default async function ApplyPreCheckPage({
           </div>
           {isExpired ? (
             <span className="rounded-full bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/40">
-              Expired / Closed Requisition &middot; {Number(displayJob.view_count || 1).toLocaleString()} views
+              Expired / Closed Requisition &middot; {formatViewLabel(displayJob.view_count)}
             </span>
           ) : (
             <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-              Active ATS Requisition &middot; {Number(displayJob.view_count || 1).toLocaleString()} views
+              Active ATS Requisition &middot; {formatViewLabel(displayJob.view_count)}
             </span>
           )}
         </div>
@@ -755,7 +761,7 @@ export default async function ApplyPreCheckPage({
                       </div>
                     </div>
                     <span className="shrink-0 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-[#115E59]">
-                      {Number(item.view_count || 1).toLocaleString()} views
+                      {formatViewLabel(item.view_count)}
                     </span>
                   </div>
                 </Link>
