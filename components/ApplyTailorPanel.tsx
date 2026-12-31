@@ -73,6 +73,7 @@ export function ApplyTailorPanel({
   const [errorMsg, setErrorMsg] = useState("");
 
   async function handleTailorResume() {
+    setShowSharedAtsModal(true);
     setTailoring(true);
     setErrorMsg("");
     setCopied(false);
@@ -368,14 +369,7 @@ export function ApplyTailorPanel({
           disabled={tailoring}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
         >
-          <span>{tailoring ? "Refining with AI..." : "Refine Resume with AI"}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowSharedAtsModal(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 shadow-xs"
-        >
-          <span>Open ATS Resume</span>
+          <span>{tailoring ? "Opening ATS Resume..." : "Tailor ATS Resume"}</span>
         </button>
 
         {applyUrl && (

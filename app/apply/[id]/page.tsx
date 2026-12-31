@@ -1,3 +1,9 @@
+const ZERO_SAL_DISPLAY_RX = /^\$?\s*0+(?:\.0+)?\s*[kK]?(?:\s*(?:[-–—]|to)\s*\$?\s*0+(?:\.0+)?\s*[kK]?)?$/i;
+function cleanApplySalary(val?: string | null): string {
+  const s = String(val || "").trim();
+  if (!s || ZERO_SAL_DISPLAY_RX.test(s)) return "Salary Not Disclosed";
+  return s;
+}
 import { formatJobTitle, formatEmployerName } from "@/lib/formatJobDisplay";
 import { resolveLocationSalary } from "@/lib/resolveLocationSalary";
 import type { Metadata } from "next";
@@ -311,7 +317,8 @@ export default async function ApplyPreCheckPage({
           } else if (atsRes.status === "OK" && !isPlaceholderDescription(atsRes.description)) {
             job.description = atsRes.description;
             atsPatch.description = atsRes.description;
-            if (atsRes.salary_range && (!job.salary_range || /not disclosed|not listed/i.test(job.salary_range))) {
+            const currentSal = cleanApplySalary(job.salary_range);
+            if (atsRes.salary_range && (!currentSal || /not disclosed|not listed/i.test(currentSal))) {
               job.salary_range = atsRes.salary_range;
               atsPatch.salary_range = atsRes.salary_range;
             }
