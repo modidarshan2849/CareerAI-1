@@ -158,7 +158,7 @@ async function revalidateClosedJobUrl(
 function formatViewLabel(viewCount?: number | null): string {
   const n = Number(viewCount || 0);
   if (!Number.isFinite(n) || n < 25) return "New today";
-  return `${n.toLocaleString()} views`;
+  return `${String(Math.trunc(n))} views`;
 }
 
 export async function generateMetadata({
