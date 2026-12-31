@@ -3,6 +3,26 @@
 import React, { useEffect, useState } from "react";
 import { AtsResumeModal } from "./AtsResumeModal";
 
+
+function mergeApplyCandidate(serverProfile: any, savedProfile: any, fallbackTitle: string, fallbackLoc?: string | null) {
+  const sp = serverProfile && typeof serverProfile === "object" ? serverProfile : {};
+  const lp = savedProfile && typeof savedProfile === "object" ? savedProfile : {};
+  const roles = Array.isArray(sp.roles) && sp.roles.length > 0 ? sp.roles : (Array.isArray(lp.roles) ? lp.roles : []);
+  const edu = Array.isArray(sp.educationAndCerts) && sp.educationAndCerts.length > 0 ? sp.educationAndCerts : (Array.isArray(lp.educationAndCerts) ? lp.educationAndCerts : []);
+  const awards = Array.isArray(sp.awardsAndImpact) && sp.awardsAndImpact.length > 0 ? sp.awardsAndImpact : (Array.isArray(lp.awardsAndImpact) ? lp.awardsAndImpact : []);
+  const skillsText = String(sp.profileSkillsText || lp.profileSkillsText || (Array.isArray(sp.skills) ? sp.skills.join(", ") : "") || "").trim();
+  return {
+    candidateName: String(sp.candidateName || lp.candidateName || "").trim(),
+    candidateHeadline: String(sp.candidateHeadline || lp.candidateHeadline || fallbackTitle || "").trim(),
+    candidateContact: String(sp.candidateContact || lp.candidateContact || fallbackLoc || "").trim(),
+    executiveSummary: String(sp.executiveSummary || lp.executiveSummary || "").trim(),
+    profileSkillsText: skillsText,
+    roles,
+    educationAndCerts: edu,
+    awardsAndImpact: awards,
+  };
+}
+
 interface ApplyTailorPanelProps {
   jobId: string;
   title: string;

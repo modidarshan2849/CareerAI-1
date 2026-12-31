@@ -1238,9 +1238,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [historyFilter, setHistoryFilter] = useState<"ALL" | "APPLIED" | "VIEWED">("ALL");
   const [historyQuery, setHistoryQuery] = useState<string>("");
   const toggleStateFilter = (st: string) => {
-    setSelectedStates((prev) =>
-      prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st]
-    );
+    setPreferredStates((prev) => {
+      const next = prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st];
+      setSelectedStates(next);
+      return next;
+    });
   };
 
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
@@ -3592,8 +3594,6 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-[#14261E]"
                 >
                   {(() => { const sym = dashCountryFilter === "GB" ? "£" : "$"; return (<><option value={0}>Any Listed / Unlisted Salary</option><option value={80000}>{sym}80,000+ / yr</option><option value={100000}>{sym}100,000+ / yr</option><option value={110000}>{sym}110,000+ / yr</option><option value={130000}>{sym}130,000+ / yr</option><option value={150000}>{sym}150,000+ / yr</option></>); })()}
-                  <option value={130000}>$130,000+ / yr</option>
-                  <option value={150000}>$150,000+ / yr</option>
                 </select>
               </div>
 
