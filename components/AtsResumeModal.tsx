@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 export interface ResumeExperienceRole {
   title: string;
@@ -73,6 +73,13 @@ function escapeHtml(val: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function persistLocalProfilePatch(patch: Record<string, any>) {
+  try {
+    const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
+    localStorage.setItem("careerai_master_profile_v27", JSON.stringify({ ...cur, ...patch }));
+  } catch {}
+}
+
 export function AtsResumeModal({
   open,
   onClose,
@@ -81,47 +88,65 @@ export function AtsResumeModal({
   candidate,
   checkTerms = DEFAULT_ATS_CHECK_TERMS,
 }: AtsResumeModalProps) {
+  const [draftName, setDraftName] = useState<string>(candidate.candidateName || "");
+  const [draftHeadline, setDraftHeadline] = useState<string>(candidate.candidateHeadline || "");
+  const [draftContact, setDraftContact] = useState<string>(candidate.candidateContact || "");
   const [draftSummary, setDraftSummary] = useState<string>(candidate.executiveSummary || "");
+  const [draftSkillsText, setDraftSkillsText] = useState<string>(candidate.profileSkillsText || "");
   const [draftRoles, setDraftRoles] = useState<ResumeExperienceRole[]>(candidate.roles || []);
+  const [draftEdu, setDraftEdu] = useState<string[]>(candidate.educationAndCerts || []);
+  const [draftAwards, setDraftAwards] = useState<string[]>(candidate.awardsAndImpact || []);
+  const [activeRoleIdx, setActiveRoleIdx] = useState<number>(0);
+  const [uploading, setUploading] = useState<boolean>(false);
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
 
-  const lastSyncKeyRef = React.useRef<string>("");
+  const lastSyncKeyRef = useRef<string>("");
+
   useEffect(() => {
     if (!open && !inline) return;
     const incomingRoles = Array.isArray(candidate.roles) ? candidate.roles : [];
     const key = `${job?.id || ""}::${open ? "1" : "0"}`;
     const incomingBullets = incomingRoles.reduce((s, r) => s + (r.bullets?.length || 0), 0);
     const currentBullets = draftRoles.reduce((s, r) => s + (r.bullets?.length || 0), 0);
-    if (lastSyncKeyRef.current !== key || incomingBullets > currentBullets) {
+    if (lastSyncKeyRef.current !== key || incomingBullets > currentBullets || (!draftName && candidate.candidateName)) {
       lastSyncKeyRef.current = key;
-      setDraftSummary(candidate.executiveSummary || "");
-      setDraftRoles(incomingRoles);
+      if (candidate.candidateName) setDraftName(candidate.candidateName);
+      if (candidate.candidateHeadline) setDraftHeadline(candidate.candidateHeadline);
+      if (candidate.candidateContact) setDraftContact(candidate.candidateContact);
+      if (candidate.executiveSummary || !draftSummary) setDraftSummary(candidate.executiveSummary || "");
+      if (candidate.profileSkillsText || !draftSkillsText) setDraftSkillsText(candidate.profileSkillsText || "");
+      if (incomingRoles.length > 0 || draftRoles.length === 0) setDraftRoles(incomingRoles);
+      if (Array.isArray(candidate.educationAndCerts) && candidate.educationAndCerts.length > 0) setDraftEdu(candidate.educationAndCerts);
+      if (Array.isArray(candidate.awardsAndImpact) && candidate.awardsAndImpact.length > 0) setDraftAwards(candidate.awardsAndImpact);
     }
-  }, [open, inline, job?.id, candidate.executiveSummary, candidate.roles]);
+  }, [open, inline, job?.id, candidate]);
 
   const effectiveSummary = useMemo(() => {
     if (draftSummary.trim()) return draftSummary.trim();
-    const skillPreview = (candidate.profileSkillsText || "")
+    const skillPreview = (draftSkillsText || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 6)
       .join(", ");
-    const leadOrg = draftRoles[0]?.org || "enterprise data environments";
+    const leadOrg = draftRoles[0]?.org || "";
+    const orgClause = leadOrg ? ` with experience across ${leadOrg}` : "";
+    const skillClause = skillPreview ? `, bringing proven strengths in ${skillPreview}` : "";
     const roleTarget = job?.title
-      ? ` Aligned for ${job.title}${job.company ? ` at ${job.company}` : ""}, focusing on measurable outcomes, data reliability, and cross-functional execution.`
+      ? ` Aligned for ${job.title}${job.company ? ` at ${job.company}` : ""}, focusing on measurable outcomes and cross-functional execution.`
       : "";
-    return `${candidate.candidateHeadline || "Senior Data Analyst"} with experience across ${leadOrg}${skillPreview ? `, bringing proven strengths in ${skillPreview}` : ""}.${roleTarget}`;
-  }, [draftSummary, candidate.candidateHeadline, candidate.profileSkillsText, draftRoles, job?.title, job?.company]);
+    return `${draftHeadline || draftRoles[0]?.title || "Experienced Professional"}${orgClause}${skillClause}.${roleTarget}`.trim();
+  }, [draftSummary, draftHeadline, draftSkillsText, draftRoles, job?.title, job?.company]);
 
   const atsAudit = useMemo(() => {
     const jobText = `${job?.title || ""} ${job?.description || ""} ${(job?.keywords || []).join(" ")}`.toLowerCase();
     const resumeBlob = [
-      candidate.candidateHeadline || "",
+      draftHeadline || "",
       effectiveSummary,
-      candidate.profileSkillsText || "",
+      draftSkillsText || "",
       ...draftRoles.flatMap((r) => [r.title, r.org, r.period, ...(r.bullets || [])]),
-      ...(candidate.educationAndCerts || []),
-      ...(candidate.awardsAndImpact || []),
+      ...draftEdu,
+      ...draftAwards,
     ]
       .join(" ")
       .toLowerCase();
@@ -134,20 +159,59 @@ export function AtsResumeModal({
     );
     const denom = matched.length + missing.length;
     const pct = denom > 0 ? Math.round((matched.length / denom) * 100) : 96;
-    const skillsList = (candidate.profileSkillsText || "")
+    const skillsList = (draftSkillsText || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
 
-    return {
-      matched,
-      missing,
-      pct,
-      skillsList,
-    };
-  }, [job, candidate, effectiveSummary, draftRoles, checkTerms]);
+    return { matched, missing, pct, skillsList };
+  }, [job, draftHeadline, effectiveSummary, draftSkillsText, draftRoles, draftEdu, draftAwards, checkTerms]);
 
   if (!open && !inline) return null;
+
+  const handleModalUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setUploadMsg(`Parsing "${file.name}"...`);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const upRes = await fetch("/api/resume/upload", { method: "POST", body: formData });
+      if (upRes.status === 401) {
+        setUploadMsg("Please sign in first to parse and save your resume.");
+        setUploading(false);
+        return;
+      }
+      if (!upRes.ok) {
+        setUploadMsg("Could not parse that file. Try a standard .pdf, .docx, or .txt resume.");
+        setUploading(false);
+        return;
+      }
+      const profRes = await fetch("/api/profile", { cache: "no-store" });
+      const profJson = profRes.ok ? await profRes.json().catch(() => null) : null;
+      const p = profJson?.profile;
+      if (p) {
+        if (p.candidateName) setDraftName(p.candidateName);
+        if (p.candidateHeadline) setDraftHeadline(p.candidateHeadline);
+        if (p.candidateContact) setDraftContact(p.candidateContact);
+        if (p.profileSkillsText) setDraftSkillsText(p.profileSkillsText);
+        if (p.executiveSummary) setDraftSummary(p.executiveSummary);
+        if (Array.isArray(p.roles)) setDraftRoles(p.roles);
+        if (Array.isArray(p.educationAndCerts)) setDraftEdu(p.educationAndCerts);
+        if (Array.isArray(p.awardsAndImpact)) setDraftAwards(p.awardsAndImpact);
+        setActiveRoleIdx(0);
+        persistLocalProfilePatch(p);
+        setUploadMsg(`Loaded ${p.roles?.length || 0} roles & ${p.skills?.length || 0} skills from "${file.name}".`);
+      } else {
+        setUploadMsg("Resume uploaded. Open /profile/review to verify details.");
+      }
+    } catch {
+      setUploadMsg("Upload failed — please try again.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const buildHtmlDocument = (autoPrint: boolean) => {
     const skillsHtml = atsAudit.skillsList
@@ -166,14 +230,14 @@ export function AtsResumeModal({
         </div>`
       )
       .join("");
-    const eduHtml = (candidate.educationAndCerts || []).length
-      ? `<h2>Education &amp; Certifications</h2><ul>${candidate.educationAndCerts.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+    const eduHtml = draftEdu.length
+      ? `<h2>Education &amp; Certifications</h2><ul>${draftEdu.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
       : "";
-    const awardsHtml = (candidate.awardsAndImpact || []).length
-      ? `<h2>Awards &amp; Achievements</h2><ul>${candidate.awardsAndImpact.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>`
+    const awardsHtml = draftAwards.length
+      ? `<h2>Awards &amp; Achievements</h2><ul>${draftAwards.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>`
       : "";
 
-    return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(candidate.candidateName)} - ATS Resume</title><style>
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(draftName || "Resume")} - ATS Resume</title><style>
       @page{size:letter;margin:0.48in;}
       body{font-family:Inter,-apple-system,Arial,sans-serif;color:#14261E;line-height:1.45;margin:0;padding:18px;}
       .hdr{border-bottom:2px solid #0F766E;padding-bottom:8px;margin-bottom:12px;}
@@ -192,14 +256,13 @@ export function AtsResumeModal({
       li{font-size:10.2px;margin-bottom:3px;color:#334155;}
     </style></head><body>
       <div class="hdr">
-        <div class="name">${escapeHtml(candidate.candidateName)}</div>
-        <div class="hl">${escapeHtml(candidate.candidateHeadline)}</div>
-        <div class="ct">${escapeHtml(candidate.candidateContact)}</div>
+        <div class="name">${escapeHtml(draftName || "Your Name")}</div>
+        <div class="hl">${escapeHtml(draftHeadline)}</div>
+        <div class="ct">${escapeHtml(draftContact)}</div>
       </div>
       <h2>Professional Summary</h2>
       <p>${escapeHtml(effectiveSummary)}</p>
-      <h2>Key Skills</h2>
-      <div>${skillsHtml}</div>
+      ${atsAudit.skillsList.length ? `<h2>Key Skills</h2><div>${skillsHtml}</div>` : ""}
       <h2>Professional Experience</h2>
       ${rolesHtml}
       ${eduHtml}
@@ -215,7 +278,7 @@ export function AtsResumeModal({
     const a = document.createElement("a");
     const slug = (job?.company || "Tailored").replace(/[^a-z0-9]+/gi, "_");
     a.href = url;
-    a.download = `${(candidate.candidateName || "Resume").replace(/\s+/g, "_")}_${slug}_ATS_Resume.doc`;
+    a.download = `${(draftName || "Resume").replace(/\s+/g, "_")}_${slug}_ATS_Resume.doc`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -230,6 +293,15 @@ export function AtsResumeModal({
     }
     win.document.write(buildHtmlDocument(true));
     win.document.close();
+  };
+
+  const safeIdx = Math.min(activeRoleIdx, Math.max(0, draftRoles.length - 1));
+  const activeRole = draftRoles[safeIdx];
+  const updateActiveRole = (patch: Partial<ResumeExperienceRole>) => {
+    const updated = [...draftRoles];
+    updated[safeIdx] = { ...updated[safeIdx], ...patch };
+    setDraftRoles(updated);
+    persistLocalProfilePatch({ roles: updated });
   };
 
   return (
@@ -262,7 +334,7 @@ export function AtsResumeModal({
             <p className="text-xs text-slate-400 mt-0.5">
               Role:{" "}
               <span className="text-indigo-300 font-semibold">
-                {job?.title ? `${job.title} — ${job.company || "Verified Employer"}` : "Senior Data Analyst"}
+                {job?.title ? `${job.title} — ${job.company || "Verified Employer"}` : "Tailored Application"}
               </span>
             </p>
           </div>
@@ -305,45 +377,105 @@ export function AtsResumeModal({
               Customize &amp; Keyword Check
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-bold text-slate-800 hover:bg-slate-100">
+                <span>{uploading ? "Parsing Resume..." : "Upload / Refresh Resume"}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt"
+                  onChange={handleModalUpload}
+                  disabled={uploading}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = [
+                    ...draftRoles,
+                    { title: "Role Title", org: "Company Name", period: "2024 - Present", bullets: ["Delivered measurable outcomes..."] },
+                  ];
+                  setDraftRoles(next);
+                  setActiveRoleIdx(next.length - 1);
+                  persistLocalProfilePatch({ roles: next });
+                }}
+                className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F766E] hover:bg-indigo-100"
+              >
+                + Add Role
+              </button>
+            </div>
+
+            {uploadMsg && (
+              <div className="rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] text-slate-700">
+                {uploadMsg}
+              </div>
+            )}
+
             <div>
               <label className="block font-bold text-slate-700 mb-1">Professional Summary</label>
               <textarea
-                rows={5}
+                rows={4}
                 value={effectiveSummary}
-                onChange={(e) => setDraftSummary(e.target.value)}
+                onChange={(e) => {
+                  setDraftSummary(e.target.value);
+                  persistLocalProfilePatch({ executiveSummary: e.target.value });
+                }}
                 className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed focus:border-[#0F766E] focus:outline-none"
               />
             </div>
 
-            {draftRoles[0] ? (
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  {draftRoles[0].title} ({draftRoles[0].period})
-                </label>
+            {activeRole ? (
+              <div className="space-y-2">
+                {draftRoles.length > 1 && (
+                  <select
+                    value={safeIdx}
+                    onChange={(e) => setActiveRoleIdx(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                  >
+                    {draftRoles.map((r, i) => (
+                      <option key={i} value={i}>
+                        {r.title || `Role ${i + 1}`} {r.org ? `— ${r.org.slice(0, 32)}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <input
+                  type="text"
+                  value={activeRole.title}
+                  onChange={(e) => updateActiveRole({ title: e.target.value })}
+                  placeholder="Job Title"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    value={activeRole.org}
+                    onChange={(e) => updateActiveRole({ org: e.target.value })}
+                    placeholder="Company"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700"
+                  />
+                  <input
+                    type="text"
+                    value={activeRole.period}
+                    onChange={(e) => updateActiveRole({ period: e.target.value })}
+                    placeholder="Dates"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700"
+                  />
+                </div>
+                <label className="block font-bold text-slate-700">Role Bullets (one per line)</label>
                 <textarea
                   rows={6}
-                  value={(draftRoles[0].bullets || []).join("\n")}
-                  onChange={(e) => {
-                    const updated = [...draftRoles];
-                    updated[0] = {
-                      ...updated[0],
-                      bullets: e.target.value.split("\n").filter((l) => l.trim().length > 0),
-                    };
-                    setDraftRoles(updated);
-                  }}
+                  value={(activeRole.bullets || []).join("\n")}
+                  onChange={(e) =>
+                    updateActiveRole({ bullets: e.target.value.split("\n").filter((l) => l.trim().length > 0) })
+                  }
                   className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed focus:border-[#0F766E] focus:outline-none"
                 />
               </div>
             ) : (
               <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-[11px] text-slate-700 space-y-2">
                 <p className="font-semibold text-slate-900">No work history loaded yet.</p>
-                <p>Upload your resume to populate your verified roles, skills, and education for every application.</p>
-                <a
-                  href="/profile/upload"
-                  className="inline-block rounded-md bg-[#0F766E] px-2.5 py-1 font-bold text-white hover:bg-[#115E59]"
-                >
-                  Upload Resume →
-                </a>
+                <p>Click <strong>Upload / Refresh Resume</strong> above (or <strong>+ Add Role</strong>) to populate your verified roles, skills, and education.</p>
               </div>
             )}
 
@@ -363,10 +495,10 @@ export function AtsResumeModal({
           <article className="lg:col-span-8 bg-white rounded-xl border border-slate-300 p-5 sm:p-8 shadow-sm space-y-4">
             <div className="border-b-2 border-[#0F766E] pb-3">
               <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#14261E]">
-                {candidate.candidateName}
+                {draftName || "Your Name"}
               </h2>
-              <div className="text-xs font-bold text-[#0F766E] mt-0.5">{candidate.candidateHeadline}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">{candidate.candidateContact}</div>
+              {draftHeadline && <div className="text-xs font-bold text-[#0F766E] mt-0.5">{draftHeadline}</div>}
+              {draftContact && <div className="text-[11px] text-slate-500 mt-0.5">{draftContact}</div>}
             </div>
 
             <div>
@@ -377,21 +509,21 @@ export function AtsResumeModal({
             </div>
 
             {atsAudit.skillsList.length > 0 && (
-            <div>
-              <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
-                Key Skills
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {atsAudit.skillsList.map((skill) => (
-                  <span
-                    key={skill}
-                    className="px-2 py-0.5 rounded bg-[#FAF8F5] text-slate-800 border border-slate-200 text-[11px] font-medium"
-                  >
-                    {skill}
-                  </span>
-                ))}
+              <div>
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Key Skills
+                </h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {atsAudit.skillsList.map((skill) => (
+                    <span
+                      key={skill}
+                      className="px-2 py-0.5 rounded bg-[#FAF8F5] text-slate-800 border border-slate-200 text-[11px] font-medium"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
             )}
 
             <div className="space-y-3.5 pt-1">
@@ -401,46 +533,50 @@ export function AtsResumeModal({
 
               {draftRoles.length === 0 ? (
                 <p className="text-xs text-slate-500 italic">
-                  Upload your resume on your Profile page to populate your verified work experience here.
+                  Upload your resume on the left (or click + Add Role) to populate your verified work experience here.
                 </p>
-              ) : draftRoles.map((role, rIdx) => (
-                <div key={rIdx} className="space-y-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="text-xs font-bold text-[#14261E]">{role.title}</div>
-                    <span className="text-[11px] font-semibold text-[#0F766E] bg-indigo-50 px-2 py-0.5 rounded">
-                      {role.period}
-                    </span>
+              ) : (
+                draftRoles.map((role, rIdx) => (
+                  <div key={rIdx} className="space-y-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="text-xs font-bold text-[#14261E]">{role.title}</div>
+                      {role.period && (
+                        <span className="text-[11px] font-semibold text-[#0F766E] bg-indigo-50 px-2 py-0.5 rounded">
+                          {role.period}
+                        </span>
+                      )}
+                    </div>
+                    {role.org && <div className="text-[11px] italic text-slate-500">{role.org}</div>}
+                    <ul className="mt-1 space-y-1.5 list-disc pl-4 text-xs text-slate-700 leading-relaxed">
+                      {(role.bullets || []).map((b, bIdx) => (
+                        <li key={bIdx}>{b}</li>
+                      ))}
+                    </ul>
                   </div>
-                  <div className="text-[11px] italic text-slate-500">{role.org}</div>
-                  <ul className="mt-1 space-y-1.5 list-disc pl-4 text-xs text-slate-700 leading-relaxed">
-                    {(role.bullets || []).map((b, bIdx) => (
-                      <li key={bIdx}>{b}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            {(candidate.educationAndCerts || []).length > 0 && (
+            {draftEdu.length > 0 && (
               <div className="space-y-1.5 pt-1">
                 <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
                   Education &amp; Certifications
                 </h3>
                 <ul className="space-y-1.5 list-disc pl-4 text-xs text-slate-700 leading-relaxed">
-                  {candidate.educationAndCerts.map((b, idx) => (
+                  {draftEdu.map((b, idx) => (
                     <li key={idx}>{b}</li>
                   ))}
                 </ul>
               </div>
             )}
 
-            {(candidate.awardsAndImpact || []).length > 0 && (
+            {draftAwards.length > 0 && (
               <div className="space-y-1.5 pt-1">
                 <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
                   Awards &amp; Achievements
                 </h3>
                 <ul className="space-y-1.5 list-disc pl-4 text-xs text-slate-700 leading-relaxed">
-                  {candidate.awardsAndImpact.map((b, idx) => (
+                  {draftAwards.map((b, idx) => (
                     <li key={idx}>{b}</li>
                   ))}
                 </ul>

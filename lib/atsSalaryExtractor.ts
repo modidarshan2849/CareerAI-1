@@ -80,7 +80,7 @@ const SINGLE_K_COMP_RX = /(?:salary|pay|compensation|ote|package|band)[^.\n]{0,3
 const HOURLY_PREFIX_RANGE_RX = /hourly\s+(?:base\s+)?(?:pay\s+)?range\s*[:\-–]?\s*([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:[-–—\u2010-\u2015\u2212]|to)\s*([\$£€])?\s?(\d{1,3}(?:\.\d{1,2})?)/i;
 const PAY_TRANSPARENCY_SINGLE_RX = /pay\s+transparency\s*[:\-–]?\s*([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)(?!\s*(?:[-–—\u2010-\u2015\u2212]|to|\d))/i;
 const SINGLE_HOURLY_SAL_RX =
-  /(?:starting\s+(?:pay|wage|rate)|base\s+pay|hourly\s+rate|pay\s+transparency|pay\s+rate)\s*[:\-–]?\s*(?:USD\s*)?([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
+  /(?:salary|compensation|starting\s+(?:pay|wage|rate)|base\s+pay|hourly\s+rate|pay\s+transparency|pay\s+rate)\s*[:\-–]?\s*(?:USD\s*)?([\$£€])\s?(\d{1,3}(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per\s+hour|\bhourly\b)/i;
 const TRACKING_PARAMS = new Set([
   "source", "gh_src", "lever-source", "lever-origin", "ref", "referer", "src", "iis", "iisn", "trk",
 ]);

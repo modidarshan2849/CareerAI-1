@@ -987,11 +987,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
-      let maxPages = 4;
+      let maxPages = 10;
       let hitBackpressure = false;
       const fetchPage = async (page: number) => {
         try {
-          if (page > 0) await new Promise((resolve) => setTimeout(resolve, 220));
+          if (page > 0) await new Promise((resolve) => setTimeout(resolve, 140));
           const r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
           if (r.status === 429 || r.status === 503) {
             hitBackpressure = true;
@@ -1001,7 +1001,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           if (page === 0) {
             const hdrTotal = Number(r.headers.get("x-careerai-total") || "0");
             if (Number.isFinite(hdrTotal) && hdrTotal > 0) {
-              maxPages = Math.min(4, Math.max(1, Math.ceil(hdrTotal / 500)));
+              maxPages = Math.min(10, Math.max(1, Math.ceil(hdrTotal / 500)));
             }
           }
           const batch = await r.json();
@@ -1412,6 +1412,8 @@ function buildRoleAlignedSummary(
   const [educationAndCerts, setEducationAndCerts] = useState<string[]>([]);
 
   const [awardsAndImpact, setAwardsAndImpact] = useState<string[]>([]);
+  const [modalRoleIdx, setModalRoleIdx] = useState<number>(0);
+  const [uploadingResume, setUploadingResume] = useState<boolean>(false);
 
   const recordHistory = (job: JobRecord, status: "APPLIED" | "VIEWED", workStatusText?: string) => {
     setHistoryLog((prev) => {
@@ -1508,6 +1510,23 @@ function buildRoleAlignedSummary(
           if (Array.isArray(p.awardsAndImpact) && p.awardsAndImpact.length > 0) {
             setAwardsAndImpact((prev: string[]) => (prev.length > 0 ? prev : p.awardsAndImpact));
           }
+          try {
+            const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
+            localStorage.setItem(
+              "careerai_master_profile_v27",
+              JSON.stringify({
+                ...cur,
+                candidateName: cur.candidateName || p.candidateName || "",
+                candidateHeadline: cur.candidateHeadline || p.candidateHeadline || "",
+                candidateContact: cur.candidateContact || p.candidateContact || "",
+                profileSkillsText: cur.profileSkillsText || p.profileSkillsText || "",
+                executiveSummary: cur.executiveSummary || p.executiveSummary || "",
+                roles: Array.isArray(cur.roles) && cur.roles.length > 0 ? cur.roles : (p.roles || []),
+                educationAndCerts: Array.isArray(cur.educationAndCerts) && cur.educationAndCerts.length > 0 ? cur.educationAndCerts : (p.educationAndCerts || []),
+                awardsAndImpact: Array.isArray(cur.awardsAndImpact) && cur.awardsAndImpact.length > 0 ? cur.awardsAndImpact : (p.awardsAndImpact || []),
+              })
+            );
+          } catch {}
         })
         .catch(() => {});
     } catch {}
@@ -1528,34 +1547,72 @@ function buildRoleAlignedSummary(
       return;
     }
 
-    let preview = "";
-    if (/\.txt$/i.test(file.name)) {
-      try {
-        const text = await file.text();
-        preview = text.slice(0, 600);
-        if (text.trim().length > 80) {
-          setExecutiveSummary(text.trim().slice(0, 520));
-        }
-      } catch {}
-    }
+    setUploadingResume(true);
+    setValidationMessage({ type: "ok", text: `Parsing "${file.name}" and extracting roles & skills...` });
 
     const meta: AttachedResumeMeta = {
       fileName: file.name,
       fileSizeKb: Math.max(1, Math.round(file.size / 1024)),
       uploadedDate: formatUniformDate(new Date().toISOString()),
-      extractedPreview: preview || undefined
     };
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const upRes = await fetch("/api/resume/upload", { method: "POST", body: formData });
+      if (upRes.ok) {
+        const profRes = await fetch("/api/profile", { cache: "no-store" });
+        const profJson = profRes.ok ? await profRes.json().catch(() => null) : null;
+        const p = profJson?.profile;
+        if (p) {
+          if (p.candidateName) setCandidateName(p.candidateName);
+          if (p.candidateHeadline) setCandidateHeadline(p.candidateHeadline);
+          if (p.candidateContact) setCandidateContact(p.candidateContact);
+          if (p.profileSkillsText) setProfileSkillsText(p.profileSkillsText);
+          if (p.executiveSummary) setExecutiveSummary(p.executiveSummary);
+          if (Array.isArray(p.roles) && p.roles.length > 0) setRoles(p.roles);
+          if (Array.isArray(p.educationAndCerts) && p.educationAndCerts.length > 0) setEducationAndCerts(p.educationAndCerts);
+          if (Array.isArray(p.awardsAndImpact) && p.awardsAndImpact.length > 0) setAwardsAndImpact(p.awardsAndImpact);
+          setAttachedResume(meta);
+          try {
+            const existing = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
+            localStorage.setItem(
+              "careerai_master_profile_v27",
+              JSON.stringify({
+                ...existing,
+                candidateName: p.candidateName || candidateName,
+                candidateHeadline: p.candidateHeadline || candidateHeadline,
+                candidateContact: p.candidateContact || candidateContact,
+                profileSkillsText: p.profileSkillsText || profileSkillsText,
+                executiveSummary: p.executiveSummary || executiveSummary,
+                roles: Array.isArray(p.roles) && p.roles.length > 0 ? p.roles : roles,
+                educationAndCerts: Array.isArray(p.educationAndCerts) && p.educationAndCerts.length > 0 ? p.educationAndCerts : educationAndCerts,
+                awardsAndImpact: Array.isArray(p.awardsAndImpact) && p.awardsAndImpact.length > 0 ? p.awardsAndImpact : awardsAndImpact,
+                attachedResume: meta,
+              })
+            );
+          } catch {}
+          setValidationMessage({
+            type: "ok",
+            text: `Extracted ${p.roles?.length || 0} roles and ${p.skills?.length || 0} skills from "${file.name}".`
+          });
+          setUploadingResume(false);
+          return;
+        }
+      } else if (upRes.status === 401) {
+        setValidationMessage({
+          type: "err",
+          text: "Sign in to extract PDF/DOCX resumes to your account (or upload at /profile/upload)."
+        });
+      }
+    } catch {}
 
     setAttachedResume(meta);
     try {
       const existing = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
       localStorage.setItem("careerai_master_profile_v27", JSON.stringify({ ...existing, attachedResume: meta }));
     } catch {}
-
-    setValidationMessage({
-      type: "ok",
-      text: `Attached resume "${meta.fileName}" (${meta.fileSizeKb} KB) to your Master Profile.`
-    });
+    setUploadingResume(false);
   };
 
   const activeTitlesList = useMemo(
@@ -1719,6 +1776,9 @@ function buildRoleAlignedSummary(
           socialProfileUrl: normalizedUrl,
           profileSkillsText: mergedSkills,
           executiveSummary: parsed.inferredSummary || executiveSummary,
+          roles,
+          educationAndCerts,
+          awardsAndImpact,
           attachedResume
         })
       );
@@ -1765,6 +1825,9 @@ function buildRoleAlignedSummary(
           socialProfileUrl: urlTrimmed,
           profileSkillsText: profileSkillsText.trim(),
           executiveSummary: (executiveSummary || "").trim(),
+          roles,
+          educationAndCerts,
+          awardsAndImpact,
           attachedResume
         })
       );
@@ -2828,32 +2891,101 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   />
                 </div>
 
-                {roles[0] ? (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    {roles[0]?.title} {roles[0]?.period ? `(${roles[0]?.period})` : ""}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-bold text-slate-800 hover:bg-slate-100">
+                    <span>{uploadingResume ? "Parsing Resume..." : "Upload / Refresh Resume"}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.txt"
+                      onChange={handleResumeFileUpload}
+                      disabled={uploadingResume}
+                      className="hidden"
+                    />
                   </label>
-                  <textarea
-                    rows={6}
-                    value={(roles[0]?.bullets || []).join("\n")}
-                    onChange={(e) => {
-                      const updated = [...roles];
-                      updated[0] = {
-                        ...updated[0],
-                        bullets: e.target.value.split("\n").filter((l) => l.trim().length > 0)
-                      };
-                      setRoles(updated);
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = [...roles, { title: "Role Title", org: "Company Name", period: "2024 - Present", bullets: ["Delivered measurable outcomes..."] }];
+                      setRoles(next);
+                      setModalRoleIdx(next.length - 1);
+                      try {
+                        const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
+                        localStorage.setItem("careerai_master_profile_v27", JSON.stringify({ ...cur, roles: next }));
+                      } catch {}
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed"
-                  />
+                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F766E] hover:bg-indigo-100"
+                  >
+                    + Add Role
+                  </button>
                 </div>
-                ) : (
+
+                {roles.length > 0 ? (() => {
+                  const idx = Math.min(modalRoleIdx, roles.length - 1);
+                  const activeR = roles[idx];
+                  const updateRole = (patch: Partial<ResumeExperienceRole>) => {
+                    const updated = [...roles];
+                    updated[idx] = { ...updated[idx], ...patch };
+                    setRoles(updated);
+                    try {
+                      const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
+                      localStorage.setItem("careerai_master_profile_v27", JSON.stringify({ ...cur, roles: updated }));
+                    } catch {}
+                  };
+                  return (
+                    <div className="space-y-2">
+                      {roles.length > 1 && (
+                        <select
+                          value={idx}
+                          onChange={(e) => setModalRoleIdx(Number(e.target.value))}
+                          className="w-full rounded-lg border border-slate-300 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                        >
+                          {roles.map((r, i) => (
+                            <option key={i} value={i}>
+                              {r.title || `Role ${i + 1}`} {r.org ? `— ${r.org.slice(0, 32)}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div className="grid grid-cols-1 gap-1.5">
+                        <input
+                          type="text"
+                          value={activeR.title}
+                          onChange={(e) => updateRole({ title: e.target.value })}
+                          placeholder="Job Title"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                        />
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            value={activeR.org}
+                            onChange={(e) => updateRole({ org: e.target.value })}
+                            placeholder="Company"
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700"
+                          />
+                          <input
+                            type="text"
+                            value={activeR.period}
+                            onChange={(e) => updateRole({ period: e.target.value })}
+                            placeholder="Dates (e.g. 2023 - Present)"
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700"
+                          />
+                        </div>
+                      </div>
+                      <label className="block font-bold text-slate-700">Role Bullets (one per line)</label>
+                      <textarea
+                        rows={6}
+                        value={(activeR.bullets || []).join("\n")}
+                        onChange={(e) =>
+                          updateRole({ bullets: e.target.value.split("\n").filter((l) => l.trim().length > 0) })
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed"
+                      />
+                    </div>
+                  );
+                })() : (
                 <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-[11px] text-slate-700 space-y-2">
                   <p className="font-semibold text-slate-900">No work history on your profile yet.</p>
-                  <p>Upload your resume to populate your experience, skills, and education automatically for every job.</p>
-                  <a href="/profile/upload" className="inline-block rounded-md bg-[#0F766E] px-2.5 py-1 font-bold text-white hover:bg-[#115E59]">
-                    Upload Resume →
-                  </a>
+                  <p>Use <strong>Upload / Refresh Resume</strong> above (or <strong>+ Add Role</strong>) to populate your experience, skills, and education for every job.</p>
                 </div>
                 )}
 

@@ -502,10 +502,27 @@ async function main() {
         const loc = restrictions || "Remote - US";
         const applyUrl = j?.applicationLink || j?.guid;
         if (!applyUrl || !j?.title || !j?.companyName || !isUsOrRemoteLocation(loc)) continue;
-        const sal =
-          j?.minSalary && j?.maxSalary
-            ? `$${Math.round(Number(j.minSalary) / 1000)}k - $${Math.round(Number(j.maxSalary) / 1000)}k`
-            : null;
+        const curCode = String(j?.currency || "USD").toUpperCase();
+        const curSym = curCode === "GBP" ? "£" : curCode === "EUR" ? "€" : "$";
+        const minS = Number(j?.minSalary || 0);
+        const maxS = Number(j?.maxSalary || 0);
+        const fmtHim = (v, hourly) =>
+          hourly
+            ? `${curSym}${Number.isInteger(v) ? v : v.toFixed(2).replace(/\.00$/, "")}/hr`
+            : `${curSym}${Math.round(v).toLocaleString("en-US")}`;
+        let sal = null;
+        if (minS > 0 || maxS > 0) {
+          const lo = minS > 0 ? minS : maxS;
+          const hi = maxS > 0 ? maxS : minS;
+          const hourly = Math.max(lo, hi) <= 350;
+          if (lo === hi) {
+            sal = fmtHim(lo, hourly);
+          } else if (hourly) {
+            sal = `${curSym}${Number.isInteger(lo) ? lo : lo.toFixed(2).replace(/\.00$/, "")} - ${fmtHim(hi, true)}`;
+          } else {
+            sal = `${fmtHim(lo, false)} - ${fmtHim(hi, false)}`;
+          }
+        }
         candidates.push({
           reqId: null,
           company: String(j.companyName).trim(),

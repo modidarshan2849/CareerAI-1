@@ -124,7 +124,7 @@ function buildFallbackTailoredResume(
 
   const education = (Array.isArray(eduRows) ? eduRows : [])
     .map((ed: any) =>
-      [ed.degree, ed.field_of_study, ed.institution || ed.school, ed.graduation_year || ed.year]
+      [ed.credential || ed.degree, ed.field || ed.field_of_study, ed.institution || ed.school, ed.graduation_date ? String(ed.graduation_date).slice(0, 4) : (ed.graduation_year || ed.year)]
         .filter(Boolean)
         .join(" — ")
     )
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
 
     const [workRes, skillRes, eduRes] = await Promise.all([
       supabase.from("work_experience").select("*").eq("user_id", user.id).order("start_date", { ascending: false }),
-      supabase.from("skills").select("skill_name, category").eq("user_id", user.id),
+      supabase.from("skills").select("*").eq("user_id", user.id),
       supabase.from("education").select("*").eq("user_id", user.id),
     ]);
 
