@@ -1150,5 +1150,23 @@
     "board_slug": "kayak",
     "ats_provider": "ashby",
     "discovered_at": "2026-12-30T18:22:05.603Z"
+  },
+  {
+    "company_name": "Nebius",
+    "board_slug": "nebius",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-31T18:34:24.730Z"
+  },
+  {
+    "company_name": "Everway",
+    "board_slug": "everway",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-31T18:34:29.225Z"
+  },
+  {
+    "company_name": "OLLY PBC",
+    "board_slug": "olly",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2026-12-31T18:34:29.563Z"
   }
 ]
