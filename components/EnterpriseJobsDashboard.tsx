@@ -1508,16 +1508,16 @@ function buildRoleAlignedSummary(
           const p = data?.profile;
           if (!p) return;
           if (p.candidateName) setCandidateName(p.candidateName);
-          if (p.candidateHeadline) setCandidateHeadline((prev: string) => prev || p.candidateHeadline);
-          if (p.candidateContact) setCandidateContact((prev: string) => prev || p.candidateContact);
+          if (p.candidateHeadline) setCandidateHeadline(p.candidateHeadline);
+          if (p.candidateContact) setCandidateContact(p.candidateContact);
           if (p.profileSkillsText) setProfileSkillsText(p.profileSkillsText);
-          if (p.executiveSummary) setExecutiveSummary((prev: string) => prev || p.executiveSummary);
+          if (p.executiveSummary) setExecutiveSummary(p.executiveSummary);
           if (Array.isArray(p.roles) && p.roles.length > 0) setRoles(p.roles);
           if (Array.isArray(p.educationAndCerts) && p.educationAndCerts.length > 0) {
-            setEducationAndCerts((prev: string[]) => (prev.length > 0 ? prev : p.educationAndCerts));
+            setEducationAndCerts(p.educationAndCerts);
           }
           if (Array.isArray(p.awardsAndImpact) && p.awardsAndImpact.length > 0) {
-            setAwardsAndImpact((prev: string[]) => (prev.length > 0 ? prev : p.awardsAndImpact));
+            setAwardsAndImpact(p.awardsAndImpact);
           }
           try {
             const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
@@ -1525,14 +1525,14 @@ function buildRoleAlignedSummary(
               "careerai_master_profile_v27",
               JSON.stringify({
                 ...cur,
-                candidateName: cur.candidateName || p.candidateName || "",
-                candidateHeadline: cur.candidateHeadline || p.candidateHeadline || "",
-                candidateContact: cur.candidateContact || p.candidateContact || "",
-                profileSkillsText: cur.profileSkillsText || p.profileSkillsText || "",
-                executiveSummary: cur.executiveSummary || p.executiveSummary || "",
-                roles: Array.isArray(cur.roles) && cur.roles.length > 0 ? cur.roles : (p.roles || []),
-                educationAndCerts: Array.isArray(cur.educationAndCerts) && cur.educationAndCerts.length > 0 ? cur.educationAndCerts : (p.educationAndCerts || []),
-                awardsAndImpact: Array.isArray(cur.awardsAndImpact) && cur.awardsAndImpact.length > 0 ? cur.awardsAndImpact : (p.awardsAndImpact || []),
+                candidateName: p.candidateName || cur.candidateName || "",
+                candidateHeadline: p.candidateHeadline || cur.candidateHeadline || "",
+                candidateContact: p.candidateContact || cur.candidateContact || "",
+                profileSkillsText: p.profileSkillsText || cur.profileSkillsText || "",
+                executiveSummary: p.executiveSummary || cur.executiveSummary || "",
+                roles: Array.isArray(p.roles) && p.roles.length > 0 ? p.roles : (cur.roles || []),
+                educationAndCerts: Array.isArray(p.educationAndCerts) && p.educationAndCerts.length > 0 ? p.educationAndCerts : (cur.educationAndCerts || []),
+                awardsAndImpact: Array.isArray(p.awardsAndImpact) && p.awardsAndImpact.length > 0 ? p.awardsAndImpact : (cur.awardsAndImpact || []),
               })
             );
           } catch {}
@@ -1667,6 +1667,7 @@ function buildRoleAlignedSummary(
     hideApplied?: boolean;
     hideGreenCard?: boolean;
     hideMandatoryMasters?: boolean;
+    preferredStates?: string[];
   }) => {
     const remainingTitles = (next?.targetTitlesText ?? targetTitlesText)
       .split(",")
@@ -1687,7 +1688,8 @@ function buildRoleAlignedSummary(
       targetTitlesText: finalizedTitlesStr,
       hideApplied: next?.hideApplied ?? hideApplied,
       hideGreenCard: next?.hideGreenCard ?? hideGreenCard,
-      hideMandatoryMasters: next?.hideMandatoryMasters ?? hideMandatoryMasters
+      hideMandatoryMasters: next?.hideMandatoryMasters ?? hideMandatoryMasters,
+      preferredStates: next?.preferredStates ?? preferredStates
     };
 
     if (payload.minSalaryFloor < 0 || payload.maxMiles < 0) {
@@ -1717,6 +1719,7 @@ function buildRoleAlignedSummary(
           target_titles: remainingTitles,
           hide_green_card: payload.hideGreenCard,
           hide_mandatory_masters: payload.hideMandatoryMasters,
+          preferred_states: payload.preferredStates,
         };
         localStorage.setItem("careerai_country", prefCountrySelect);
         localStorage.setItem("careerai_full_prefs_v1", JSON.stringify(mergedFull));
