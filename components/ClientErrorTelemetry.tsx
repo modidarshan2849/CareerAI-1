@@ -71,7 +71,7 @@ export function ClientErrorTelemetry() {
       const res = await origFetch(input, init);
       try {
         const urlStr = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url || "";
-        if (res.status >= 500 && urlStr.includes("/api/") && !urlStr.includes("/api/ops/client-error")) {
+        if (res.status >= 500 && urlStr.includes("/api/") && !urlStr.includes("/api/ops/client-error") && !urlStr.includes("/api/jobs/verified")) {
           sendBeaconError("api_5xx", `HTTP ${res.status} on ${urlStr.replace(window.location.origin, "")}`, true);
         }
       } catch {}

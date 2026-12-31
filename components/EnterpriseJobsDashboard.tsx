@@ -987,7 +987,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
-      let maxPages = 24;
+      let maxPages = 12;
       let hitBackpressure = false;
       const fetchPage = async (page: number) => {
         try {
@@ -1005,7 +1005,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           if (page === 0) {
             const hdrTotal = Number(r.headers.get("x-careerai-total") || "0");
             if (Number.isFinite(hdrTotal) && hdrTotal > 0) {
-              maxPages = Math.min(24, Math.max(1, Math.ceil(hdrTotal / 500)));
+              maxPages = Math.min(12, Math.max(1, Math.ceil(hdrTotal / 500)));
             }
           }
           const batch = await r.json();
@@ -1234,6 +1234,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [selectedJobTitles, setSelectedJobTitles] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [selectedStates, setSelectedStates] = useState<string[]>([]);
+  const [preferredStates, setPreferredStates] = useState<string[]>([]);
+  const [historyFilter, setHistoryFilter] = useState<"ALL" | "APPLIED" | "VIEWED">("ALL");
+  const [historyQuery, setHistoryQuery] = useState<string>("");
   const toggleStateFilter = (st: string) => {
     setSelectedStates((prev) =>
       prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st]
@@ -1502,12 +1505,12 @@ function buildRoleAlignedSummary(
         .then((data) => {
           const p = data?.profile;
           if (!p) return;
-          if (p.candidateName) setCandidateName((prev: string) => prev || p.candidateName);
+          if (p.candidateName) setCandidateName(p.candidateName);
           if (p.candidateHeadline) setCandidateHeadline((prev: string) => prev || p.candidateHeadline);
           if (p.candidateContact) setCandidateContact((prev: string) => prev || p.candidateContact);
-          if (p.profileSkillsText) setProfileSkillsText((prev: string) => prev || p.profileSkillsText);
+          if (p.profileSkillsText) setProfileSkillsText(p.profileSkillsText);
           if (p.executiveSummary) setExecutiveSummary((prev: string) => prev || p.executiveSummary);
-          if (Array.isArray(p.roles) && p.roles.length > 0) setRoles((prev: ResumeExperienceRole[]) => (prev.length > 0 ? prev : p.roles));
+          if (Array.isArray(p.roles) && p.roles.length > 0) setRoles(p.roles);
           if (Array.isArray(p.educationAndCerts) && p.educationAndCerts.length > 0) {
             setEducationAndCerts((prev: string[]) => (prev.length > 0 ? prev : p.educationAndCerts));
           }
@@ -3538,7 +3541,50 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 )}
               </div>
 
-              <div>
+                            <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-bold text-slate-700">Preferred States (Default Queue Filter)</label>
+                  {preferredStates.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreferredStates([]);
+                        setSelectedStates([]);
+                      }}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                    >
+                      Clear States
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {["VA", "MD", "DC", "CA", "NY", "TX", "WA", "MA", "IL", "NJ", "NC", "FL"].map((st) => {
+                    const active = preferredStates.includes(st);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          setPreferredStates((prev) => {
+                            const next = prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st];
+                            setSelectedStates(next);
+                            return next;
+                          });
+                        }}
+                        className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
+                          active
+                            ? "border-[#0F766E] bg-[#0F766E] text-white"
+                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+<div>
                 <label className="block font-bold text-slate-700 mb-1.5">Minimum Base Salary Floor</label>
                 <select
                   value={minSalaryFloor}
