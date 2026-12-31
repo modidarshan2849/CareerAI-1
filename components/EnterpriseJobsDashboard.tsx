@@ -2803,7 +2803,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       {/* POP-UP MODAL FOR PER-JOB ATS RESUME */}
       {resumeModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#14261E]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-[70] bg-[#14261E]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
           onClick={() => setResumeModalOpen(false)}
         >
           <div

@@ -498,7 +498,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           </aside>
         )}
 
-        <div className={(sidebarOpen ? "lg:col-span-4" : "lg:col-span-5") + " min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs max-lg:overflow-hidden"}>
+        <div className={(sidebarOpen ? "lg:col-span-4" : "lg:col-span-5") + " min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs max-lg:overflow-visible"}>
           <div className="flex items-center justify-between border-b border-slate-200 bg-[#FAF8F5] px-4 py-2.5 text-xs">
             <span className="font-semibold text-slate-700">Showing <span className="font-mono font-bold text-[#14261E]">{visibleItems.length}</span> of <span className="font-mono font-bold text-[#14261E]">{sortedItems.length.toLocaleString()}</span></span>
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0F766E]">Verified Queue</span>
@@ -708,7 +708,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
       )}
 
       {mobileDetailOpen && currentDetail && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-white">
+        <div className="lg:hidden fixed inset-0 z-[60] flex flex-col bg-white">
           <div className="flex items-center justify-between border-b border-slate-200 bg-[#0F172A] px-4 py-3 text-white pt-[max(0.75rem,env(safe-area-inset-top))]">
             <button
               type="button"
