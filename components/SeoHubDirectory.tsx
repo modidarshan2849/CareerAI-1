@@ -73,21 +73,36 @@ export function SeoHubDirectory() {
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/jobs/search?counts=1")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!active || !d || !d.counts || typeof d.counts !== "object") return;
-        setHubCounts((prev) => {
-          const next = { ...prev };
+    try {
+      const cached = sessionStorage.getItem("careerai_hub_counts_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.ts && Date.now() - parsed.ts < 10 * 60 * 1000 && parsed.counts) {
+          setHubCounts((prev) => ({ ...prev, ...parsed.counts }));
+          return;
+        }
+      }
+    } catch {}
+    const timer = window.setTimeout(() => {
+      if (!active || document.visibilityState === "hidden") return;
+      fetch("/api/jobs/search?counts=1")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!active || !d || !d.counts || typeof d.counts !== "object") return;
+          const clean: Record<string, number> = {};
           for (const [k, v] of Object.entries(d.counts as Record<string, unknown>)) {
-            if (typeof v === "number" && v > 0) next[k] = v;
+            if (typeof v === "number" && v > 0) clean[k] = v;
           }
-          return next;
-        });
-      })
-      .catch(() => {});
+          try {
+            sessionStorage.setItem("careerai_hub_counts_v1", JSON.stringify({ ts: Date.now(), counts: clean }));
+          } catch {}
+          setHubCounts((prev) => ({ ...prev, ...clean }));
+        })
+        .catch(() => {});
+    }, 3500);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, []);
   const filteredColumns = useMemo(() => {
@@ -129,6 +144,7 @@ export function SeoHubDirectory() {
               className="w-full sm:w-64 rounded-xl border border-slate-700/80 bg-slate-900/90 px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
             />
             <Link
+              prefetch={false}
               href="/search"
               className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 whitespace-nowrap"
             >
@@ -153,6 +169,7 @@ export function SeoHubDirectory() {
                 {col.links.map((item) => (
                   <li key={item.href}>
                     <Link
+                      prefetch={false}
                       href={item.href}
                       className="group flex items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800/80 hover:text-white"
                     >

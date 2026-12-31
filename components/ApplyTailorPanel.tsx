@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AtsResumeModal } from "./AtsResumeModal";
 
 interface ApplyTailorPanelProps {
@@ -15,43 +15,11 @@ interface ApplyTailorPanelProps {
 }
 
 
-const DEFAULT_MIRROR_ROLES = [
-  {
-    position: "Senior Data Analyst II",
-    company: "Performance Food Group (PFG)",
-    period: "2024 – Present",
-    alignedBullets: [
-      "Architected enterprise Snowflake analytics models and automated SQL/dbt transformations supporting multi-region supply chain, pricing, and margin KPIs.",
-      "Partnered with finance, merchandising, and operations leadership to standardize executive reporting and eliminate manual reconciliation bottlenecks."
-    ]
-  },
-  {
-    position: "Lead Data Analyst (R360 / MDThink)",
-    company: "State of Maryland (Codemax Consulting)",
-    period: "2023 – 2024",
-    alignedBullets: [
-      "Led enterprise data modeling, source-to-target lineage, and SQL warehouse optimization across the Resident 360 (R360) platform, improving query throughput by 50%.",
-      "Delivered audit-ready operational analytics and data quality controls for cross-agency human services reporting."
-    ]
-  },
-  {
-    position: "Lead Data Analyst",
-    company: "Royal Mail Group plc — London, UK",
-    period: "May 2016 – Nov 2023",
-    alignedBullets: [
-      "Managed a team of ~20 data analysts delivering Mailmark and Events-Based Billing (EBB) revenue-protection analytics across UK national postal operations.",
-      "Built high-volume SQL and BI reconciliation pipelines uncovering billing leakage and improving commercial compliance."
-    ]
-  }
-];
+const DEFAULT_MIRROR_ROLES: any[] = [];
 
-const DEFAULT_MIRROR_EDUCATION = [
-  "Bachelor of Computer Applications (BCA) — Navgujarat College, Gujarat University, Ahmedabad, India"
-];
+const DEFAULT_MIRROR_EDUCATION: any[] = [];
 
-const DEFAULT_MIRROR_AWARDS = [
-  "Delivered 50% warehouse query optimization on Maryland R360 and multi-million-pound revenue-protection analytics for Royal Mail Group Mailmark/EBB."
-];
+const DEFAULT_MIRROR_AWARDS: string[] = [];
 
 export function ApplyTailorPanel({
   jobId,
@@ -70,6 +38,20 @@ export function ApplyTailorPanel({
   const [modalOpen, setModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showSharedAtsModal, setShowSharedAtsModal] = useState(false);
+  const [serverProfile, setServerProfile] = useState<any>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.profile) setServerProfile(d.profile);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [errorMsg, setErrorMsg] = useState("");
 
   async function handleTailorResume() {
@@ -187,13 +169,13 @@ export function ApplyTailorPanel({
       );
     } catch {}
     const candidateName =
-      savedProfile?.name || savedProfile?.fullName || "Darshan Modi";
+      savedProfile?.name || savedProfile?.fullName || "";
     const candidateEmail =
       savedProfile?.email || "modidarshan2849@gmail.com";
     const candidatePhone =
       savedProfile?.phone || "";
     const candidateLocation =
-      savedProfile?.location || "Virginia Beach, VA";
+      savedProfile?.location || "";
     const candidateLinkedin =
       savedProfile?.linkedin || "";
     return {
@@ -244,7 +226,7 @@ export function ApplyTailorPanel({
       ? r.education.map((ed: any) => `<li>${typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")}</li>`).join("")
       : "";
     const awardItems = Array.isArray(r.awards) ? r.awards.map((aw: any) => `<li>${String(aw)}</li>`).join("") : "";
-    return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;line-height:1.42;margin:28px;}h1{font-size:20pt;margin:0 0 2px 0;}h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:0.6px;color:#1e293b;border-bottom:1.5px solid #4f46e5;padding-bottom:2px;margin-top:12px;}ul{margin:3px 0 8px 18px;}li{margin-bottom:3.5px;font-size:9.8pt;}</style></head><body><h1>${payload.candidateName}</h1><div style="font-size:10.5pt;font-weight:bold;color:#3730a3;margin-bottom:2px;">${((typeof payload?.profile === "object" && payload?.profile?.headline) || "Senior Data Analyst II — Snowflake, SQL & Enterprise BI")}</div><div style="font-size:9.5pt;color:#475569;margin-bottom:10px;">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div><h2>Professional Summary</h2><p style="font-size:9.8pt;">${r.summary || ""}</p><h2>Key Skills</h2><p style="font-size:9.8pt;">${skillLines}</p><h2>Professional Experience</h2>${expBlocks}${eduItems ? "<h2>Education &amp; Certifications</h2><ul>" + eduItems + "</ul>" : ""}${awardItems ? "<h2>Awards &amp; Achievements</h2><ul>" + awardItems + "</ul>" : ""}</body></html>`;
+    return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;color:#0f172a;line-height:1.42;margin:28px;}h1{font-size:20pt;margin:0 0 2px 0;}h2{font-size:10.5pt;text-transform:uppercase;letter-spacing:0.6px;color:#1e293b;border-bottom:1.5px solid #4f46e5;padding-bottom:2px;margin-top:12px;}ul{margin:3px 0 8px 18px;}li{margin-bottom:3.5px;font-size:9.8pt;}</style></head><body><h1>${payload.candidateName}</h1><div style="font-size:10.5pt;font-weight:bold;color:#3730a3;margin-bottom:2px;">${((typeof payload?.profile === "object" && payload?.profile?.headline) || "")}</div><div style="font-size:9.5pt;color:#475569;margin-bottom:10px;">${[payload.candidateLocation, payload.candidateEmail, payload.candidatePhone].filter(Boolean).join(" • ")}</div><h2>Professional Summary</h2><p style="font-size:9.8pt;">${r.summary || ""}</p><h2>Key Skills</h2><p style="font-size:9.8pt;">${skillLines}</p><h2>Professional Experience</h2>${expBlocks}${eduItems ? "<h2>Education &amp; Certifications</h2><ul>" + eduItems + "</ul>" : ""}${awardItems ? "<h2>Awards &amp; Achievements</h2><ul>" + awardItems + "</ul>" : ""}</body></html>`;
   }
 
   async function handleDownloadDocx() {
@@ -438,7 +420,7 @@ export function ApplyTailorPanel({
                     <div className="border-b-2 border-indigo-600 pb-3">
                       <div className="text-xl font-extrabold tracking-tight text-slate-900">{exportInfo.candidateName}</div>
                       <div className="text-xs font-bold text-indigo-700 mt-0.5">
-                        {(typeof exportInfo.profile === "object" && (exportInfo.profile?.candidateHeadline || exportInfo.profile?.headline)) || "Senior Data Analyst II — Snowflake, SQL & Enterprise BI"}
+                        {(typeof exportInfo.profile === "object" && (exportInfo.profile?.candidateHeadline || exportInfo.profile?.headline)) || ""}
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
                         {[exportInfo.candidateLocation, exportInfo.candidateEmail, exportInfo.candidatePhone].filter(Boolean).join(" • ")}
@@ -566,7 +548,14 @@ export function ApplyTailorPanel({
         }}
         candidate={(() => {
           const info: any = buildExportPayload();
-          const prof: any = info?.profile && typeof info.profile === "object" ? info.profile : {};
+          const localProf: any = info?.profile && typeof info.profile === "object" ? info.profile : {};
+          const prof: any = { ...(serverProfile || {}), ...localProf };
+          if ((!Array.isArray(prof.roles) || prof.roles.length === 0) && Array.isArray(serverProfile?.roles)) {
+            prof.roles = serverProfile.roles;
+          }
+          if ((!Array.isArray(prof.educationAndCerts) || prof.educationAndCerts.length === 0) && Array.isArray(serverProfile?.educationAndCerts)) {
+            prof.educationAndCerts = serverProfile.educationAndCerts;
+          }
           const normRole = (r: any) => ({
             title: String(r?.title || r?.position || r?.role || "Senior Data Analyst"),
             org: String(r?.org || r?.company || ""),
@@ -580,16 +569,18 @@ export function ApplyTailorPanel({
           const profRoles = Array.isArray(prof?.roles)
             ? prof.roles.map(normRole).filter((r: any) => r.bullets.length > 0 || r.title)
             : [];
+          const isGenericStubRole = (r: any) =>
+            /aligned experience|verified work history|verified tenure/i.test(`${r?.title || ""} ${r?.org || ""} ${r?.period || ""}`) ||
+            (r.bullets.length <= 1 && /candidate profile with analytics/i.test(r.bullets[0] || ""));
           const tailoredRoles = Array.isArray(tailoredResume?.tailoredExperience)
-            ? tailoredResume.tailoredExperience.map(normRole).filter((r: any) => r.bullets.length > 0 || r.title)
+            ? tailoredResume.tailoredExperience
+                .map(normRole)
+                .filter((r: any) => (r.bullets.length > 0 || r.title) && !isGenericStubRole(r))
             : [];
+          const fallbackRoles = DEFAULT_MIRROR_ROLES.map(normRole);
           const countBullets = (arr: any[]) => arr.reduce((sum, r) => sum + (r.bullets?.length || 0), 0);
-          const bestRoles =
-            countBullets(profRoles) >= countBullets(tailoredRoles) && profRoles.length > 0
-              ? profRoles
-              : tailoredRoles.length > 0
-              ? tailoredRoles
-              : DEFAULT_MIRROR_ROLES.map(normRole);
+          const candidates = [profRoles, tailoredRoles, fallbackRoles].filter((arr) => arr.length > 0);
+          const bestRoles = candidates.sort((a, b) => countBullets(b) - countBullets(a))[0] || fallbackRoles;
 
           const profSkills: string[] = Array.isArray(prof?.skills)
             ? prof.skills.map(String)
@@ -605,10 +596,9 @@ export function ApplyTailorPanel({
 
           const profSummary = String(prof?.executiveSummary || prof?.summary || "").trim();
           const tailoredSummary = String(tailoredResume?.summary || "").trim();
-          const headline =
-            String(prof?.candidateHeadline || prof?.headline || "").trim() ||
-            "Senior Data Analyst II — Snowflake, SQL & Enterprise BI";
-          const fallbackSummary = `${headline} with experience across ${bestRoles[0]?.org || "enterprise data platforms"}, bringing proven strengths in ${mergedSkills.slice(0, 6).join(", ")}. Aligned for ${title || "this role"}${company ? ` at ${company}` : ""}, focusing on measurable outcomes, data reliability, and cross-functional execution.`;
+          const headline = String(prof?.candidateHeadline || prof?.headline || bestRoles[0]?.title || title || "").trim();
+          const skillClause = mergedSkills.length > 0 ? `, bringing proven strengths in ${mergedSkills.slice(0, 6).join(", ")}` : "";
+          const fallbackSummary = `${headline} with experience across ${bestRoles[0]?.org || "enterprise data platforms"}${skillClause}. Aligned for ${title || "this role"}${company ? ` at ${company}` : ""}, focusing on measurable outcomes, data reliability, and cross-functional execution.`;
 
           const profEdu = Array.isArray(prof?.educationAndCerts)
             ? prof.educationAndCerts.map(String).filter(Boolean)
@@ -629,12 +619,15 @@ export function ApplyTailorPanel({
             : [];
 
           return {
-            candidateName: info?.candidateName || prof?.candidateName || "Candidate",
+            candidateName: info?.candidateName || prof?.candidateName || serverProfile?.candidateName || "Your Name",
             candidateHeadline: headline,
             candidateContact:
               String(prof?.candidateContact || "").trim() ||
               [info?.candidateLocation, info?.candidateEmail, info?.candidatePhone].filter(Boolean).join(" • "),
-            executiveSummary: tailoredSummary.length >= 60 ? tailoredSummary : profSummary || fallbackSummary,
+            executiveSummary:
+              tailoredSummary.length >= 60 && !/results-driven professional aligning verified experience/i.test(tailoredSummary)
+                ? tailoredSummary
+                : profSummary || fallbackSummary,
             profileSkillsText: mergedSkills.join(", "),
             roles: bestRoles,
             educationAndCerts: profEdu.length > 0 ? profEdu : tailoredEdu.length > 0 ? tailoredEdu : DEFAULT_MIRROR_EDUCATION.map((ed: any) => typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")),

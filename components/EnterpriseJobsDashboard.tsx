@@ -771,73 +771,7 @@ function evaluateCandidateScore(job: JobRecord, profileSkillsLower: string[]) {
   };
 }
 
-const DEFAULT_ROLES: ResumeExperienceRole[] = [
-  {
-    title: "Sr Data Analyst II",
-    org: "Performance Food Group (PFG) • Richmond, Virginia",
-    period: "Feb 2025 - Present",
-    bullets: [
-      "Led end-to-end development and delivery of a Finance Data Mart, designing and implementing a scalable data repository to centralize financial reporting across business units, significantly improving data accessibility and reporting efficiency.",
-      "Designed and maintained Power BI dashboards and Tableau reports to track KPIs across supply chain, sales, finance, and operations, enabling executives to make informed real-time decisions.",
-      "Extracted, cleaned, and transformed large datasets using SQL, Python, and ETL tools, resulting in a 25% reduction in data processing time.",
-      "Developed predictive models and trend analyses to forecast customer demand, identify sales opportunities, mitigate inventory risks, and support pricing optimization and market expansion.",
-      "Implemented data validation processes, QA checks, and data governance standards across internal reporting systems while mentoring junior analysts on analytical standards and documentation."
-    ]
-  },
-  {
-    title: "Senior Data Analyst",
-    org: "Codemax Consulting LLC (Contracted to Maryland MDThink, Department of Health Services)",
-    period: "Dec 2023 - Feb 2025",
-    bullets: [
-      "Developed and executed comprehensive monitoring strategies and data repositories ensuring accuracy and efficiency across enterprise-wide data pipelines.",
-      "Conducted detailed data mapping and source-to-target analysis to align systems and validate transformation logic, resolving inconsistencies and improving data flow by 40%.",
-      "Designed and implemented data warehouse schema optimizations that enhanced query performance by 50%, and built SQL reporting tools automating complex workflows to reduce manual effort by 30%.",
-      "Developed Tableau KPI dashboards, led root-cause analysis on data discrepancies, and strengthened data governance frameworks for regulatory compliance."
-    ]
-  },
-  {
-    title: "Lead Data Analyst",
-    org: "Royal Mail Group Ltd. • London, United Kingdom",
-    period: "May 2016 - Nov 2023",
-    bullets: [
-      "Phase 1 (May 2016 - Nov 2020): Analyzed Mailmark barcode scan and operational datasets across millions of mail items per period, built automated Excel VBA and reporting tools, and supported revenue protection, billing compliance, and Finance/Operations leadership.",
-      "Phase 2 (Dec 2020 - Nov 2023): Served as Subject Matter Expert for Events-Based Billing (EBB), designed a customer transition database, and led and mentored a team of ~20 data analysts across prioritization, QA, and performance management.",
-      "Developed enterprise QlikView and Qlik Sense dashboards and revenue-leakage methodologies driving $30M in revenue growth while managing billing escalations and data integration pipelines."
-    ]
-  },
-  {
-    title: "Mailmark Reporting Analyst",
-    org: "Royal Mail Group Ltd. • London, United Kingdom",
-    period: "Jun 2014 - May 2016",
-    bullets: [
-      "Developed ad-hoc analytical reports for Network Access Carriers, automated CMT file conversion into finance and customer logs via Excel Macros, determined billing adjustments for non-compliant items, and surfaced Mail Centre operational issues."
-    ]
-  },
-  {
-    title: "Downstream Access Central Control (DSACC) Admin",
-    org: "Royal Mail Group Ltd. • London, United Kingdom",
-    period: "Dec 2013 - May 2014",
-    bullets: [
-      "Analyzed Dockethub operational datasets, built Excel/VBA macros for DSACC Ineligible Items and RM Sampling reporting, and supported Downstream Access and plant operations."
-    ]
-  },
-  {
-    title: "Operational Staff / Work Place Coach",
-    org: "Royal Mail Group Ltd. • London, United Kingdom",
-    period: "Nov 2011 - Nov 2013",
-    bullets: [
-      "Supported front-line postal processing and delivery operations, coached and trained staff on quality initiatives, and managed resources against mail traffic SLAs."
-    ]
-  },
-  {
-    title: "Team Coach",
-    org: "EDF Energy • United Kingdom",
-    period: "Jul 2005 - Nov 2011",
-    bullets: [
-      "Analyzed team performance reports using Microsoft Excel and SAP Business Objects, built SQL reporting solutions for real-time monitoring, and coached/recruited team members against targets."
-    ]
-  }
-];
+const DEFAULT_ROLES: ResumeExperienceRole[] = [];
 
 function resolveCleanWorkMode(job: { work_mode?: string | null; is_remote?: boolean | null; location?: string | null; description?: string | null }): "Remote" | "Hybrid" | "On-site" {
   const raw = String(job.work_mode || "").trim().toLowerCase();
@@ -1053,25 +987,30 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
+      let maxPages = 4;
+      let hitBackpressure = false;
       const fetchPage = async (page: number) => {
         try {
-          let r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
+          if (page > 0) await new Promise((resolve) => setTimeout(resolve, 220));
+          const r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
           if (r.status === 429 || r.status === 503) {
-            await new Promise((resolve) => setTimeout(resolve, 350));
-            r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
-          }
-          if (r.status === 429 || r.status === 503) {
-            await new Promise((resolve) => setTimeout(resolve, 800));
-            r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
+            hitBackpressure = true;
+            return [];
           }
           if (!r.ok) return [];
+          if (page === 0) {
+            const hdrTotal = Number(r.headers.get("x-careerai-total") || "0");
+            if (Number.isFinite(hdrTotal) && hdrTotal > 0) {
+              maxPages = Math.min(4, Math.max(1, Math.ceil(hdrTotal / 500)));
+            }
+          }
           const batch = await r.json();
           return Array.isArray(batch) ? batch.filter((item) => item && typeof item === "object" && item.id) : [];
         } catch {
           return [];
         }
       };
-      for (let page = 0; page < 30; page++) {
+      for (let page = 0; page < maxPages && !hitBackpressure; page++) {
         if (cancelled) break;
         const batch = await fetchPage(page);
         if (!Array.isArray(batch) || batch.length === 0) break;
@@ -1229,8 +1168,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   React.useEffect(() => {
     try {
       const last = Number(localStorage.getItem("careerai_last_live_sync") || "0");
-      if (Date.now() - last > 10 * 60 * 1000) {
-        runLiveSync(true);
+      if (Date.now() - last > 15 * 60 * 1000) {
+        const timer = window.setTimeout(() => runLiveSync(true), 8000);
+        return () => window.clearTimeout(timer);
       }
     } catch {}
   }, [runLiveSync]);
@@ -1298,16 +1238,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
   const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500" | "FRESH_HIGH_FIT">("ALL");
-  const [dashCountryFilter, setDashCountryFilter] = useState<string>(() => {
-    if (typeof window === "undefined") return "ALL";
-    try {
-      const full = JSON.parse(localStorage.getItem("careerai_full_prefs_v1") || "{}");
-      const savedCountry = String(full?.country || localStorage.getItem("careerai_country") || "US").toUpperCase();
-      return savedCountry === "GB" ? "GB" : "US";
-    } catch {
-      return "ALL";
-    }
-  });
+  const [dashCountryFilter, setDashCountryFilter] = useState<string>("ALL");
 
   useEffect(() => {
     if (!dashCountryFilter || dashCountryFilter === "ALL") return;
@@ -1336,16 +1267,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   }, [dashCountryFilter]);
 
   const [dashStateFilter, setDashStateFilter] = useState<string>("ALL");
-  const [prefCountrySelect, setPrefCountrySelect] = useState<"US" | "GB">(() => {
-    if (typeof window === "undefined") return "US";
-    try {
-      const full = JSON.parse(localStorage.getItem("careerai_full_prefs_v1") || "{}");
-      const savedCountry = String(full?.country || localStorage.getItem("careerai_country") || "US").toUpperCase();
-      return savedCountry === "GB" ? "GB" : "US";
-    } catch {
-      return "US";
-    }
-  });
+  const [prefCountrySelect, setPrefCountrySelect] = useState<"US" | "GB">("US");
   const [dashCityFilter, setDashCityFilter] = useState<string>("");
   const [titleDropdownSearch, setTitleDropdownSearch] = useState<string>("");
   const [cityDropdownSearch, setCityDropdownSearch] = useState<string>("");
@@ -1468,35 +1390,28 @@ function buildRoleAlignedSummary(
 ): string {
   const trimmed = String(currentSummary || "").trim();
   if (trimmed.length >= 25) return trimmed;
-  const cleanHeadline = String(headline || rolesList?.[0]?.title || "Data & Analytics Professional").trim();
+  const cleanHeadline = String(headline || rolesList?.[0]?.title || "Experienced Professional").trim();
   const topSkills = String(skillsText || "")
     .split(/[,;|]+/)
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 6);
-  const skillsPhrase = topSkills.length > 0 ? topSkills.join(", ") : "SQL, Snowflake, BI analytics, and data modeling";
+  const skillsClause = topSkills.length > 0 ? `, bringing proven strengths in ${topSkills.join(", ")}` : "";
   const topOrg = String(rolesList?.[0]?.org || "").trim();
   const orgPhrase = topOrg ? ` with experience across ${topOrg}` : "";
   const roleTarget = targetRoleTitle
-    ? ` Aligned for ${targetRoleTitle}${targetCompany ? ` at ${targetCompany}` : ""}, focusing on measurable outcomes, data reliability, and cross-functional execution.`
-    : " Focused on measurable outcomes, data reliability, and cross-functional execution.";
-  return `${cleanHeadline}${orgPhrase}, bringing proven strengths in ${skillsPhrase}.${roleTarget}`.trim();
+    ? ` Aligned for ${targetRoleTitle}${targetCompany ? ` at ${targetCompany}` : ""}, focusing on measurable outcomes and cross-functional execution.`
+    : " Focused on measurable outcomes and cross-functional execution.";
+  return `${cleanHeadline}${orgPhrase}${skillsClause}.${roleTarget}`.trim();
 }
 
   const [executiveSummary, setExecutiveSummary] = useState<string>("");
 
   const [roles, setRoles] = useState<ResumeExperienceRole[]>(DEFAULT_ROLES);
 
-  const [educationAndCerts, setEducationAndCerts] = useState<string[]>([
-    "Bachelor of Computer Application (BCA) — Gujarat University, Ahmedabad, India (2000-2003): Specialized in Programming Languages, Database Management Systems, Data Analysis, and Business Intelligence.",
-    "Certifications: Advanced Excel Certification (eLearning), Data Visualization with Power BI (LinkedIn Learning), Advanced SQL Certification (Gujarat University)."
-  ]);
+  const [educationAndCerts, setEducationAndCerts] = useState<string[]>([]);
 
-  const [awardsAndImpact, setAwardsAndImpact] = useState<string[]>([
-    "Drove $30M in revenue growth through strategic data insights and QlikView/Qlik Sense enterprise dashboards at Royal Mail Group.",
-    "Reduced data processing time by 25% at Performance Food Group through SQL, Python, and ETL improvements.",
-    "Improved data flow by 40% via source-to-target mapping and enhanced query performance by 50% via data warehouse optimization on Maryland State engagement."
-  ]);
+  const [awardsAndImpact, setAwardsAndImpact] = useState<string[]>([]);
 
   const recordHistory = (job: JobRecord, status: "APPLIED" | "VIEWED", workStatusText?: string) => {
     setHistoryLog((prev) => {
@@ -1557,24 +1472,44 @@ function buildRoleAlignedSummary(
         localStorage.getItem("careerai_profile");
       if (savedProfile) {
         const prof = JSON.parse(savedProfile);
-        setCandidateName(prof.candidateName || prof.fullName || prof.full_name || "Darshan Modi");
-        setCandidateHeadline(prof.candidateHeadline || prof.headline || "Senior Data Analyst II — Snowflake, SQL & Enterprise BI");
-        setCandidateContact(prof.candidateContact || prof.location || "Virginia Beach, VA");
+        if (prof.candidateName || prof.fullName || prof.full_name) {
+          setCandidateName(prof.candidateName || prof.fullName || prof.full_name);
+        }
+        if (prof.candidateHeadline || prof.headline) {
+          setCandidateHeadline(prof.candidateHeadline || prof.headline);
+        }
+        if (prof.candidateContact || prof.location) {
+          setCandidateContact(prof.candidateContact || prof.location);
+        }
         if (typeof prof.socialProfileUrl === "string") setSocialProfileUrl(prof.socialProfileUrl);
-        setProfileSkillsText(
-          prof.profileSkillsText ||
-            (Array.isArray(prof.skills) ? prof.skills.join(", ") : "") ||
-            "Snowflake, SQL, dbt, Tableau, Power BI, Qlik Sense, Python, AWS, Data Modeling, Revenue Protection"
-        );
-
+        const savedSkills = prof.profileSkillsText || (Array.isArray(prof.skills) ? prof.skills.join(", ") : "");
+        if (savedSkills) setProfileSkillsText(savedSkills);
         if (typeof prof.executiveSummary === "string") setExecutiveSummary(prof.executiveSummary);
+        if (Array.isArray(prof.roles) && prof.roles.length > 0) setRoles(prof.roles);
+        if (Array.isArray(prof.educationAndCerts) && prof.educationAndCerts.length > 0) setEducationAndCerts(prof.educationAndCerts);
+        if (Array.isArray(prof.awardsAndImpact) && prof.awardsAndImpact.length > 0) setAwardsAndImpact(prof.awardsAndImpact);
         if (prof.attachedResume) setAttachedResume(prof.attachedResume);
-      } else {
-        setCandidateName("Darshan Modi");
-        setCandidateHeadline("Senior Data Analyst II — Snowflake, SQL & Enterprise BI");
-        setCandidateContact("Virginia Beach, VA");
-        setProfileSkillsText("Snowflake, SQL, dbt, Tableau, Power BI, Qlik Sense, Python, AWS, Data Modeling, Revenue Protection");
       }
+
+      fetch("/api/profile")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const p = data?.profile;
+          if (!p) return;
+          if (p.candidateName) setCandidateName((prev: string) => prev || p.candidateName);
+          if (p.candidateHeadline) setCandidateHeadline((prev: string) => prev || p.candidateHeadline);
+          if (p.candidateContact) setCandidateContact((prev: string) => prev || p.candidateContact);
+          if (p.profileSkillsText) setProfileSkillsText((prev: string) => prev || p.profileSkillsText);
+          if (p.executiveSummary) setExecutiveSummary((prev: string) => prev || p.executiveSummary);
+          if (Array.isArray(p.roles) && p.roles.length > 0) setRoles((prev: ResumeExperienceRole[]) => (prev.length > 0 ? prev : p.roles));
+          if (Array.isArray(p.educationAndCerts) && p.educationAndCerts.length > 0) {
+            setEducationAndCerts((prev: string[]) => (prev.length > 0 ? prev : p.educationAndCerts));
+          }
+          if (Array.isArray(p.awardsAndImpact) && p.awardsAndImpact.length > 0) {
+            setAwardsAndImpact((prev: string[]) => (prev.length > 0 ? prev : p.awardsAndImpact));
+          }
+        })
+        .catch(() => {});
     } catch {}
   }, []);
 
@@ -2608,7 +2543,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       </head>
       <body>
         <div class="header">
-          <div class="name">${String(candidateName || "Modi Darshan").replace(/\bmodidarshan\b/i, "Modi Darshan")}</div>
+          <div class="name">${String(candidateName || "Candidate")}</div>
           <div class="headline">${candidateHeadline}</div>
           <div class="contact">${candidateContact}</div>
         </div>
@@ -2893,15 +2828,15 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                   />
                 </div>
 
+                {roles[0] ? (
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    {roles[0].title} ({roles[0].period})
+                    {roles[0]?.title} {roles[0]?.period ? `(${roles[0]?.period})` : ""}
                   </label>
                   <textarea
                     rows={6}
                     value={(roles[0]?.bullets || []).join("\n")}
                     onChange={(e) => {
-                const auto = extractProfileFieldsFromText(e.target.value);
                       const updated = [...roles];
                       updated[0] = {
                         ...updated[0],
@@ -2912,6 +2847,15 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                     className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed"
                   />
                 </div>
+                ) : (
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-[11px] text-slate-700 space-y-2">
+                  <p className="font-semibold text-slate-900">No work history on your profile yet.</p>
+                  <p>Upload your resume to populate your experience, skills, and education automatically for every job.</p>
+                  <a href="/profile/upload" className="inline-block rounded-md bg-[#0F766E] px-2.5 py-1 font-bold text-white hover:bg-[#115E59]">
+                    Upload Resume →
+                  </a>
+                </div>
+                )}
 
                 {atsAudit.matched.length > 0 && (
                   <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-[11px] text-emerald-950">

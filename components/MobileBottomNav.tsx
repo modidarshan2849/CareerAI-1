@@ -30,6 +30,7 @@ export function MobileBottomNav() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               className={
                 "flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors " +
                 (active ? "text-indigo-600" : "text-slate-500 hover:text-slate-900")

@@ -22,9 +22,9 @@ export function ClientErrorTelemetry() {
       };
 
       try {
-        navigator.sendBeacon?.("/api/ops/tasks", JSON.stringify(payload));
+        navigator.sendBeacon?.("/api/ops/client-error", JSON.stringify(payload));
       } catch {
-        fetch("/api/ops/tasks", {
+        fetch("/api/ops/client-error", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),

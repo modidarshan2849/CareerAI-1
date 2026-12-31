@@ -1,8 +1,17 @@
 "use client";
 function formatJobSalary(raw: any, job: any): string {
-  return formatJobSalaryRaw(raw, job)
+  let out = formatJobSalaryRaw(raw, job)
+    .replace(/\s+to\s+/gi, " - ")
+    .replace(/\s*(?:annually|per\s+year|\/\s*yr|\/\s*year)\b/gi, "")
     .replace(/(\$[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, (_, a, d, b) => a + " " + d + " $" + b)
-    .replace(/(£[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, (_, a, d, b) => `${a} ${d} £${b}`);
+    .replace(/(£[0-9,]+(?:\s*[kK])?)\s*([-–—])\s*([0-9][0-9,]+(?:\s*[kK])?)/g, (_, a, d, b) => `${a} ${d} £${b}`)
+    .replace(/([£$])\s*(\d+(?:\.\d+)?)\s*[kK]\b/g, (_, sym, n) => `${sym}${Math.round(Number(n) * 1000).toLocaleString("en-US")}`)
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  if (/^[£$]?\s*0+(?:\.0+)?(?:\s*[-–—]\s*[£$]?\s*0+(?:\.0+)?)?$/i.test(out)) {
+    return "Salary Not Disclosed";
+  }
+  return out;
 }
 
 function formatJobSalaryRaw(raw: any, job: any): string {
@@ -170,6 +179,27 @@ const US_STATE_NAMES: Array<[RegExp, string]> = [
   [/\bwyoming\b/gi, "WY"],
 ];
 
+const US_MAJOR_CITY_STATES: Array<[RegExp, string]> = [
+  [/\b(san\s+francisco|menlo\s+park|foster\s+city|santa\s+clara|san\s+ramon|beverly\s+hills|los\s+angeles|san\s+diego|san\s+jose|palo\s+alto|mountain\s+view|sunnyvale)\b/i, "CA"],
+  [/\b(new\s+york\s+city|manhattan|brooklyn)\b/i, "NY"],
+  [/\b(chicago)\b/i, "IL"],
+  [/\b(seattle|bellevue|redmond)\b/i, "WA"],
+  [/\b(boston|cambridge)\b/i, "MA"],
+  [/\b(austin|dallas|houston|westlake|plano)\b/i, "TX"],
+  [/\b(mclean|sterling|reston|arlington|richmond|virginia\s+beach|herndon|tysons)\b/i, "VA"],
+  [/\b(rockville|bethesda|baltimore|columbia)\b/i, "MD"],
+  [/\b(philadelphia|pittsburgh)\b/i, "PA"],
+  [/\b(atlanta)\b/i, "GA"],
+  [/\b(denver|boulder)\b/i, "CO"],
+  [/\b(scottsdale|phoenix)\b/i, "AZ"],
+  [/\b(miami|tampa|orlando|lake\s+mary)\b/i, "FL"],
+  [/\b(raleigh|charlotte|durham)\b/i, "NC"],
+  [/\b(newark|jersey\s+city|lyndhurst|hoboken)\b/i, "NJ"],
+  [/\b(madison|milwaukee)\b/i, "WI"],
+  [/\b(minneapolis)\b/i, "MN"],
+  [/\b(salt\s+lake\s+city|lehi)\b/i, "UT"],
+];
+
 const US_STATE_CODE_RX = /\b(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b/g;
 
 function extractItemStates(job: any): { states: string[]; isAllStates: boolean } {
@@ -185,7 +215,10 @@ function extractItemStates(job: any): { states: string[]; isAllStates: boolean }
   for (const m of scrub.matchAll(US_STATE_CODE_RX)) {
     found.add(m[1]);
   }
-  const explicitAll = /\b(all\s+states|nationwide|us[-\s]?wide|anywhere\s+in\s+(?:the\s+)?u\.?s\.?|multiple\s+locations)\b/i.test(raw);
+  for (const [rx, code] of US_MAJOR_CITY_STATES) {
+    if (rx.test(raw)) found.add(code);
+  }
+  const explicitAll = /\b(all\s+states|nationwide|us[-\s]?wide|anywhere\s+in\s+(?:the\s+)?u\.?s\.?|multiple\s+locations|\d+\s+locations|in-office)\b/i.test(raw);
   const implicitAll =
     found.size === 0 &&
     (!raw.trim() ||
@@ -311,7 +344,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
       if (batchRequestedIdsRef.current.has(id) || candidates.includes(id)) continue;
       if (cleanDescriptionText(entry?.job?.description || "").length >= 180) continue;
       candidates.push(id);
-      if (candidates.length >= 30) break;
+      if (candidates.length >= 12) break;
     }
     if (candidates.length === 0) return;
     candidates.forEach((id) => batchRequestedIdsRef.current.add(id));
@@ -642,7 +675,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                           <span className={/not disclosed|not listed/i.test(salaryText) ? "text-[11px] font-medium text-slate-400" : "font-mono font-semibold text-emerald-700"}>{salaryText}</span>
                           {addedStamp && <span className="text-[11px] text-slate-500">Added {addedStamp}</span>}
-                          {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString("en-US")} views</span>}
+                          {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString("en-US")} {vCount === 1 ? "view" : "views"}</span>}
                         </div>
                       </div>
                       <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-[#0F766E]"}>{fit.score}%</span>
@@ -790,11 +823,11 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             return (
               <button key={"pop-" + spot.job.id} type="button" onClick={() => { onSelectJob(spot); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
                 <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString("en-US") + " views" : "Trending"}</span>
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString("en-US") + (views === 1 ? " view" : " views") : "Trending"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
                 <div className="mt-2 text-[15px] font-semibold tracking-tight text-[#14261E] truncate">{formatJobTitle(spot.job.title)}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(hydratedById[spot.job.id]?.salary_range || spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
           })}
@@ -807,7 +840,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
                 <div className="mt-2 text-[15px] font-semibold tracking-tight text-[#14261E] truncate">{formatJobTitle(spot.job.title)}</div>
-                <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
+                <div className="mt-0.5 text-xs text-slate-500 truncate">{formatEmployerName(spot.job.company)} &middot; {formatJobSalary(hydratedById[spot.job.id]?.salary_range || spot.job.salary_range || spot.fit.salaryLabel, spot.job)}</div>
               </button>
             );
           })}

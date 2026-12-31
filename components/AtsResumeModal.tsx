@@ -84,10 +84,19 @@ export function AtsResumeModal({
   const [draftSummary, setDraftSummary] = useState<string>(candidate.executiveSummary || "");
   const [draftRoles, setDraftRoles] = useState<ResumeExperienceRole[]>(candidate.roles || []);
 
+  const lastSyncKeyRef = React.useRef<string>("");
   useEffect(() => {
-    setDraftSummary(candidate.executiveSummary || "");
-    setDraftRoles(Array.isArray(candidate.roles) ? candidate.roles : []);
-  }, [open, job?.id, candidate.executiveSummary, candidate.roles]);
+    if (!open && !inline) return;
+    const incomingRoles = Array.isArray(candidate.roles) ? candidate.roles : [];
+    const key = `${job?.id || ""}::${open ? "1" : "0"}`;
+    const incomingBullets = incomingRoles.reduce((s, r) => s + (r.bullets?.length || 0), 0);
+    const currentBullets = draftRoles.reduce((s, r) => s + (r.bullets?.length || 0), 0);
+    if (lastSyncKeyRef.current !== key || incomingBullets > currentBullets) {
+      lastSyncKeyRef.current = key;
+      setDraftSummary(candidate.executiveSummary || "");
+      setDraftRoles(incomingRoles);
+    }
+  }, [open, inline, job?.id, candidate.executiveSummary, candidate.roles]);
 
   const effectiveSummary = useMemo(() => {
     if (draftSummary.trim()) return draftSummary.trim();
@@ -134,10 +143,7 @@ export function AtsResumeModal({
       matched,
       missing,
       pct,
-      skillsList:
-        skillsList.length > 0
-          ? skillsList
-          : ["Snowflake", "SQL", "dbt", "ETL", "Data Modeling", "Power BI", "Qlik Sense", "Stakeholder Management"],
+      skillsList,
     };
   }, [job, candidate, effectiveSummary, draftRoles, checkTerms]);
 
@@ -309,7 +315,7 @@ export function AtsResumeModal({
               />
             </div>
 
-            {draftRoles[0] && (
+            {draftRoles[0] ? (
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   {draftRoles[0].title} ({draftRoles[0].period})
@@ -327,6 +333,17 @@ export function AtsResumeModal({
                   }}
                   className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed focus:border-[#0F766E] focus:outline-none"
                 />
+              </div>
+            ) : (
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-[11px] text-slate-700 space-y-2">
+                <p className="font-semibold text-slate-900">No work history loaded yet.</p>
+                <p>Upload your resume to populate your verified roles, skills, and education for every application.</p>
+                <a
+                  href="/profile/upload"
+                  className="inline-block rounded-md bg-[#0F766E] px-2.5 py-1 font-bold text-white hover:bg-[#115E59]"
+                >
+                  Upload Resume →
+                </a>
               </div>
             )}
 
@@ -359,6 +376,7 @@ export function AtsResumeModal({
               <p className="text-xs text-slate-700 leading-relaxed">{effectiveSummary}</p>
             </div>
 
+            {atsAudit.skillsList.length > 0 && (
             <div>
               <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
                 Key Skills
@@ -374,13 +392,18 @@ export function AtsResumeModal({
                 ))}
               </div>
             </div>
+            )}
 
             <div className="space-y-3.5 pt-1">
               <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
                 Professional Experience
               </h3>
 
-              {draftRoles.map((role, rIdx) => (
+              {draftRoles.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">
+                  Upload your resume on your Profile page to populate your verified work experience here.
+                </p>
+              ) : draftRoles.map((role, rIdx) => (
                 <div key={rIdx} className="space-y-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="text-xs font-bold text-[#14261E]">{role.title}</div>
