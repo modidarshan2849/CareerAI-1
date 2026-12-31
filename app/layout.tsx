@@ -8,6 +8,7 @@ import { LegalFooter } from "@/components/LegalFooter";
 import { SeoHubDirectory } from "@/components/SeoHubDirectory";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { ClientErrorTelemetry } from "@/components/ClientErrorTelemetry";
 
 const plusJakarta = { variable: "" };
 const inter = { variable: "" };
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="font-sans bg-[#F1F5F9] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
         <NativeBridgeMount />
+        <ClientErrorTelemetry />
         {children}
         <div className="mx-auto max-w-[1480px] px-4 sm:px-6 pb-24 md:pb-10">
           <SeoHubDirectory />

@@ -987,6 +987,23 @@ function formatAddedEasternTime(iso?: string | null): string | null {
   }).format(dt);
 }
 
+function extractJobStates(job: any): string[] {
+  const raw = [job?.state, job?.location, job?.city].filter(Boolean).join(" ");
+  const matches = new Set<string>();
+  const codeRe = /\b(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b/g;
+  for (const m of raw.matchAll(codeRe)) matches.add(m[1]);
+  const stateNames: Record<string, string> = {
+    virginia: "VA", maryland: "MD", texas: "TX", california: "CA", "new york": "NY",
+    florida: "FL", illinois: "IL", massachusetts: "MA", washington: "WA", colorado: "CO",
+    "north carolina": "NC", "new jersey": "NJ", pennsylvania: "PA", georgia: "GA", ohio: "OH",
+  };
+  const lower = raw.toLowerCase();
+  for (const [name, code] of Object.entries(stateNames)) {
+    if (lower.includes(name)) matches.add(code);
+  }
+  return Array.from(matches);
+}
+
 export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [hasMounted, setHasMounted] = useState(false);
   React.useEffect(() => { setHasMounted(true); }, []);
@@ -1271,6 +1288,13 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
 
   const [selectedJobTitles, setSelectedJobTitles] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
+  const [selectedStates, setSelectedStates] = useState<string[]>([]);
+  const toggleStateFilter = (st: string) => {
+    setSelectedStates((prev) =>
+      prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st]
+    );
+  };
+
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
   const [activeKpiFilter, setActiveKpiFilter] = useState<"ALL" | "VA_DMV" | "REMOTE" | "TOP_MATCH" | "FORTUNE_500" | "FRESH_HIGH_FIT">("ALL");
   const [dashCountryFilter, setDashCountryFilter] = useState<string>(() => {
@@ -2626,6 +2650,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     setSearch("");
     setTitleQuery("");
     setZone("ALL");
+    setSelectedStates([]);
     setTrackFilter("ALL");
     setWorkMode("ALL");
     setJobTypeFilter("ALL");
@@ -2990,6 +3015,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             type="button"
             onClick={() => {
               setZone("ALL");
+    setSelectedStates([]);
               setMinScore(0);
               setActiveKpiFilter("ALL");
             }}
@@ -3262,6 +3288,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                       localStorage.setItem("careerai_full_prefs_v1", JSON.stringify({ ...parsed, country: next }));
                     } catch {}
                     if (next === "GB") setZone("ALL");
+    setSelectedStates([]);
                   }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-[#14261E] font-semibold"
                 >
