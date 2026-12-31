@@ -1,50 +1,88 @@
 "use client";
-import { useEffect, useRef } from "react";
+
+import { useEffect } from "react";
 
 export function ClientErrorTelemetry() {
-  const seenRef = useRef<Set<string>>(new Set());
-
   useEffect(() => {
-    const report = (kind: string, message: string, meta?: Record<string, unknown>) => {
-      const key = `${kind}:${message}`.slice(0, 180);
-      if (seenRef.current.has(key)) return;
-      seenRef.current.add(key);
+    if (typeof window === "undefined") return;
 
-      const payload = {
+    const sent = new Set<string>();
+    const sendBeaconError = (kind: string, message: string, autoHealSuggested = false) => {
+      const cleanMsg = String(message || "").replace(/\s+/g, " ").trim().slice(0, 480);
+      if (!cleanMsg) return;
+      const path = window.location.pathname || "/";
+      const key = `${kind}::${path}::${cleanMsg.slice(0, 120)}`;
+      if (sent.has(key) || sent.size >= 15) return;
+      sent.add(key);
+
+      const payload = JSON.stringify({
         kind,
-        message: String(message || "unknown").slice(0, 500),
-        path: typeof window !== "undefined" ? window.location.pathname : "",
-        viewport: typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "",
-        ua: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 160) : "",
-        autoHealSuggested: /418|hydration|Cannot access|ReferenceError|CHUNK_LOAD/i.test(message),
+        message: cleanMsg,
+        path,
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+        ua: (navigator.userAgent || "").slice(0, 160),
+        autoHealSuggested,
         ts: new Date().toISOString(),
-        ...meta,
-      };
+      });
 
       try {
-        navigator.sendBeacon?.("/api/ops/client-error", JSON.stringify(payload));
-      } catch {
-        fetch("/api/ops/client-error", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          keepalive: true,
-        }).catch(() => {});
-      }
+        if (typeof navigator.sendBeacon === "function") {
+          navigator.sendBeacon("/api/ops/client-error", new Blob([payload], { type: "application/json" }));
+        } else {
+          fetch("/api/ops/client-error", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload,
+            keepalive: true,
+          }).catch(() => {});
+        }
+      } catch {}
     };
 
-    const onError = (ev: ErrorEvent) => {
-      const msg = ev?.message || ev?.error?.message || "window error";
-      report("client_error", msg, { filename: ev?.filename, lineno: ev?.lineno });
+    const onError = (event: ErrorEvent) => {
+      const msg = event?.error?.message || event?.message || "Uncaught runtime error";
+      const isHydration = /#418|#423|hydration/i.test(msg);
+      sendBeaconError(isHydration ? "hydration_error" : "window_error", msg, isHydration);
     };
-    const onRejection = (ev: PromiseRejectionEvent) => {
-      const reason = ev?.reason instanceof Error ? ev.reason.message : String(ev?.reason || "unhandled rejection");
-      report("unhandled_rejection", reason);
+
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason = event?.reason;
+      const msg = typeof reason === "string" ? reason : reason?.message || "Unhandled promise rejection";
+      sendBeaconError("unhandled_rejection", msg, false);
+    };
+
+    const origConsoleError = console.error;
+    console.error = (...args: any[]) => {
+      try {
+        const msg = args
+          .map((a) => (typeof a === "string" ? a : a instanceof Error ? a.message : ""))
+          .filter(Boolean)
+          .join(" ");
+        if (msg && !/\/api\/ops\/client-error/i.test(msg)) {
+          const isHydration = /#418|#423|hydration|minified react error/i.test(msg);
+          sendBeaconError(isHydration ? "react_console_error" : "console_error", msg, isHydration);
+        }
+      } catch {}
+      origConsoleError.apply(console, args);
+    };
+
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await origFetch(input, init);
+      try {
+        const urlStr = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url || "";
+        if (res.status >= 500 && urlStr.includes("/api/") && !urlStr.includes("/api/ops/client-error")) {
+          sendBeaconError("api_5xx", `HTTP ${res.status} on ${urlStr.replace(window.location.origin, "")}`, true);
+        }
+      } catch {}
+      return res;
     };
 
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
     return () => {
+      console.error = origConsoleError;
+      window.fetch = origFetch;
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
     };
@@ -52,3 +90,5 @@ export function ClientErrorTelemetry() {
 
   return null;
 }
+
+export default ClientErrorTelemetry;

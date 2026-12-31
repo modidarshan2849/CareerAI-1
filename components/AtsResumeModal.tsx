@@ -507,8 +507,37 @@ export function AtsResumeModal({
             )}
 
             {atsAudit.missing.length > 0 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950">
-                <strong>Role terms not yet explicit:</strong> {atsAudit.missing.join(", ")}
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <strong>Missing ATS Keywords ({atsAudit.missing.length})</strong>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const merged = Array.from(new Set([...atsAudit.skillsList, ...atsAudit.missing])).join(", ");
+                      setDraftSkillsText(merged);
+                      persistLocalProfilePatch({ profileSkillsText: merged, skills: merged.split(",").map((s) => s.trim()).filter(Boolean) });
+                    }}
+                    className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700"
+                  >
+                    + Add All to Skills
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {atsAudit.missing.map((kw) => (
+                    <button
+                      key={kw}
+                      type="button"
+                      onClick={() => {
+                        const merged = Array.from(new Set([...atsAudit.skillsList, kw])).join(", ");
+                        setDraftSkillsText(merged);
+                        persistLocalProfilePatch({ profileSkillsText: merged, skills: merged.split(",").map((s) => s.trim()).filter(Boolean) });
+                      }}
+                      className="rounded border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      + {kw}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>

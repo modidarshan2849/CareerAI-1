@@ -3021,8 +3021,49 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                 )}
 
                 {atsAudit.missing.length > 0 && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950">
-                    <strong>Role terms not yet explicit:</strong> {atsAudit.missing.join(", ")}
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong>Missing ATS Keywords ({atsAudit.missing.length})</strong>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const existing = (profileSkillsText || "").split(",").map((s) => s.trim()).filter(Boolean);
+                          const merged = Array.from(new Set([...existing, ...atsAudit.missing])).join(", ");
+                          setProfileSkillsText(merged);
+                          try {
+                            const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
+                            const next = { ...cur, profileSkillsText: merged, skills: merged.split(",").map((s) => s.trim()).filter(Boolean) };
+                            localStorage.setItem("careerai_master_profile_v27", JSON.stringify(next));
+                            fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) }).catch(() => {});
+                          } catch {}
+                        }}
+                        className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-700"
+                      >
+                        + Add All to Skills
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {atsAudit.missing.map((kw: string) => (
+                        <button
+                          key={kw}
+                          type="button"
+                          onClick={() => {
+                            const existing = (profileSkillsText || "").split(",").map((s) => s.trim()).filter(Boolean);
+                            const merged = Array.from(new Set([...existing, kw])).join(", ");
+                            setProfileSkillsText(merged);
+                            try {
+                              const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
+                              const next = { ...cur, profileSkillsText: merged, skills: merged.split(",").map((s) => s.trim()).filter(Boolean) };
+                              localStorage.setItem("careerai_master_profile_v27", JSON.stringify(next));
+                              fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) }).catch(() => {});
+                            } catch {}
+                          }}
+                          className="rounded border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
+                        >
+                          + {kw}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
