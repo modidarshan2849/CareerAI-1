@@ -369,7 +369,7 @@ export function ApplyTailorPanel({
           disabled={tailoring}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
         >
-          <span>{tailoring ? "Opening ATS Resume..." : "Tailor ATS Resume"}</span>
+          <span>{tailoring ? "Tailor ATS Resume" : "Tailor ATS Resume"}</span>
         </button>
 
         {applyUrl && (
@@ -566,49 +566,79 @@ export function ApplyTailorPanel({
         }}
         candidate={(() => {
           const info: any = buildExportPayload();
+          const prof: any = info?.profile && typeof info.profile === "object" ? info.profile : {};
+          const normRole = (r: any) => ({
+            title: String(r?.title || r?.position || r?.role || "Senior Data Analyst"),
+            org: String(r?.org || r?.company || ""),
+            period: String(r?.period || r?.dates || ""),
+            bullets: Array.isArray(r?.bullets)
+              ? r.bullets.map(String).filter(Boolean)
+              : Array.isArray(r?.alignedBullets)
+              ? r.alignedBullets.map(String).filter(Boolean)
+              : [],
+          });
+          const profRoles = Array.isArray(prof?.roles)
+            ? prof.roles.map(normRole).filter((r: any) => r.bullets.length > 0 || r.title)
+            : [];
+          const tailoredRoles = Array.isArray(tailoredResume?.tailoredExperience)
+            ? tailoredResume.tailoredExperience.map(normRole).filter((r: any) => r.bullets.length > 0 || r.title)
+            : [];
+          const countBullets = (arr: any[]) => arr.reduce((sum, r) => sum + (r.bullets?.length || 0), 0);
+          const bestRoles =
+            countBullets(profRoles) >= countBullets(tailoredRoles) && profRoles.length > 0
+              ? profRoles
+              : tailoredRoles.length > 0
+              ? tailoredRoles
+              : DEFAULT_MIRROR_ROLES.map(normRole);
+
+          const profSkills: string[] = Array.isArray(prof?.skills)
+            ? prof.skills.map(String)
+            : typeof prof?.profileSkillsText === "string"
+            ? prof.profileSkillsText.split(",").map((s: string) => s.trim())
+            : [];
+          const tailoredSkills: string[] = Array.isArray(tailoredResume?.coreCompetencies)
+            ? tailoredResume.coreCompetencies.flatMap((g: any) => (Array.isArray(g.skills) ? g.skills.map(String) : []))
+            : [];
+          const mergedSkills = Array.from(
+            new Set([...profSkills, ...tailoredSkills, ...(skills || [])].map((s) => s.trim()).filter(Boolean))
+          );
+
+          const profSummary = String(prof?.executiveSummary || prof?.summary || "").trim();
+          const tailoredSummary = String(tailoredResume?.summary || "").trim();
+          const headline =
+            String(prof?.candidateHeadline || prof?.headline || "").trim() ||
+            "Senior Data Analyst II — Snowflake, SQL & Enterprise BI";
+          const fallbackSummary = `${headline} with experience across ${bestRoles[0]?.org || "enterprise data platforms"}, bringing proven strengths in ${mergedSkills.slice(0, 6).join(", ")}. Aligned for ${title || "this role"}${company ? ` at ${company}` : ""}, focusing on measurable outcomes, data reliability, and cross-functional execution.`;
+
+          const profEdu = Array.isArray(prof?.educationAndCerts)
+            ? prof.educationAndCerts.map(String).filter(Boolean)
+            : [];
+          const tailoredEdu = Array.isArray(tailoredResume?.education)
+            ? tailoredResume.education.map((ed: any) =>
+                typeof ed === "string"
+                  ? ed
+                  : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")
+              )
+            : [];
+
+          const profAwards = Array.isArray(prof?.awardsAndImpact)
+            ? prof.awardsAndImpact.map(String).filter(Boolean)
+            : [];
+          const tailoredAwards = Array.isArray(tailoredResume?.awards)
+            ? tailoredResume.awards.map((aw: any) => String(aw))
+            : [];
+
           return {
-            candidateName: info?.candidateName || "Candidate",
-            candidateHeadline:
-              (typeof info?.profile === "object" &&
-                (info.profile?.candidateHeadline || info.profile?.headline)) ||
-              "Senior Data Analyst II — Snowflake, SQL & Enterprise BI",
-            candidateContact: [
-              info?.candidateLocation,
-              info?.candidateEmail,
-              info?.candidatePhone,
-            ]
-              .filter(Boolean)
-              .join(" • "),
-            executiveSummary: tailoredResume?.summary || "",
-            profileSkillsText: (
-              Array.isArray(tailoredResume?.coreCompetencies) && tailoredResume.coreCompetencies.length > 0
-                ? tailoredResume.coreCompetencies.flatMap((g: any) => (Array.isArray(g.skills) ? g.skills : []))
-                : skills
-            ).join(", "),
-            roles: (
-              Array.isArray(tailoredResume?.tailoredExperience) && tailoredResume.tailoredExperience.length > 0
-                ? tailoredResume.tailoredExperience
-                : DEFAULT_MIRROR_ROLES
-            ).map((r: any) => ({
-              title: r.position,
-              org: r.company,
-              period: r.period,
-              bullets: Array.isArray(r.alignedBullets) ? r.alignedBullets : [],
-            })),
-            educationAndCerts: (
-              Array.isArray(tailoredResume?.education) && tailoredResume.education.length > 0
-                ? tailoredResume.education
-                : DEFAULT_MIRROR_EDUCATION
-            ).map((ed: any) =>
-              typeof ed === "string"
-                ? ed
-                : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")
-            ),
-            awardsAndImpact: (
-              Array.isArray(tailoredResume?.awards) && tailoredResume.awards.length > 0
-                ? tailoredResume.awards
-                : DEFAULT_MIRROR_AWARDS
-            ).map((aw: any) => String(aw)),
+            candidateName: info?.candidateName || prof?.candidateName || "Candidate",
+            candidateHeadline: headline,
+            candidateContact:
+              String(prof?.candidateContact || "").trim() ||
+              [info?.candidateLocation, info?.candidateEmail, info?.candidatePhone].filter(Boolean).join(" • "),
+            executiveSummary: tailoredSummary.length >= 60 ? tailoredSummary : profSummary || fallbackSummary,
+            profileSkillsText: mergedSkills.join(", "),
+            roles: bestRoles,
+            educationAndCerts: profEdu.length > 0 ? profEdu : tailoredEdu.length > 0 ? tailoredEdu : DEFAULT_MIRROR_EDUCATION.map((ed: any) => typeof ed === "string" ? ed : [ed.degree, ed.school || ed.institution, ed.year].filter(Boolean).join(" — ")),
+            awardsAndImpact: profAwards.length > 0 ? profAwards : tailoredAwards.length > 0 ? tailoredAwards : DEFAULT_MIRROR_AWARDS.map(String),
           };
         })()}
       />

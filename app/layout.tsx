@@ -65,9 +65,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="font-sans bg-[#F1F5F9] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
+      <body suppressHydrationWarning className="font-sans bg-[#F1F5F9] text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
         <NativeBridgeMount />
         <ClientErrorTelemetry />
         {children}

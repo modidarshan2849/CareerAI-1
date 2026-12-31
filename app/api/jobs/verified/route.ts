@@ -80,6 +80,9 @@ function sanitizeOutputRows(rows: any[], effectiveCountry: string, previewOnly: 
   });
 }
 
+const CLOSED_FEED_TEXT_RX =
+  /\b(this\s+(?:job|position|role|posting)\s+(?:has\s+)?(?:expired|been\s+filled|closed|is\s+no\s+longer\s+(?:available|open))|no\s+longer\s+accepting\s+applications|requisition\s+(?:is\s+|has\s+been\s+)?closed|job\s+not\s+found|posting\s+has\s+closed)\b/i;
+
 function filterPool(
   rows: any[],
   includeExpired: boolean,
@@ -88,7 +91,13 @@ function filterPool(
 ): any[] {
   return (Array.isArray(rows) ? rows : []).filter((row: any) => {
     if (!row || typeof row !== "object") return false;
-    if (!includeExpired && row.is_active === false) return false;
+    if (!includeExpired) {
+      if (row.is_active === false) return false;
+      const st = String(row.status || "").trim().toLowerCase();
+      if (st === "expired" || st === "closed" || st === "filled" || st === "inactive") return false;
+      const closeHay = `${row.title || ""} ${String(row.description || "").slice(0, 600)}`;
+      if (CLOSED_FEED_TEXT_RX.test(closeHay)) return false;
+    }
     if (isUuidOrHexJunk(row.title) || isUuidOrHexJunk(row.company)) return false;
     if (effectiveCountry === "UK" || effectiveCountry === "GB") {
       if (!isConfirmedUkMatch(row)) return false;

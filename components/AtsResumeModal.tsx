@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 export interface ResumeExperienceRole {
   title: string;
@@ -65,6 +65,14 @@ interface AtsResumeModalProps {
   checkTerms?: string[];
 }
 
+function escapeHtml(val: string): string {
+  return String(val || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export function AtsResumeModal({
   open,
   onClose,
@@ -73,16 +81,38 @@ export function AtsResumeModal({
   candidate,
   checkTerms = DEFAULT_ATS_CHECK_TERMS,
 }: AtsResumeModalProps) {
-  if (!open && !inline) return null;
+  const [draftSummary, setDraftSummary] = useState<string>(candidate.executiveSummary || "");
+  const [draftRoles, setDraftRoles] = useState<ResumeExperienceRole[]>(candidate.roles || []);
+
+  useEffect(() => {
+    setDraftSummary(candidate.executiveSummary || "");
+    setDraftRoles(Array.isArray(candidate.roles) ? candidate.roles : []);
+  }, [open, job?.id, candidate.executiveSummary, candidate.roles]);
+
+  const effectiveSummary = useMemo(() => {
+    if (draftSummary.trim()) return draftSummary.trim();
+    const skillPreview = (candidate.profileSkillsText || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 6)
+      .join(", ");
+    const leadOrg = draftRoles[0]?.org || "enterprise data environments";
+    const roleTarget = job?.title
+      ? ` Aligned for ${job.title}${job.company ? ` at ${job.company}` : ""}, focusing on measurable outcomes, data reliability, and cross-functional execution.`
+      : "";
+    return `${candidate.candidateHeadline || "Senior Data Analyst"} with experience across ${leadOrg}${skillPreview ? `, bringing proven strengths in ${skillPreview}` : ""}.${roleTarget}`;
+  }, [draftSummary, candidate.candidateHeadline, candidate.profileSkillsText, draftRoles, job?.title, job?.company]);
+
   const atsAudit = useMemo(() => {
     const jobText = `${job?.title || ""} ${job?.description || ""} ${(job?.keywords || []).join(" ")}`.toLowerCase();
     const resumeBlob = [
       candidate.candidateHeadline || "",
-      candidate.executiveSummary || "",
+      effectiveSummary,
       candidate.profileSkillsText || "",
-      ...candidate.roles.flatMap((r) => [r.title, r.org, r.period, ...r.bullets]),
-      ...candidate.educationAndCerts,
-      ...candidate.awardsAndImpact,
+      ...draftRoles.flatMap((r) => [r.title, r.org, r.period, ...(r.bullets || [])]),
+      ...(candidate.educationAndCerts || []),
+      ...(candidate.awardsAndImpact || []),
     ]
       .join(" ")
       .toLowerCase();
@@ -100,127 +130,122 @@ export function AtsResumeModal({
       .map((s) => s.trim())
       .filter(Boolean);
 
-    return { matched, missing, pct, skillsList };
-  }, [job, candidate, checkTerms]);
+    return {
+      matched,
+      missing,
+      pct,
+      skillsList:
+        skillsList.length > 0
+          ? skillsList
+          : ["Snowflake", "SQL", "dbt", "ETL", "Data Modeling", "Power BI", "Qlik Sense", "Stakeholder Management"],
+    };
+  }, [job, candidate, effectiveSummary, draftRoles, checkTerms]);
 
-  if (!inline && !open) return null;
+  if (!open && !inline) return null;
+
+  const buildHtmlDocument = (autoPrint: boolean) => {
+    const skillsHtml = atsAudit.skillsList
+      .map((s) => `<span class="pill">${escapeHtml(s)}</span>`)
+      .join(" ");
+    const rolesHtml = draftRoles
+      .map(
+        (r) => `
+        <div class="role">
+          <div class="role-top">
+            <span class="role-title">${escapeHtml(r.title)}</span>
+            <span class="role-period">${escapeHtml(r.period)}</span>
+          </div>
+          <div class="role-org">${escapeHtml(r.org)}</div>
+          <ul>${(r.bullets || []).map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>
+        </div>`
+      )
+      .join("");
+    const eduHtml = (candidate.educationAndCerts || []).length
+      ? `<h2>Education &amp; Certifications</h2><ul>${candidate.educationAndCerts.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+      : "";
+    const awardsHtml = (candidate.awardsAndImpact || []).length
+      ? `<h2>Awards &amp; Achievements</h2><ul>${candidate.awardsAndImpact.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>`
+      : "";
+
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(candidate.candidateName)} - ATS Resume</title><style>
+      @page{size:letter;margin:0.48in;}
+      body{font-family:Inter,-apple-system,Arial,sans-serif;color:#14261E;line-height:1.45;margin:0;padding:18px;}
+      .hdr{border-bottom:2px solid #0F766E;padding-bottom:8px;margin-bottom:12px;}
+      .name{font-size:22px;font-weight:800;letter-spacing:-0.02em;}
+      .hl{font-size:11.5px;font-weight:700;color:#0F766E;margin-top:2px;}
+      .ct{font-size:10px;color:#64748b;margin-top:2px;}
+      h2{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#64748b;border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin:12px 0 6px;}
+      p{font-size:10.5px;margin:0 0 8px;color:#334155;}
+      .pill{display:inline-block;padding:2px 7px;margin:0 4px 4px 0;border-radius:4px;background:#FAF8F5;border:1px solid #e2e8f0;font-size:10px;color:#1e293b;}
+      .role{margin-bottom:9px;break-inside:avoid;}
+      .role-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+      .role-title{font-size:11px;font-weight:700;color:#14261E;}
+      .role-period{font-size:10px;font-weight:600;color:#0F766E;background:#eef2ff;padding:1px 6px;border-radius:4px;}
+      .role-org{font-size:10px;font-style:italic;color:#64748b;margin-bottom:3px;}
+      ul{margin:3px 0 6px 16px;padding:0;}
+      li{font-size:10.2px;margin-bottom:3px;color:#334155;}
+    </style></head><body>
+      <div class="hdr">
+        <div class="name">${escapeHtml(candidate.candidateName)}</div>
+        <div class="hl">${escapeHtml(candidate.candidateHeadline)}</div>
+        <div class="ct">${escapeHtml(candidate.candidateContact)}</div>
+      </div>
+      <h2>Professional Summary</h2>
+      <p>${escapeHtml(effectiveSummary)}</p>
+      <h2>Key Skills</h2>
+      <div>${skillsHtml}</div>
+      <h2>Professional Experience</h2>
+      ${rolesHtml}
+      ${eduHtml}
+      ${awardsHtml}
+      ${autoPrint ? "<script>window.onload = () => window.print();</script>" : ""}
+    </body></html>`;
+  };
 
   const downloadWordDoc = () => {
-    const html = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
-      <head><meta charset="utf-8"><style>
-        body { font-family: Calibri, Arial, sans-serif; color: #0f172a; line-height: 1.42; margin: 28px; }
-        h1 { font-size: 20pt; margin: 0 0 2px 0; color: #0f172a; }
-        .headline { font-size: 10.5pt; font-weight: bold; color: #3730a3; margin-bottom: 2px; }
-        .contact { font-size: 9.5pt; color: #475569; margin-bottom: 10px; }
-        h2 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: 0.6px; color: #1e293b; border-bottom: 1.5px solid #4f46e5; padding-bottom: 2px; margin-top: 12px; }
-        .role-title { font-weight: bold; font-size: 10.5pt; margin-top: 8px; color: #0f172a; }
-        .role-meta { font-size: 9.5pt; color: #475569; margin-bottom: 3px; }
-        ul { margin: 3px 0 8px 18px; }
-        li { margin-bottom: 3.5px; font-size: 9.8pt; }
-      </style></head>
-      <body>
-        <h1>${candidate.candidateName}</h1>
-        <div class="headline">${candidate.candidateHeadline}</div>
-        <div class="contact">${candidate.candidateContact}</div>
-        <h2>Professional Summary</h2>
-        <p style="font-size:9.8pt;">${candidate.executiveSummary}</p>
-        <h2>Key Skills</h2>
-        <p style="font-size:9.8pt;">${atsAudit.skillsList.join("  •  ")}</p>
-        <h2>Professional Experience</h2>
-        ${candidate.roles
-          .map(
-            (r) => `
-          <div class="role-title">${r.title}</div>
-          <div class="role-meta">${r.org} • <strong>${r.period}</strong></div>
-          <ul>${r.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>
-        `
-          )
-          .join("")}
-        <h2>Education &amp; Certifications</h2>
-        <ul>${candidate.educationAndCerts.map((b) => `<li>${b}</li>`).join("")}</ul>
-        <h2>Awards &amp; Achievements</h2>
-        <ul>${candidate.awardsAndImpact.map((b) => `<li>${b}</li>`).join("")}</ul>
-      </body></html>
-    `;
-    const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
+    const html = buildHtmlDocument(false);
+    const blob = new Blob([html], { type: "application/msword" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
+    const slug = (job?.company || "Tailored").replace(/[^a-z0-9]+/gi, "_");
     a.href = url;
-    a.download = `${(candidate.candidateName || "Resume").replace(/\s+/g, "_")}_Resume.doc`;
+    a.download = `${(candidate.candidateName || "Resume").replace(/\s+/g, "_")}_${slug}_ATS_Resume.doc`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     URL.revokeObjectURL(url);
   };
 
   const exportPdf = () => {
     const win = window.open("", "_blank", "width=940,height=1180");
-    if (!win) return;
-    win.document.write(`
-      <!doctype html>
-      <html>
-      <head>
-        <meta charset="utf-8" />
-        <title>${candidate.candidateName} - Resume</title>
-        <style>
-          @page { size: letter; margin: 0.48in; }
-          body { font-family: Inter, -apple-system, Arial, sans-serif; color: #0f172a; line-height: 1.44; margin: 0; }
-          .header { border-bottom: 2.5px solid #4f46e5; padding-bottom: 8px; margin-bottom: 10px; }
-          .name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
-          .headline { font-size: 11px; font-weight: 700; color: #4338ca; margin-top: 2px; }
-          .contact { font-size: 9.8px; color: #475569; margin-top: 2px; }
-          h2 { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; margin: 11px 0 5px; break-after: avoid; }
-          p { font-size: 9.8px; margin: 3px 0 7px; color: #1e293b; }
-          .role-block { break-inside: avoid; margin-bottom: 7px; }
-          .role-hdr { font-size: 10.2px; font-weight: 700; color: #0f172a; }
-          .role-meta { font-size: 9.3px; color: #475569; margin-bottom: 2px; }
-          ul { margin: 2px 0 6px 16px; padding: 0; }
-          li { font-size: 9.6px; margin-bottom: 3px; color: #1e293b; }
-          .skills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-          .skill { font-size: 9px; font-weight: 600; background: #eef2ff; color: #3730a3; padding: 1.5px 6px; border-radius: 3px; border: 1px solid #c7d2fe; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="name">${candidate.candidateName}</div>
-          <div class="headline">${candidate.candidateHeadline}</div>
-          <div class="contact">${candidate.candidateContact}</div>
-        </div>
-        <h2>Executive Summary</h2>
-        <p>${candidate.executiveSummary}</p>
-        <h2>Key Skills</h2>
-        <div class="skills">${atsAudit.skillsList.map((s) => `<span class="skill">${s}</span>`).join("")}</div>
-        <h2>Professional Experience</h2>
-        ${candidate.roles
-          .map(
-            (r) => `
-          <div class="role-block">
-            <div class="role-hdr">${r.title}</div>
-            <div class="role-meta">${r.org} • ${r.period}</div>
-            <ul>${r.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>
-          </div>
-        `
-          )
-          .join("")}
-        <h2>Education &amp; Certifications</h2>
-        <ul>${candidate.educationAndCerts.map((b) => `<li>${b}</li>`).join("")}</ul>
-        <h2>Awards &amp; Achievements</h2>
-        <ul>${candidate.awardsAndImpact.map((b) => `<li>${b}</li>`).join("")}</ul>
-        <script>window.onload = () => window.print();</script>
-      </body></html>
-    `);
+    if (!win) {
+      window.print();
+      return;
+    }
+    win.document.write(buildHtmlDocument(true));
     win.document.close();
   };
 
   return (
     <div
-      className={inline ? "w-full" : "fixed inset-0 z-50 bg-[#14261E]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"}
-      onClick={() => { if (!inline) onClose?.(); }}
+      className={
+        inline
+          ? "w-full"
+          : "fixed inset-0 z-[80] bg-[#14261E]/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-6"
+      }
+      onClick={() => {
+        if (!inline) onClose?.();
+      }}
     >
       <div
-        className={inline ? "bg-white w-full rounded-2xl border border-slate-200 flex flex-col overflow-hidden" : "bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-hidden"}
+        className={
+          inline
+            ? "bg-white w-full rounded-2xl border border-slate-200 flex flex-col overflow-hidden"
+            : "bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl border border-slate-300 shadow-2xl flex flex-col overflow-hidden"
+        }
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-[#14261E] text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#14261E] text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="text-sm font-extrabold tracking-tight">ATS Resume</span>
@@ -250,87 +275,155 @@ export function AtsResumeModal({
             >
               Export PDF
             </button>
-            {!inline && (<button
-              type="button"
-              onClick={() => onClose?.()}
-              className="px-3.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold"
-            >
-              ✕ Close
-            </button>)}
+            {!inline && (
+              <button
+                type="button"
+                onClick={() => onClose?.()}
+                className="px-3.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold"
+              >
+                ✕ Close
+              </button>
+            )}
           </div>
         </div>
 
-        <div className={inline ? "p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start bg-[#FAF8F5]" : "p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start bg-[#FAF8F5]"}>
-          <div className="lg:col-span-4 space-y-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
-            <div>
-              <h3 className="font-bold text-slate-900 mb-1.5">Matched Keywords ({atsAudit.matched.length})</h3>
-              <div className="flex flex-wrap gap-1.5">
-                {atsAudit.matched.length > 0 ? (
-                  atsAudit.matched.map((term) => (
-                    <span
-                      key={term}
-                      className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium"
-                    >
-                      {term}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-slate-500">General analytics alignment</span>
-                )}
-              </div>
+        <div
+          className={
+            inline
+              ? "p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start bg-[#FAF8F5]"
+              : "p-4 sm:p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start bg-[#FAF8F5]"
+          }
+        >
+          <div className="lg:col-span-4 space-y-3.5 text-xs bg-white p-4 rounded-xl border border-slate-200">
+            <div className="font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2">
+              Customize &amp; Keyword Check
             </div>
+
             <div>
-              <h3 className="font-bold text-slate-900 mb-1.5">Missing Keywords ({atsAudit.missing.length})</h3>
-              <div className="flex flex-wrap gap-1.5">
-                {atsAudit.missing.length > 0 ? (
-                  atsAudit.missing.map((term) => (
-                    <span
-                      key={term}
-                      className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-medium"
-                    >
-                      {term}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-emerald-700 font-medium">All checked terms covered</span>
-                )}
-              </div>
+              <label className="block font-bold text-slate-700 mb-1">Professional Summary</label>
+              <textarea
+                rows={5}
+                value={effectiveSummary}
+                onChange={(e) => setDraftSummary(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed focus:border-[#0F766E] focus:outline-none"
+              />
             </div>
+
+            {draftRoles[0] && (
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  {draftRoles[0].title} ({draftRoles[0].period})
+                </label>
+                <textarea
+                  rows={6}
+                  value={(draftRoles[0].bullets || []).join("\n")}
+                  onChange={(e) => {
+                    const updated = [...draftRoles];
+                    updated[0] = {
+                      ...updated[0],
+                      bullets: e.target.value.split("\n").filter((l) => l.trim().length > 0),
+                    };
+                    setDraftRoles(updated);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-slate-800 leading-relaxed focus:border-[#0F766E] focus:outline-none"
+                />
+              </div>
+            )}
+
+            {atsAudit.matched.length > 0 && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-[11px] text-emerald-950">
+                <strong>Matched ATS Terms ({atsAudit.matched.length}):</strong> {atsAudit.matched.join(", ")}
+              </div>
+            )}
+
+            {atsAudit.missing.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950">
+                <strong>Role terms not yet explicit:</strong> {atsAudit.missing.join(", ")}
+              </div>
+            )}
           </div>
 
-          <div className="lg:col-span-8 bg-white p-6 rounded-xl border border-slate-200 space-y-4 text-xs text-slate-800">
-            <div className="border-b border-slate-200 pb-3">
-              <h2 className="text-lg font-extrabold text-slate-900">{candidate.candidateName}</h2>
-              <p className="text-xs font-semibold text-indigo-700">{candidate.candidateHeadline}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">{candidate.candidateContact}</p>
+          <article className="lg:col-span-8 bg-white rounded-xl border border-slate-300 p-5 sm:p-8 shadow-sm space-y-4">
+            <div className="border-b-2 border-[#0F766E] pb-3">
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#14261E]">
+                {candidate.candidateName}
+              </h2>
+              <div className="text-xs font-bold text-[#0F766E] mt-0.5">{candidate.candidateHeadline}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{candidate.candidateContact}</div>
             </div>
+
             <div>
-              <h3 className="font-bold uppercase tracking-wide text-slate-900 mb-1">Professional Summary</h3>
-              <p className="leading-relaxed">{candidate.executiveSummary}</p>
+              <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                Professional Summary
+              </h3>
+              <p className="text-xs text-slate-700 leading-relaxed">{effectiveSummary}</p>
             </div>
+
             <div>
-              <h3 className="font-bold uppercase tracking-wide text-slate-900 mb-1.5">Key Skills</h3>
-              <p>{(atsAudit.skillsList.length > 0 ? atsAudit.skillsList : ["SQL", "Snowflake", "Data Analysis", "ETL / dbt", "BI & Reporting", "Stakeholder Management"]).join("  •  ")}</p>
-            </div>
-            <div>
-              <h3 className="font-bold uppercase tracking-wide text-slate-900 mb-2">Professional Experience</h3>
-              <div className="space-y-3">
-                {candidate.roles.map((r) => (
-                  <div key={`${r.title}-${r.org}`}>
-                    <div className="font-bold text-slate-900">{r.title}</div>
-                    <div className="text-[11px] text-slate-500 mb-1">
-                      {r.org} • {r.period}
-                    </div>
-                    <ul className="list-disc pl-4 space-y-1">
-                      {r.bullets.map((b, i) => (
-                        <li key={i}>{b}</li>
-                      ))}
-                    </ul>
-                  </div>
+              <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+                Key Skills
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {atsAudit.skillsList.map((skill) => (
+                  <span
+                    key={skill}
+                    className="px-2 py-0.5 rounded bg-[#FAF8F5] text-slate-800 border border-slate-200 text-[11px] font-medium"
+                  >
+                    {skill}
+                  </span>
                 ))}
               </div>
             </div>
-          </div>
+
+            <div className="space-y-3.5 pt-1">
+              <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
+                Professional Experience
+              </h3>
+
+              {draftRoles.map((role, rIdx) => (
+                <div key={rIdx} className="space-y-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="text-xs font-bold text-[#14261E]">{role.title}</div>
+                    <span className="text-[11px] font-semibold text-[#0F766E] bg-indigo-50 px-2 py-0.5 rounded">
+                      {role.period}
+                    </span>
+                  </div>
+                  <div className="text-[11px] italic text-slate-500">{role.org}</div>
+                  <ul className="mt-1 space-y-1.5 list-disc pl-4 text-xs text-slate-700 leading-relaxed">
+                    {(role.bullets || []).map((b, bIdx) => (
+                      <li key={bIdx}>{b}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            {(candidate.educationAndCerts || []).length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
+                  Education &amp; Certifications
+                </h3>
+                <ul className="space-y-1.5 list-disc pl-4 text-xs text-slate-700 leading-relaxed">
+                  {candidate.educationAndCerts.map((b, idx) => (
+                    <li key={idx}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {(candidate.awardsAndImpact || []).length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
+                  Awards &amp; Achievements
+                </h3>
+                <ul className="space-y-1.5 list-disc pl-4 text-xs text-slate-700 leading-relaxed">
+                  {candidate.awardsAndImpact.map((b, idx) => (
+                    <li key={idx}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </article>
         </div>
       </div>
     </div>

@@ -145,6 +145,55 @@ function companyInitials(company?: string): string {
   return w.length === 1 ? w[0].slice(0, 2).toUpperCase() : (w[0][0] + w[1][0]).toUpperCase();
 }
 
+
+const US_STATE_NAMES: Array<[RegExp, string]> = [
+  [/\bwest\s+virginia\b/gi, "WV"],
+  [/\bdistrict\s+of\s+columbia\b|\bwashington,?\s*d\.?c\.?\b/gi, "DC"],
+  [/\bnorth\s+carolina\b/gi, "NC"], [/\bsouth\s+carolina\b/gi, "SC"],
+  [/\bnorth\s+dakota\b/gi, "ND"], [/\bsouth\s+dakota\b/gi, "SD"],
+  [/\bnew\s+hampshire\b/gi, "NH"], [/\bnew\s+jersey\b/gi, "NJ"],
+  [/\bnew\s+mexico\b/gi, "NM"], [/\bnew\s+york\b/gi, "NY"],
+  [/\brhode\s+island\b/gi, "RI"],
+  [/\balabama\b/gi, "AL"], [/\balaska\b/gi, "AK"], [/\barizona\b/gi, "AZ"],
+  [/\barkansas\b/gi, "AR"], [/\bcalifornia\b/gi, "CA"], [/\bcolorado\b/gi, "CO"],
+  [/\bconnecticut\b/gi, "CT"], [/\bdelaware\b/gi, "DE"], [/\bflorida\b/gi, "FL"],
+  [/\bgeorgia\b/gi, "GA"], [/\bhawaii\b/gi, "HI"], [/\bidaho\b/gi, "ID"],
+  [/\billinois\b/gi, "IL"], [/\bindiana\b/gi, "IN"], [/\biowa\b/gi, "IA"],
+  [/\bkansas\b/gi, "KS"], [/\bkentucky\b/gi, "KY"], [/\blouisiana\b/gi, "LA"],
+  [/\bmaine\b/gi, "ME"], [/\bmaryland\b/gi, "MD"], [/\bmassachusetts\b/gi, "MA"],
+  [/\bmichigan\b/gi, "MI"], [/\bminnesota\b/gi, "MN"], [/\bmississippi\b/gi, "MS"],
+  [/\bmissouri\b/gi, "MO"], [/\bmontana\b/gi, "MT"], [/\bnebraska\b/gi, "NE"],
+  [/\bnevada\b/gi, "NV"], [/\bohio\b/gi, "OH"], [/\boklahoma\b/gi, "OK"],
+  [/\boregon\b/gi, "OR"], [/\bpennsylvania\b/gi, "PA"], [/\btennessee\b/gi, "TN"],
+  [/\btexas\b/gi, "TX"], [/\butah\b/gi, "UT"], [/\bvermont\b/gi, "VT"],
+  [/\bvirginia\b/gi, "VA"], [/\bwashington\b/gi, "WA"], [/\bwisconsin\b/gi, "WI"],
+  [/\bwyoming\b/gi, "WY"],
+];
+
+const US_STATE_CODE_RX = /\b(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b/g;
+
+function extractItemStates(job: any): { states: string[]; isAllStates: boolean } {
+  const raw = [job?.state, job?.location, job?.city].filter(Boolean).join(" ; ");
+  const found = new Set<string>();
+  let scrub = raw;
+  for (const [rx, code] of US_STATE_NAMES) {
+    if (rx.test(scrub)) {
+      found.add(code);
+      scrub = scrub.replace(rx, " ");
+    }
+  }
+  for (const m of scrub.matchAll(US_STATE_CODE_RX)) {
+    found.add(m[1]);
+  }
+  const explicitAll = /\b(all\s+states|nationwide|us[-\s]?wide|anywhere\s+in\s+(?:the\s+)?u\.?s\.?|multiple\s+locations)\b/i.test(raw);
+  const implicitAll =
+    found.size === 0 &&
+    (!raw.trim() ||
+      /\b(united\s+states|usa|u\.s\.a?\.?|remote)\b/i.test(raw) ||
+      String(job?.work_mode || "").toLowerCase().includes("remote"));
+  return { states: Array.from(found), isAllStates: explicitAll || implicitAll };
+}
+
 export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   const {
     items, totalFilteredCount, visibleLimit, onLoadMore, selectedId, onSelectJob,
@@ -162,11 +211,13 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [selectedStates, setSelectedStates] = useState<string[]>([]);
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(true);
   React.useEffect(() => {
     const syncViewport = () => setIsDesktopViewport(window.innerWidth >= 1024);
     syncViewport();
+    if (window.innerWidth < 1024) setSidebarOpen(false);
     window.addEventListener("resize", syncViewport);
     return () => window.removeEventListener("resize", syncViewport);
   }, []);
@@ -183,6 +234,15 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   }
 
   const [hydratedById, setHydratedById] = useState<Record<string, { description?: string; salary_range?: string | null; sponsorship_code?: string | null; sponsorship_status?: string | null; state?: string | null; job_type?: string | null; work_mode?: string | null; closed?: boolean }>>({});
+  const availableStates = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const it of items) {
+      const { states } = extractItemStates(it.job);
+      for (const st of states) counts[st] = (counts[st] || 0) + 1;
+    }
+    return Object.entries(counts).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [items]);
+
   const sortedItems = useMemo(() => {
     const tq = sidebarTitleFilter.trim().toLowerCase();
     const lq = sidebarLocationFilter.trim().toLowerCase();
@@ -190,6 +250,14 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     if (tq) base = base.filter(({ job }) => (job.title || "").toLowerCase().includes(tq) || (job.company || "").toLowerCase().includes(tq));
     if (lq) base = base.filter(({ job }) => (job.location || "").toLowerCase().includes(lq) || (job.city || "").toLowerCase().includes(lq) || (job.state || "").toLowerCase().includes(lq));
     if (sidebarMinSalary > 0) base = base.filter(({ job, fit }) => { const raw = String(job.salary_range || fit.salaryLabel || ""); const nums = (raw.match(/\d{2,3}(?:,\d{3})+|\d{2,3}k/gi) || []).map(x => Number(x.replace(/[^0-9]/g, "")) * (x.toLowerCase().endsWith("k") ? 1000 : 1)); const maxSal = nums.length ? Math.max(...nums) : 0; return maxSal >= sidebarMinSalary * 1000; });
+    if (selectedStates.length > 0) {
+      const wanted = new Set(selectedStates);
+      base = base.filter(({ job }) => {
+        const info = extractItemStates(job);
+        if (info.isAllStates) return true;
+        return info.states.some((st) => wanted.has(st));
+      });
+    }
     const itemsToSort = base;
     if (feedSort === "POPULAR") {
       return [...itemsToSort].sort((a, b) => ((baselineViewCountsRef.current[b.job.id] ?? Number(b.job.view_count || 0)) - (baselineViewCountsRef.current[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score);
@@ -198,7 +266,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
       return [...itemsToSort].sort((a, b) => (new Date(b.job.first_seen_at || 0).getTime() - new Date(a.job.first_seen_at || 0).getTime()) || b.fit.score - a.fit.score);
     }
     return itemsToSort;
-  }, [items, feedSort, sidebarTitleFilter, sidebarLocationFilter, sidebarMinSalary]);
+  }, [items, feedSort, sidebarTitleFilter, sidebarLocationFilter, sidebarMinSalary, selectedStates]);
 
   const popularSpotlight = useMemo(() => [...items].sort((a, b) => ((baselineViewCountsRef.current[b.job.id] ?? Number(b.job.view_count || 0)) - (baselineViewCountsRef.current[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score).slice(0, 2), [items, viewCountsById]);
   const newestSpotlight = useMemo(() => [...items].sort((a, b) => new Date(b.job.first_seen_at || 0).getTime() - new Date(a.job.first_seen_at || 0).getTime()).slice(0, 2), [items]);
@@ -341,7 +409,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   }, [onRecordApplyClick, router]);
 
   return (
-    <div className="mx-auto max-w-[1540px] px-1 sm:px-4 lg:px-6 pb-20 md:pb-12 space-y-3 sm:space-y-4">
+    <div className="mx-auto max-w-[1540px] px-1 sm:px-4 lg:px-6 pb-28 md:pb-12 space-y-3 sm:space-y-4">
       
 
       <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-xs px-2.5 sm:px-4 py-2 shadow-xs">
@@ -356,6 +424,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                 zone !== "ALL",
                 workMode !== "ALL",
                 minScore > 0,
+                selectedStates.length > 0,
               ].filter(Boolean).length;
               return activeCount > 0 ? (
                 <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0F766E] px-1 font-mono text-[10px] font-bold text-white">
@@ -365,7 +434,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             })()}
           </button>
           <span className="hidden md:inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
-            {feedSort === "NEW" ? "Sorted by Newest First" : feedSort === "POPULAR" ? "Sorted by Most Popular" : "Synced with Saved Preferences"} &middot; {sortedItems.length.toLocaleString()} Active Roles
+            {feedSort === "NEW" ? "Sorted by Newest First" : feedSort === "POPULAR" ? "Sorted by Most Popular" : "Synced with Saved Preferences"} &middot; {sortedItems.length.toLocaleString("en-US")} Active Roles
           </span>
         </div>
         <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs shrink-0">
@@ -394,10 +463,44 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           <aside className="lg:col-span-3 min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">All Job Filters</span>
-              <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); onResetFilters(); }} className="text-xs font-bold text-[#0F766E] hover:underline">Reset All</button>
+              <button type="button" onClick={() => { setSidebarTitleFilter(""); setSidebarLocationFilter(""); setSidebarMinSalary(0); setSelectedStates([]); onResetFilters(); }} className="text-xs font-bold text-[#0F766E] hover:underline">Reset All</button>
             </div>
 
             <div className="space-y-2 text-xs">
+              
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-800">State (Multi-Select)</label>
+                  {selectedStates.length > 0 && (
+                    <button type="button" onClick={() => setSelectedStates([])} className="text-[11px] font-semibold text-[#0F766E] hover:underline">
+                      Clear ({selectedStates.length})
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-32 overflow-y-auto flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-[#FAF8F5] p-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStates([])}
+                    className={selectedStates.length === 0 ? "rounded-md bg-[#0F766E] px-2 py-0.5 text-[11px] font-bold text-white" : "rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:border-slate-300"}
+                  >
+                    All
+                  </button>
+                  {availableStates.map(([st, count]) => {
+                    const active = selectedStates.includes(st);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setSelectedStates((prev) => prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st])}
+                        className={active ? "rounded-md bg-[#14261E] px-2 py-0.5 text-[11px] font-bold text-white" : "rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:border-slate-300"}
+                      >
+                        {st} <span className="opacity-70">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[10px] text-slate-500">Multi-state roles list each state; US-wide / All roles stay included.</p>
+              </div>
               <div><label className="block font-bold text-slate-800 mb-1">Role Title / Company</label><input type="text" value={sidebarTitleFilter} onChange={(e) => setSidebarTitleFilter(e.target.value)} placeholder="e.g. Data Analyst, Stripe..." className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs text-[#14261E] placeholder-slate-400 focus:border-[#0F766E] focus:bg-white focus:outline-none" /></div>
               <div><label className="block font-bold text-slate-800 mb-1">City, State, or Area</label><input type="text" value={sidebarLocationFilter} onChange={(e) => setSidebarLocationFilter(e.target.value)} placeholder="e.g. Virginia, NY, Remote..." className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs text-[#14261E] placeholder-slate-400 focus:border-[#0F766E] focus:bg-white focus:outline-none" /></div>
               <div><label className="block font-bold text-slate-800 mb-1">Minimum Salary</label>{(() => { const isUkComp = String(countryFilter || "").toUpperCase() === "GB"; const sym = isUkComp ? "£" : "$"; return (<select value={sidebarMinSalary} onChange={(e) => setSidebarMinSalary(Number(e.target.value))} className="w-full rounded-lg border border-slate-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-semibold text-slate-800"><option value={0}>Any Compensation</option><option value={80}>{sym}80k+ / yr</option><option value={100}>{sym}100k+ / yr</option><option value={120}>{sym}120k+ / yr</option><option value={150}>{sym}150k+ / yr</option><option value={180}>{sym}180k+ / yr</option></select>); })()}</div>
@@ -505,7 +608,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
 
         <div className={(sidebarOpen ? "lg:col-span-4" : "lg:col-span-5") + " min-w-0 lg:h-full lg:overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xs max-lg:overflow-visible"}>
           <div className="flex items-center justify-between border-b border-slate-200 bg-[#FAF8F5] px-4 py-2.5 text-xs">
-            <span className="font-semibold text-slate-700">Showing <span className="font-mono font-bold text-[#14261E]">{visibleItems.length}</span> of <span className="font-mono font-bold text-[#14261E]">{sortedItems.length.toLocaleString()}</span></span>
+            <span className="font-semibold text-slate-700">Showing <span className="font-mono font-bold text-[#14261E]">{visibleItems.length}</span> of <span className="font-mono font-bold text-[#14261E]">{sortedItems.length.toLocaleString("en-US")}</span></span>
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0F766E]">Verified Queue</span>
           </div>
 
@@ -539,7 +642,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                           <span className={/not disclosed|not listed/i.test(salaryText) ? "text-[11px] font-medium text-slate-400" : "font-mono font-semibold text-emerald-700"}>{salaryText}</span>
                           {addedStamp && <span className="text-[11px] text-slate-500">Added {addedStamp}</span>}
-                          {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString()} views</span>}
+                          {vCount > 0 && <span className="font-mono text-[11px] text-slate-500">{vCount.toLocaleString("en-US")} views</span>}
                         </div>
                       </div>
                       <span className={fit.score >= 90 ? "shrink-0 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-emerald-700" : "shrink-0 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[11px] sm:text-xs font-bold text-[#0F766E]"}>{fit.score}%</span>
@@ -553,7 +656,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
           {remainingCount > 0 && (
             <div className="border-t border-slate-200 bg-[#FAF8F5] p-3">
               <button type="button" onClick={onLoadMore} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-[#0F766E] transition">
-                Load More Roles ({Math.min(50, remainingCount)} next &middot; {remainingCount.toLocaleString()} remaining)
+                Load More Roles ({Math.min(50, remainingCount)} next &middot; {remainingCount.toLocaleString("en-US")} remaining)
               </button>
             </div>
           )}
@@ -687,7 +790,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
             return (
               <button key={"pop-" + spot.job.id} type="button" onClick={() => { onSelectJob(spot); if (typeof window !== "undefined" && window.innerWidth < 1024) setMobileDetailOpen(true); }} className="text-left rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition">
                 <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString() + " views" : "Trending"}</span>
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">Most Popular &middot; {views > 0 ? views.toLocaleString("en-US") + " views" : "Trending"}</span>
                   <span className="font-mono text-emerald-700">{spot.fit.score}%</span>
                 </div>
                 <div className="mt-2 text-[15px] font-semibold tracking-tight text-[#14261E] truncate">{formatJobTitle(spot.job.title)}</div>

@@ -120,6 +120,7 @@ function formatUniformDate(input?: string | null, fallback = "Not Listed"): stri
   const parsed = new Date(trimmed);
   if (!Number.isNaN(parsed.getTime()) && /\d{4}/.test(trimmed)) {
     return parsed.toLocaleDateString("en-US", {
+      timeZone: "America/New_York",
       month: "short",
       day: "2-digit",
       year: "numeric"

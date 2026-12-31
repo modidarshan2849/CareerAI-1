@@ -1,3 +1,4 @@
+const ZERO_SAL_FMT_RX = /^\$?\s*0+(?:\.0+)?\s*[kK]?(?:\s*(?:[-–—]|to)\s*\$?\s*0+(?:\.0+)?\s*[kK]?)?$/i;
 export function normalizeLocationDisplay(rawLocation?: string | null): string {
   if (!rawLocation || !rawLocation.trim()) {
     return "Remote / Flexible";
@@ -51,7 +52,13 @@ export function formatSalaryDisplay(
 
   const minVal = Math.min(...nums);
   const maxVal = Math.max(...nums);
-  const isHourly = /\/\s*hr|per\s*hour|hourly/i.test(text);
+  if (!text || ZERO_SAL_FMT_RX.test(text.trim())) return "Salary Not Disclosed";
+  if (maxVal <= 0) {
+    return "Salary Not Disclosed";
+  }
+  const isHourly =
+    /\/\s*hr|per\s*hour|hourly/i.test(text) ||
+    (minVal >= 12 && maxVal <= 350);
   const isFullTime =
     !isHourly && !/part.?time|intern|contract|temp/i.test(options?.employmentType || "");
 

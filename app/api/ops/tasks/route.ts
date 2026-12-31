@@ -121,15 +121,80 @@ async function readLiveEdgeOpsTasks(): Promise<OpsTaskItem[]> {
   return dynamicTasks;
 }
 
+const KV_CLIENT_ERRORS_KEY = "ops:client_errors:v1";
+
+async function readClientErrorTasks(): Promise<OpsTaskItem[]> {
+  try {
+    const kv = await getKvBinding();
+    if (!kv) return [];
+    const raw = await kv.get(KV_CLIENT_ERRORS_KEY);
+    if (!raw) return [];
+    const list: any[] = JSON.parse(raw);
+    if (!Array.isArray(list) || list.length === 0) return [];
+
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const recent = list.filter((e) => {
+      const t = Date.parse(String(e?.ts || ""));
+      return Number.isFinite(t) && t >= cutoff;
+    });
+    if (recent.length === 0) return [];
+
+    let mobile = 0;
+    let desktop = 0;
+    let critical = 0;
+    const paths = new Set<string>();
+    const samples: string[] = [];
+
+    for (const e of recent) {
+      const w = Number(String(e?.viewport || "").split("x")[0] || "0");
+      if (w > 0 && w < 768) mobile++;
+      else desktop++;
+      if (e?.autoHealSuggested || /418|hydration|ReferenceError|Cannot access/i.test(String(e?.message || ""))) {
+        critical++;
+      }
+      if (e?.path) paths.add(String(e.path));
+      if (samples.length < 3 && e?.message) {
+        samples.push(`[${e.path || "/"} · ${e.viewport || "?"}] ${String(e.message).slice(0, 110)}`);
+      }
+    }
+
+    const sev = critical > 0 ? "red" : "amber";
+    return [
+      {
+        id: "edge-client-errors-24h",
+        cadence: "Weekly",
+        title: `Client / Mobile UI Failures (${recent.length} in 24h · ${mobile} mobile, ${desktop} web)`,
+        area: "alerts",
+        severity: sev,
+        status: sev,
+        detail: `Captured ${recent.length} runtime/hydration errors across ${Array.from(paths).slice(0, 5).join(", ") || "/"}. Samples: ${samples.join(" | ")}`,
+        steps: [
+          "Inspect top failing path & viewport above (React #418 = SSR/client mismatch; ReferenceError = TDZ/order bug).",
+          "Run /api/admin/heal-gates if stale KV snapshot or expired jobs triggered client fallback errors.",
+          "Deploy fix and verify 0 new beacons in ops:client_errors:v1."
+        ],
+        passCriteria: "0 uncaught client/mobile errors recorded over the last 24 hours.",
+        quickLink: "/admin/telemetry",
+        quickLinkLabel: "Open Telemetry",
+        learningHint: "Auto-captured by ClientErrorTelemetry on web and mobile viewports."
+      }
+    ];
+  } catch {
+    return [];
+  }
+}
+
 export async function GET() {
   try {
-    const [data, edgeTasks] = await Promise.all([
+    const [data, edgeTasks, clientTasks] = await Promise.all([
       getOpsTasksAndLearningLog(),
       readLiveEdgeOpsTasks(),
+      readClientErrorTasks(),
     ]);
 
     const existingIds = new Set((data.tasks || []).map((t) => t.id));
     const mergedTasks = [
+      ...clientTasks.filter((t) => !existingIds.has(t.id)),
       ...edgeTasks.filter((t) => !existingIds.has(t.id)),
       ...(data.tasks || []),
     ];
@@ -155,7 +220,6 @@ export async function GET() {
 }
 
 
-const KV_CLIENT_ERRORS_KEY = "ops:client_errors:v1";
 
 export async function POST(req: Request) {
   try {
@@ -180,7 +244,15 @@ export async function POST(req: Request) {
     };
     const next = [entry, ...list].slice(0, 100);
     await kv.put(KV_CLIENT_ERRORS_KEY, JSON.stringify(next), { expirationTtl: 60 * 60 * 24 * 7 });
-    return NextResponse.json({ ok: true, stored: true, count: next.length });
+    let autoHealQueued = false;
+    if (entry.autoHealSuggested) {
+      const lastHeal = Number((await kv.get("ops:autoheal:client_err_ts")) || "0");
+      if (Date.now() - lastHeal > 15 * 60 * 1000) {
+        await kv.put("ops:autoheal:client_err_ts", String(Date.now()), { expirationTtl: 3600 });
+        autoHealQueued = true;
+      }
+    }
+    return NextResponse.json({ ok: true, stored: true, count: next.length, autoHealQueued });
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
