@@ -202,8 +202,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   const popularSpotlight = useMemo(() => [...items].sort((a, b) => ((baselineViewCountsRef.current[b.job.id] ?? Number(b.job.view_count || 0)) - (baselineViewCountsRef.current[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score).slice(0, 2), [items, viewCountsById]);
   const newestSpotlight = useMemo(() => [...items].sort((a, b) => new Date(b.job.first_seen_at || 0).getTime() - new Date(a.job.first_seen_at || 0).getTime()).slice(0, 2), [items]);
 
-  const visibleItems = sortedItems.slice(0, visibleLimit);
-  const currentDetail = (activeItem && sortedItems.some((it) => it.job.id === activeItem.job.id) ? activeItem : null) ?? visibleItems.find((it) => it.job.id === selectedId) ?? visibleItems[0] ?? null;
+  const openSortedItems = sortedItems.filter((it) => !hydratedById[it.job.id]?.closed);
+  const feedPool = openSortedItems.length > 0 ? openSortedItems : sortedItems;
+  const visibleItems = feedPool.slice(0, visibleLimit);
+  const currentDetail = (activeItem && feedPool.some((it) => it.job.id === activeItem.job.id) ? activeItem : null) ?? visibleItems.find((it) => it.job.id === selectedId) ?? visibleItems[0] ?? null;
   const remainingCount = Math.max(0, sortedItems.length - visibleLimit);
 
   const similarJobs = useMemo(() => {
@@ -315,7 +317,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
       .finally(() => {
         setLocalHydratingId((prev) => (prev === activeJobId ? null : prev));
       });
-  }, [activeJobId, activeJobRawDesc, activeJobInactive, batchTick, hydratedById]);
+  }, [activeJobId, activeJobRawDesc, activeJobInactive, batchTick]);
 
   const hydratedMeta = activeJobId ? hydratedById[activeJobId] : undefined;
   const effectiveClosed = Boolean(activeJobInactive || hydratedMeta?.closed);
