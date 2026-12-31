@@ -1238,11 +1238,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [historyFilter, setHistoryFilter] = useState<"ALL" | "APPLIED" | "VIEWED">("ALL");
   const [historyQuery, setHistoryQuery] = useState<string>("");
   const toggleStateFilter = (st: string) => {
-    setPreferredStates((prev) => {
-      const next = prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st];
-      setSelectedStates(next);
-      return next;
-    });
+    setPreferredStates((prev) =>
+      prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st]
+    );
   };
 
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
