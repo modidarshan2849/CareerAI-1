@@ -73,10 +73,20 @@ function escapeHtml(val: string): string {
     .replace(/"/g, "&quot;");
 }
 
+let profileSyncTimer: any = null;
 function persistLocalProfilePatch(patch: Record<string, any>) {
   try {
     const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
-    localStorage.setItem("careerai_master_profile_v27", JSON.stringify({ ...cur, ...patch }));
+    const next = { ...cur, ...patch };
+    localStorage.setItem("careerai_master_profile_v27", JSON.stringify(next));
+    if (profileSyncTimer) clearTimeout(profileSyncTimer);
+    profileSyncTimer = setTimeout(() => {
+      fetch("/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      }).catch(() => {});
+    }, 600);
   } catch {}
 }
 
@@ -151,18 +161,25 @@ export function AtsResumeModal({
       .join(" ")
       .toLowerCase();
 
-    const matched = checkTerms.filter(
-      (t) => jobText.includes(t.toLowerCase()) && resumeBlob.includes(t.toLowerCase())
-    );
-    const missing = checkTerms.filter(
-      (t) => jobText.includes(t.toLowerCase()) && !resumeBlob.includes(t.toLowerCase())
-    );
-    const denom = matched.length + missing.length;
-    const pct = denom > 0 ? Math.round((matched.length / denom) * 100) : 96;
     const skillsList = (draftSkillsText || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const hasProfileContent = draftRoles.length > 0 || skillsList.length > 0;
+    const dynamicTerms = Array.from(
+      new Set([
+        ...checkTerms,
+        ...(Array.isArray(job?.keywords) ? job.keywords.map((k) => String(k || "").trim()).filter((k) => k.length >= 2) : []),
+      ])
+    );
+    const matched = hasProfileContent
+      ? dynamicTerms.filter((t) => jobText.includes(t.toLowerCase()) && resumeBlob.includes(t.toLowerCase()))
+      : [];
+    const missing = dynamicTerms.filter(
+      (t) => jobText.includes(t.toLowerCase()) && (!hasProfileContent || !resumeBlob.includes(t.toLowerCase()))
+    );
+    const denom = matched.length + missing.length;
+    const pct = !hasProfileContent ? 0 : denom > 0 ? Math.round((matched.length / denom) * 100) : 0;
 
     return { matched, missing, pct, skillsList };
   }, [job, draftHeadline, effectiveSummary, draftSkillsText, draftRoles, draftEdu, draftAwards, checkTerms]);
@@ -188,9 +205,13 @@ export function AtsResumeModal({
         setUploading(false);
         return;
       }
-      const profRes = await fetch("/api/profile", { cache: "no-store" });
-      const profJson = profRes.ok ? await profRes.json().catch(() => null) : null;
-      const p = profJson?.profile;
+      const upJson = await upRes.json().catch(() => null);
+      let p = upJson?.profile || null;
+      if (!p) {
+        const profRes = await fetch("/api/profile", { cache: "no-store" });
+        const profJson = profRes.ok ? await profRes.json().catch(() => null) : null;
+        p = profJson?.profile || null;
+      }
       if (p) {
         if (p.candidateName) setDraftName(p.candidateName);
         if (p.candidateHeadline) setDraftHeadline(p.candidateHeadline);

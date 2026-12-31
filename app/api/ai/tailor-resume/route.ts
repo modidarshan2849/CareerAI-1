@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { executeEnterpriseAiJob } from "@/lib/enterpriseAiGateway";
+import { readUserProfileFromKv } from "@/lib/userProfileStore";
 
 export const dynamic = "force-dynamic";
 
@@ -161,7 +162,8 @@ export async function POST(req: NextRequest) {
     parsedBody = await req.json();
     const { jobTitle, jobDescription, requiredSkills } = parsedBody;
 
-    const [workRes, skillRes, eduRes] = await Promise.all([
+    const [kvProf, workRes, skillRes, eduRes] = await Promise.all([
+      readUserProfileFromKv(user.id),
       supabase.from("work_experience").select("*").eq("user_id", user.id).order("start_date", { ascending: false }),
       supabase.from("skills").select("*").eq("user_id", user.id),
       supabase.from("education").select("*").eq("user_id", user.id),
@@ -170,6 +172,21 @@ export async function POST(req: NextRequest) {
     workHistory = workRes.data || [];
     userSkills = skillRes.data || [];
     eduRows = eduRes.data || [];
+    if (kvProf) {
+      if (!parsedBody.profile || typeof parsedBody.profile !== "object") parsedBody.profile = {};
+      if ((!Array.isArray(parsedBody.profile.roles) || parsedBody.profile.roles.length === 0) && Array.isArray(kvProf.roles)) {
+        parsedBody.profile.roles = kvProf.roles;
+      }
+      if ((!Array.isArray(parsedBody.profile.skills) || parsedBody.profile.skills.length === 0) && Array.isArray(kvProf.skills)) {
+        parsedBody.profile.skills = kvProf.skills;
+      }
+      if (!parsedBody.profile.candidateName && kvProf.candidateName) parsedBody.profile.candidateName = kvProf.candidateName;
+      if (!parsedBody.profile.candidateHeadline && kvProf.candidateHeadline) parsedBody.profile.candidateHeadline = kvProf.candidateHeadline;
+      if (!parsedBody.profile.executiveSummary && kvProf.executiveSummary) parsedBody.profile.executiveSummary = kvProf.executiveSummary;
+      if (eduRows.length === 0 && Array.isArray(kvProf.educationAndCerts)) {
+        eduRows = kvProf.educationAndCerts.map((line: string) => ({ credential: line }));
+      }
+    }
 
     const verifiedFallback = buildFallbackTailoredResume(
       parsedBody,

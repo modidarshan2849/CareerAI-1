@@ -987,12 +987,16 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       for (const j of initialJobs || []) {
         if (j?.id) mergedMap.set(j.id, j);
       }
-      let maxPages = 10;
+      let maxPages = 24;
       let hitBackpressure = false;
       const fetchPage = async (page: number) => {
         try {
           if (page > 0) await new Promise((resolve) => setTimeout(resolve, 140));
-          const r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
+          let r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
+          if (r.status === 429 || r.status === 503) {
+            await new Promise((resolve) => setTimeout(resolve, 650));
+            r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
+          }
           if (r.status === 429 || r.status === 503) {
             hitBackpressure = true;
             return [];
@@ -1001,7 +1005,7 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           if (page === 0) {
             const hdrTotal = Number(r.headers.get("x-careerai-total") || "0");
             if (Number.isFinite(hdrTotal) && hdrTotal > 0) {
-              maxPages = Math.min(10, Math.max(1, Math.ceil(hdrTotal / 500)));
+              maxPages = Math.min(24, Math.max(1, Math.ceil(hdrTotal / 500)));
             }
           }
           const batch = await r.json();
@@ -1561,9 +1565,13 @@ function buildRoleAlignedSummary(
       formData.append("file", file);
       const upRes = await fetch("/api/resume/upload", { method: "POST", body: formData });
       if (upRes.ok) {
-        const profRes = await fetch("/api/profile", { cache: "no-store" });
-        const profJson = profRes.ok ? await profRes.json().catch(() => null) : null;
-        const p = profJson?.profile;
+        const upJson = await upRes.json().catch(() => null);
+        let p = upJson?.profile || null;
+        if (!p) {
+          const profRes = await fetch("/api/profile", { cache: "no-store" });
+          const profJson = profRes.ok ? await profRes.json().catch(() => null) : null;
+          p = profJson?.profile || null;
+        }
         if (p) {
           if (p.candidateName) setCandidateName(p.candidateName);
           if (p.candidateHeadline) setCandidateHeadline(p.candidateHeadline);
@@ -1831,6 +1839,20 @@ function buildRoleAlignedSummary(
           attachedResume
         })
       );
+      fetch("/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidateName: candidateName.trim(),
+          candidateHeadline: (candidateHeadline || "").trim(),
+          candidateContact: (candidateContact || "").trim(),
+          profileSkillsText: profileSkillsText.trim(),
+          executiveSummary: (executiveSummary || "").trim(),
+          roles,
+          educationAndCerts,
+          awardsAndImpact,
+        }),
+      }).catch(() => {});
       setValidationMessage({ type: "ok", text: "Master profile validated and saved." });
       const headlineRole = (candidateHeadline || "").split("|")[0].trim();
       const roleToSync = activeTitlesList[0] || headlineRole;
@@ -2514,7 +2536,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       (t) => jobText.includes(t.toLowerCase()) && !resumeBlob.includes(t.toLowerCase())
     );
     const denom = matched.length + missing.length;
-    const pct = denom > 0 ? Math.round((matched.length / denom) * 100) : 96;
+    const hasProfileContent = roles.length > 0 || (profileSkillsText || "").trim().length > 0;
+    const pct = !hasProfileContent ? 0 : denom > 0 ? Math.round((matched.length / denom) * 100) : 0;
     const skillsList = (profileSkillsText || "")
       .split(",")
       .map((s) => s.trim())
@@ -2928,7 +2951,9 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                     setRoles(updated);
                     try {
                       const cur = JSON.parse(localStorage.getItem("careerai_master_profile_v27") || "{}");
-                      localStorage.setItem("careerai_master_profile_v27", JSON.stringify({ ...cur, roles: updated }));
+                      const next = { ...cur, roles: updated };
+                      localStorage.setItem("careerai_master_profile_v27", JSON.stringify(next));
+                      fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) }).catch(() => {});
                     } catch {}
                   };
                   return (

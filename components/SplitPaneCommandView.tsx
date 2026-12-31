@@ -1,4 +1,5 @@
 "use client";
+import { annualizeSalaryDisplay } from "@/lib/salaryNormalizer";
 function formatJobSalary(raw: any, job: any): string {
   let out = formatJobSalaryRaw(raw, job)
     .replace(/\s+to\s+/gi, " - ")
@@ -11,7 +12,7 @@ function formatJobSalary(raw: any, job: any): string {
   if (/^[£$]?\s*0+(?:\.0+)?(?:\s*[-–—]\s*[£$]?\s*0+(?:\.0+)?)?$/i.test(out)) {
     return "Salary Not Disclosed";
   }
-  return out;
+  return annualizeSalaryDisplay(out, job).display;
 }
 
 function formatJobSalaryRaw(raw: any, job: any): string {
