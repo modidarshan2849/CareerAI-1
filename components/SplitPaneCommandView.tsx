@@ -182,6 +182,7 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
     }
   }
 
+  const [hydratedById, setHydratedById] = useState<Record<string, { description?: string; salary_range?: string | null; sponsorship_code?: string | null; sponsorship_status?: string | null; state?: string | null; job_type?: string | null; work_mode?: string | null; closed?: boolean }>>({});
   const sortedItems = useMemo(() => {
     const tq = sidebarTitleFilter.trim().toLowerCase();
     const lq = sidebarLocationFilter.trim().toLowerCase();
@@ -202,7 +203,10 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   const popularSpotlight = useMemo(() => [...items].sort((a, b) => ((baselineViewCountsRef.current[b.job.id] ?? Number(b.job.view_count || 0)) - (baselineViewCountsRef.current[a.job.id] ?? Number(a.job.view_count || 0))) || b.fit.score - a.fit.score).slice(0, 2), [items, viewCountsById]);
   const newestSpotlight = useMemo(() => [...items].sort((a, b) => new Date(b.job.first_seen_at || 0).getTime() - new Date(a.job.first_seen_at || 0).getTime()).slice(0, 2), [items]);
 
-  const openSortedItems = sortedItems.filter((it) => !hydratedById[it.job.id]?.closed);
+  const openSortedItems = useMemo(
+    () => sortedItems.filter((it) => !hydratedById[it.job.id]?.closed),
+    [sortedItems, hydratedById]
+  );
   const feedPool = openSortedItems.length > 0 ? openSortedItems : sortedItems;
   const visibleItems = feedPool.slice(0, visibleLimit);
   const currentDetail = (activeItem && feedPool.some((it) => it.job.id === activeItem.job.id) ? activeItem : null) ?? visibleItems.find((it) => it.job.id === selectedId) ?? visibleItems[0] ?? null;
@@ -219,7 +223,6 @@ export default function SplitPaneCommandView(props: SplitPaneCommandViewProps) {
   const batchRequestedIdsRef = React.useRef<Set<string>>(new Set());
   const batchLoadedIdsRef = React.useRef<Set<string>>(new Set());
   const [batchTick, setBatchTick] = useState<number>(0);
-  const [hydratedById, setHydratedById] = useState<Record<string, { description?: string; salary_range?: string | null; sponsorship_code?: string | null; sponsorship_status?: string | null; state?: string | null; job_type?: string | null; work_mode?: string | null; closed?: boolean }>>({});
   const [localHydratingId, setLocalHydratingId] = useState<string | null>(null);
 
   const activeJobId = currentDetail?.job?.id || null;
