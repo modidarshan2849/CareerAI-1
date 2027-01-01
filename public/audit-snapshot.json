@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-01T07:23:09.192Z",
-  "totalActiveJobs": 13010,
+  "generatedAt": "2027-01-01T20:12:45.881Z",
+  "totalActiveJobs": 12996,
   "byCountry": {
-    "US": 10124,
-    "GL": 1497,
+    "US": 10113,
+    "GL": 1494,
     "GB": 1053,
     "CA": 76,
     "IN": 81,
@@ -25,30 +25,30 @@
   },
   "byCountryMetrics": {
     "US": {
-      "total": 10124,
+      "total": 10113,
       "exactUrlDuplicates": 0,
-      "multiLocationGroups": 909,
+      "multiLocationGroups": 905,
       "missingDescriptionCount": 0,
-      "stubDescriptionCount": 158,
-      "missingSalaryCount": 1903,
-      "gcCitizenRequiredCount": 1195,
+      "stubDescriptionCount": 149,
+      "missingSalaryCount": 1908,
+      "gcCitizenRequiredCount": 1189,
       "geoMixedCount": 0,
       "stackedCurrencyCount": 0,
       "expiredDashboardVsDetailDrift": 0,
       "accuracyPct": 100
     },
     "GL": {
-      "total": 1497,
+      "total": 1494,
       "exactUrlDuplicates": 0,
       "multiLocationGroups": 74,
       "missingDescriptionCount": 0,
-      "stubDescriptionCount": 11,
-      "missingSalaryCount": 932,
-      "gcCitizenRequiredCount": 31,
+      "stubDescriptionCount": 9,
+      "missingSalaryCount": 930,
+      "gcCitizenRequiredCount": 30,
       "geoMixedCount": 0,
-      "stackedCurrencyCount": 1,
+      "stackedCurrencyCount": 0,
       "expiredDashboardVsDetailDrift": 0,
-      "accuracyPct": 99.987
+      "accuracyPct": 100
     },
     "GB": {
       "total": 1053,
@@ -286,15 +286,15 @@
     }
   },
   "exactUrlDuplicates": 0,
-  "multiLocationGroups": 1012,
+  "multiLocationGroups": 1008,
   "missingDescriptionCount": 0,
-  "stubDescriptionCount": 169,
-  "missingSalaryCount": 3830,
-  "gcCitizenRequiredCount": 1239,
+  "stubDescriptionCount": 158,
+  "missingSalaryCount": 3833,
+  "gcCitizenRequiredCount": 1232,
   "geoMixedCount": 0,
-  "stackedCurrencyCount": 1,
+  "stackedCurrencyCount": 0,
   "expiredDashboardVsDetailDrift": 0,
-  "accuracyPct": 99.998,
+  "accuracyPct": 100,
   "slaTargetPct": 99.9,
   "slaMet": true
 }
