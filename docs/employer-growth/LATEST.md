@@ -1,13 +1,13 @@
-# CareerAI Weekly Employer Growth Audit (Gate G38) — 2026-12-19
+# CareerAI Weekly Employer Growth Audit (Gate G38) — 2027-01-01
 
-**Current Portfolio Size:** 177 employers  
+**Current Portfolio Size:** 189 employers  
 **Verified New US Candidates (>=3 active roles):** 2  
 **Verified New UK Candidates (>=3 active roles):** 2
 
 ## Ready to Onboard (US)
-- **Notion** — `ashby:notion` (173 active roles)
-- **Snowflake** — `ashby:snowflake` (404 active roles)
+- **Notion** — `ashby:notion` (174 active roles)
+- **Snowflake** — `ashby:snowflake` (390 active roles)
 
 ## Ready to Onboard (UK)
-- **Wise** — `greenhouse:wise` (17 active roles)
-- **Octopus Energy** — `lever:octoenergy` (165 active roles)
+- **Wise** — `greenhouse:wise` (18 active roles)
+- **Octopus Energy** — `lever:octoenergy` (168 active roles)
