@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2027-01-02T06:53:34.641Z",
-  "totalActiveJobs": 13062,
+  "generatedAt": "2027-01-02T18:39:03.369Z",
+  "totalActiveJobs": 13294,
   "byCountry": {
-    "US": 10178,
-    "GL": 1495,
-    "GB": 1053,
+    "US": 10408,
+    "GL": 1496,
+    "GB": 1054,
     "CA": 76,
     "IN": 81,
     "IE": 28,
@@ -25,20 +25,20 @@
   },
   "byCountryMetrics": {
     "US": {
-      "total": 10178,
+      "total": 10408,
       "exactUrlDuplicates": 0,
-      "multiLocationGroups": 906,
+      "multiLocationGroups": 928,
       "missingDescriptionCount": 0,
-      "stubDescriptionCount": 149,
-      "missingSalaryCount": 1923,
-      "gcCitizenRequiredCount": 1199,
+      "stubDescriptionCount": 338,
+      "missingSalaryCount": 2136,
+      "gcCitizenRequiredCount": 1204,
       "geoMixedCount": 0,
       "stackedCurrencyCount": 0,
       "expiredDashboardVsDetailDrift": 0,
       "accuracyPct": 100
     },
     "GL": {
-      "total": 1495,
+      "total": 1496,
       "exactUrlDuplicates": 0,
       "multiLocationGroups": 73,
       "missingDescriptionCount": 0,
@@ -51,7 +51,7 @@
       "accuracyPct": 100
     },
     "GB": {
-      "total": 1053,
+      "total": 1054,
       "exactUrlDuplicates": 0,
       "multiLocationGroups": 20,
       "missingDescriptionCount": 0,
@@ -286,11 +286,11 @@
     }
   },
   "exactUrlDuplicates": 0,
-  "multiLocationGroups": 1008,
+  "multiLocationGroups": 1030,
   "missingDescriptionCount": 0,
-  "stubDescriptionCount": 158,
-  "missingSalaryCount": 3850,
-  "gcCitizenRequiredCount": 1242,
+  "stubDescriptionCount": 347,
+  "missingSalaryCount": 4063,
+  "gcCitizenRequiredCount": 1247,
   "geoMixedCount": 0,
   "stackedCurrencyCount": 0,
   "expiredDashboardVsDetailDrift": 0,
