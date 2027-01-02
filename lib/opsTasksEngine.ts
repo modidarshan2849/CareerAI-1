@@ -363,7 +363,8 @@ export async function markTaskGreenAndLearn(params: {
   taskId: string;
   note?: string;
   runHeal?: boolean;
-}): Promise<{ ok: boolean; entry: LearningLogEntry; healSummary?: any }> {
+  clearClientErrors?: boolean;
+}): Promise<{ ok: boolean; entry: LearningLogEntry; healSummary?: any; clearedClientErrors?: boolean }> {
   const kv = getKv();
   const admin = getAdminClient();
   const nowIso = new Date().toISOString();
@@ -391,6 +392,9 @@ export async function markTaskGreenAndLearn(params: {
       const existing: LearningLogEntry[] = existingRaw ? JSON.parse(existingRaw) : [];
       const updated = [entry, ...existing].slice(0, 50);
       await kv.put("ops:learning_log", JSON.stringify(updated), { expirationTtl: 90 * 86400 });
+      if (params.clearClientErrors && params.taskId === "edge-client-errors-24h" && typeof kv.delete === "function") {
+        await kv.delete("ops:client_errors:v1").catch(() => {});
+      }
     } catch {}
   }
 
@@ -423,5 +427,5 @@ export async function markTaskGreenAndLearn(params: {
     message: `Task [${params.taskId}] marked GREEN & logged to learning memory: ${note}`,
   });
 
-  return { ok: true, entry, healSummary };
+  return { ok: true, entry, healSummary, clearedClientErrors: Boolean(params.clearClientErrors && params.taskId === "edge-client-errors-24h") };
 }
