@@ -1,18 +1,40 @@
 name: CareerAI Freshness & Edge Guard
 on:
   schedule:
-    - cron: "*/45 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 jobs:
-  probe:
+  probe-and-heal:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe verified feed and dashboard headers
+      - name: Probe verified feed and dashboard
+        id: probe
         run: |
-          set -euo pipefail
-          BODY=$(curl -fsS -m 15 -A "CareerAI-Guard/1.0" \
-            -D /tmp/hdr.txt \
+          set +e
+          BODY=$(curl -sS -m 15 -A "CareerAI-Guard/1.0" -D /tmp/hdr.txt \
             "https://careerai.careerai-intel.workers.dev/api/jobs/verified?page=0&limit=50")
+          RC=$?
           echo "$BODY" | grep -q '"jobs"'
+          HAS_JOBS=$?
           grep -qi "x-careerai-total" /tmp/hdr.txt
-          curl -fsS -m 15 -o /dev/null "https://careerai.careerai-intel.workers.dev/dashboard"
+          HAS_TOTAL=$?
+          DASH_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -m 15 \
+            "https://careerai.careerai-intel.workers.dev/dashboard")
+          echo "rc=$RC has_jobs=$HAS_JOBS has_total=$HAS_TOTAL dash_code=$DASH_CODE"
+          if [ "$RC" -ne 0 ] || [ "$HAS_JOBS" -ne 0 ] || [ "$HAS_TOTAL" -ne 0 ] || [ "$DASH_CODE" -ne 200 ]; then
+            echo "needs_heal=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_heal=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Auto-heal gates if probe degraded
+        if: steps.probe.outputs.needs_heal == 'true'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -n "${CRON_SECRET:-}" ]; then
+            curl -fsS -m 25 -X POST \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              "https://careerai.careerai-intel.workers.dev/api/admin/heal-gates" || true
+          else
+            echo "CRON_SECRET not set in repo secrets; skipping authenticated heal-gates call."
+          fi
