@@ -49,8 +49,10 @@ export async function GET(request: Request) {
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
 
   if (!token) {
-    return NextResponse.json({
-    failoverArchitecture, error: "Missing bearer token." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Missing bearer token." },
+      { status: 401, headers: { "Cache-Control": "private, no-store, max-age=0" } }
+    );
   }
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -73,11 +75,17 @@ export async function GET(request: Request) {
     userErr = authRes.error;
   }
   if (userErr || !userData?.user) {
-    return NextResponse.json({ error: "Invalid or expired session." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Invalid or expired session." },
+      { status: 401, headers: { "Cache-Control": "private, no-store, max-age=0" } }
+    );
   }
 
   if (!isAuthorizedAdmin(userData.user)) {
-    return NextResponse.json({ error: "Forbidden: Admin access only." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Forbidden: Admin access only." },
+      { status: 403, headers: { "Cache-Control": "private, no-store, max-age=0" } }
+    );
   }
 
   const admin = createClient(supabaseUrl, serviceKey, {

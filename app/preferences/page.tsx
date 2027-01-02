@@ -43,6 +43,33 @@ const QUICK_CONTAINS_KEYWORDS = [
 
 const WORK_MODES = ["remote", "hybrid", "onsite"];
 
+const US_STATE_NAME_TO_CODE: Record<string, string> = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA",
+  colorado: "CO", connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA",
+  hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
+  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD",
+  massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO",
+  montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH",
+  oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC",
+  "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT",
+  virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+  "district of columbia": "DC", "washington dc": "DC", "washington, dc": "DC", "d.c.": "DC",
+};
+const VALID_US_STATE_CODES = new Set(Object.values(US_STATE_NAME_TO_CODE));
+
+function normalizeUsStateCode(raw: string): string {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const upper = s.toUpperCase();
+  if (VALID_US_STATE_CODES.has(upper)) return upper;
+  const lower = s.toLowerCase().replace(/\s+/g, " ");
+  if (US_STATE_NAME_TO_CODE[lower]) return US_STATE_NAME_TO_CODE[lower];
+  const tail = s.match(/,\s*([A-Za-z]{2})$/);
+  if (tail && VALID_US_STATE_CODES.has(tail[1].toUpperCase())) return tail[1].toUpperCase();
+  return "";
+}
+
 export default function PreferencesPage() {
   const router = useRouter();
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
@@ -127,10 +154,10 @@ export default function PreferencesPage() {
           if (typeof lp.ai_title_expansion === "boolean") setAiExpansion(lp.ai_title_expansion);
         }
 
-        const res = await fetch("/api/preferences");
-        if (res.ok && !localRaw) {
+        const res = await fetch("/api/preferences", { cache: "no-store", credentials: "include" });
+        if (res.ok) {
           const data = await res.json();
-          if (data?.preferences) {
+          if (data?.preferences && data?.source !== "empty") {
             const p = data.preferences;
             if (Array.isArray(p.target_titles) && p.target_titles.length > 0) setSelectedRoles(p.target_titles);
             if (Array.isArray(p.work_modes) && p.work_modes.length > 0) setSelectedModes(p.work_modes);
@@ -225,17 +252,31 @@ export default function PreferencesPage() {
     };
 
     try {
-      writeStoredPreferences(fullPayload);
+      const derivedStateCode = normalizeUsStateCode(location);
+      const derivedPrefStates: string[] = derivedStateCode ? [derivedStateCode] : [];
+      writeStoredPreferences({
+        ...fullPayload,
+        preferred_states: derivedPrefStates,
+      } as ExtendedFilterPrefs);
+      try {
+        const v32 = JSON.parse(localStorage.getItem("careerai_prefs_v32") || "{}");
+        localStorage.setItem(
+          "careerai_prefs_v32",
+          JSON.stringify({ ...v32, preferredStates: derivedPrefStates })
+        );
+      } catch {}
       setSavedBanner("Preferences saved locally.");
 
       const res = await fetch("/api/preferences", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           target_titles: mergedTitles,
           work_modes: selectedModes,
           min_salary: minSalary,
           target_locations: [location],
+          preferred_states: derivedPrefStates,
           country,
           industry: selectedIndustries.length === 1 ? selectedIndustries[0] : "ALL",
           work_status: normalizedStatus,

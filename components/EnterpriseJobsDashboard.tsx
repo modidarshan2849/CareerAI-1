@@ -1389,8 +1389,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
               : Array.isArray((lp as any).target_locations)
               ? (lp as any).target_locations
               : [];
-          const lpStates = Array.from(
-            new Set(lpStatesRaw.map((s: any) => normalizeUsStateCode(String(s || ""))).filter(Boolean))
+          const lpStates: string[] = Array.from(
+            new Set<string>(
+              lpStatesRaw
+                .map((s: any) => normalizeUsStateCode(String(s || "")))
+                .filter((s: string): s is string => s.length > 0)
+            )
           );
           if (lpStates.length > 0) {
             setPreferredStates(lpStates);
@@ -1415,8 +1419,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
                 : Array.isArray(prefs.target_locations)
                 ? prefs.target_locations
                 : [];
-            const serverStates = Array.from(
-              new Set(serverStatesRaw.map((s: any) => normalizeUsStateCode(String(s || ""))).filter(Boolean))
+            const serverStates: string[] = Array.from(
+              new Set<string>(
+                serverStatesRaw
+                  .map((s: any) => normalizeUsStateCode(String(s || "")))
+                  .filter((s: string): s is string => s.length > 0)
+              )
             );
             if (serverStates.length > 0) {
               setPreferredStates(serverStates);
@@ -1540,8 +1548,12 @@ function buildRoleAlignedSummary(
         if (typeof p.targetTitlesText === "string" && p.targetTitlesText.trim().length > 0) setTargetTitlesText(p.targetTitlesText);
         if (typeof p.hideApplied === "boolean") setHideApplied(p.hideApplied);
         if (Array.isArray(p.preferredStates)) {
-          const stNorm = Array.from(
-            new Set(p.preferredStates.map((s: any) => normalizeUsStateCode(String(s || ""))).filter(Boolean))
+          const stNorm: string[] = Array.from(
+            new Set<string>(
+              p.preferredStates
+                .map((s: any) => normalizeUsStateCode(String(s || "")))
+                .filter((s: string): s is string => s.length > 0)
+            )
           );
           setPreferredStates(stNorm);
           setSelectedStates(stNorm);
@@ -2393,10 +2405,33 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       }
       if (dashStateFilter !== "ALL") {
         const { country, states, isNationwideRemote } = resolveJobCountryAndState(job);
-        const targetState = dashStateFilter.toUpperCase();
+        const targetState = normalizeUsStateCode(dashStateFilter) || dashStateFilter.toUpperCase();
+        const jobStates = Array.isArray(states)
+          ? states.map((s: string) => normalizeUsStateCode(String(s || "")) || String(s || "").toUpperCase())
+          : [];
         const allowsRemote = workMode === "ALL" || workMode === "Remote";
-        const matched = states.includes(targetState) || (allowsRemote && country === "US" && isNationwideRemote);
+        const matched = jobStates.includes(targetState) || (allowsRemote && country === "US" && isNationwideRemote);
         if (!matched) return false;
+      }
+      {
+        const activePrefStates: string[] = Array.from(
+          new Set<string>(
+            [...preferredStates, ...selectedStates]
+              .map((s) => normalizeUsStateCode(String(s || "")))
+              .filter((s): s is string => s.length > 0)
+          )
+        );
+        if (dashStateFilter === "ALL" && activePrefStates.length > 0) {
+          const { country, states, isNationwideRemote } = resolveJobCountryAndState(job);
+          const jobStates = Array.isArray(states)
+            ? states.map((s: string) => normalizeUsStateCode(String(s || "")) || String(s || "").toUpperCase())
+            : [];
+          const allowsRemote = workMode === "ALL" || workMode === "Remote";
+          const matched =
+            activePrefStates.some((st) => jobStates.includes(st)) ||
+            (allowsRemote && country === "US" && isNationwideRemote);
+          if (!matched) return false;
+        }
       }
       if (dashCityFilter.trim()) {
         const needleCity = dashCityFilter.trim().toLowerCase();
@@ -2444,7 +2479,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
       if (rA !== rB) return rA - rB;
       return aId.localeCompare(bId);
     });
-  }, [enriched, search, titleQuery, activeTitlesList, bypassTitleScope, zone, trackFilter, workMode, jobTypeFilter, dashCountryFilter, dashStateFilter, dashCityFilter, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter, allRolesMode]);
+  }, [enriched, search, titleQuery, activeTitlesList, bypassTitleScope, zone, trackFilter, workMode, jobTypeFilter, dashCountryFilter, dashStateFilter, dashCityFilter, workStatus, minScore, fortune500Only, minSalaryFloor, maxMiles, hideApplied, appliedMap, yearsExpFilter, hideGreenCard, hideMandatoryMasters, hideStale30d, freshnessFilter, newJobStamps, selectedJobTitles, selectedCities, activeKpiFilter, allRolesMode, preferredStates, selectedStates]);
 
   const facetCounts = useMemo(() => {
     const countries = new Map<string, number>();
@@ -2774,6 +2809,7 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
     setTitleQuery("");
     setZone("ALL");
     setSelectedStates([]);
+    setPreferredStates([]);
     setTrackFilter("ALL");
     setWorkMode("ALL");
     setJobTypeFilter("ALL");
@@ -3259,7 +3295,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
             type="button"
             onClick={() => {
               setZone("ALL");
-    setSelectedStates([]);
+              setSelectedStates([]);
+              setPreferredStates([]);
               setMinScore(0);
               setActiveKpiFilter("ALL");
             }}
@@ -3532,7 +3569,8 @@ function isProfileAnalyticalRelevant(job: JobRecord, _fitScore: number, activeTi
                       localStorage.setItem("careerai_full_prefs_v1", JSON.stringify({ ...parsed, country: next }));
                     } catch {}
                     if (next === "GB") setZone("ALL");
-    setSelectedStates([]);
+                    setSelectedStates([]);
+                    setPreferredStates([]);
                   }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-[#14261E] font-semibold"
                 >

@@ -57,6 +57,7 @@ export async function getOpsTasksAndLearningLog(): Promise<{
   const admin = getAdminClient();
 
   let staleMinutes = 0;
+  let newestJobMinutes: number | null = null;
   let activeJobsCount = 0;
   let companyCount = 0;
   let malformedSalaryCount = 0;
@@ -66,7 +67,8 @@ export async function getOpsTasksAndLearningLog(): Promise<{
   if (admin) {
     try {
       const [
-        { data: latest },
+        { data: latestSeen },
+        { data: latestVerified },
         { count: jobsCnt },
         { count: compCnt },
         { count: badSalCnt },
@@ -74,9 +76,16 @@ export async function getOpsTasksAndLearningLog(): Promise<{
       ] = await Promise.all([
         admin
           .from("verified_jobs")
-          .select("first_seen_at, last_verified_at")
+          .select("first_seen_at")
           .eq("is_active", true)
           .order("first_seen_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle(),
+        admin
+          .from("verified_jobs")
+          .select("last_verified_at")
+          .eq("is_active", true)
+          .order("last_verified_at", { ascending: false, nullsFirst: false })
           .limit(1)
           .maybeSingle(),
         admin
@@ -102,9 +111,14 @@ export async function getOpsTasksAndLearningLog(): Promise<{
       companyCount = compCnt || 0;
       malformedSalaryCount = badSalCnt || 0;
       badUrlCount = badUrlCntRes || 0;
-      const ts = latest?.first_seen_at || latest?.last_verified_at;
-      if (ts) {
-        staleMinutes = Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 60000));
+      const latestVerifiedTs = (latestVerified as any)?.last_verified_at || null;
+      const newestSeenTs = (latestSeen as any)?.first_seen_at || null;
+      const heartbeatTs = latestVerifiedTs || newestSeenTs;
+      if (heartbeatTs) {
+        staleMinutes = Math.max(0, Math.floor((Date.now() - new Date(heartbeatTs).getTime()) / 60000));
+      }
+      if (newestSeenTs) {
+        newestJobMinutes = Math.max(0, Math.floor((Date.now() - new Date(newestSeenTs).getTime()) / 60000));
       }
     } catch {}
   }
@@ -135,7 +149,7 @@ export async function getOpsTasksAndLearningLog(): Promise<{
       area: "alerts",
       severity: task1Status,
       status: task1Status,
-      detail: `Latest job age: ${staleMinutes}m · Active jobs: ${activeJobsCount.toLocaleString()} · Alert channel: ${hasAlertChannel ? "Active" : "Resend/Webhook optional"}`,
+      detail: `Last verified: ${staleMinutes}m ago${newestJobMinutes !== null ? ` · Newest posting: ${newestJobMinutes}m ago` : ""} · Active jobs: ${activeJobsCount.toLocaleString()} · Alert channel: ${hasAlertChannel ? "Active" : "Resend/Webhook optional"}`,
       steps: [
         "Open your alert inbox/channel (or /admin/telemetry) to confirm there are no unresolved [CRITICAL] stall alerts.",
         `Confirm Latest job age is under 65 minutes (currently ${staleMinutes}m) and active jobs are healthy (${activeJobsCount.toLocaleString()}).`,
