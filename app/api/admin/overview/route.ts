@@ -10,19 +10,22 @@ import path from "node:path";
 
 export const dynamic = "force-dynamic";
 
-function isAuthorizedAdmin(user: { id: string; email?: string }): boolean {
+function isAuthorizedAdmin(user: { id: string; email?: string | null }): boolean {
   const allowedIds = (process.env.ADMIN_USER_IDS || "")
     .split(",")
     .map((s) => s.trim())
-  const allowedEmails = ("modi.darshan268@gmail.com," + (process.env.ADMIN_EMAILS || ""))
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-
-  if (allowedIds.length === 0 && allowedEmails.length === 0) {
-    return process.env.NODE_ENV !== "production";
-  }
+    .filter(Boolean);
+  const allowedEmails = new Set(
+    [
+      "modi.darshan268@gmail.com",
+      ...(process.env.ADMIN_EMAILS || "").split(","),
+      ...(process.env.ADMIN_ALLOWED_EMAILS || "").split(","),
+    ]
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
   if (allowedIds.includes(user.id)) return true;
-  if (user.email && allowedEmails.includes(user.email.toLowerCase())) return true;
+  if (user.email && allowedEmails.has(user.email.toLowerCase())) return true;
   return false;
 }
 

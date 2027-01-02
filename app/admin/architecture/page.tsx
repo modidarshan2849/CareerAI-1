@@ -145,18 +145,33 @@ export default function AdminArchitecturePage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/architecture", { cache: "no-store" });
+      const headers: Record<string, string> = {};
+      try {
+        const supabase = createClient();
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (token) headers.Authorization = "Bearer " + token;
+      } catch {}
+      const res = await fetch("/api/admin/architecture", {
+        cache: "no-store",
+        credentials: "include",
+        headers,
+      });
       const json = await res.json();
       (async () => {
         try {
-          const supabase = createClient();
-          const { data: sessionData } = await supabase.auth.getSession();
-          const token = sessionData.session?.access_token;
-          const headers: Record<string, string> = token ? { Authorization: "Bearer " + token } : {};
-          let ovRes = await fetch("/api/admin/overview", { cache: "no-store", headers });
+          let ovRes = await fetch("/api/admin/overview", {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          });
           if (ovRes.status === 502 || ovRes.status === 503 || ovRes.status === 504) {
             await new Promise((r) => setTimeout(r, 800));
-            ovRes = await fetch("/api/admin/overview", { cache: "no-store", headers });
+            ovRes = await fetch("/api/admin/overview", {
+              cache: "no-store",
+              credentials: "include",
+              headers,
+            });
           }
           if (ovRes.ok) {
             const j = await ovRes.json();
@@ -208,9 +223,17 @@ export default function AdminArchitecturePage() {
     setSaving(true);
     setBanner(null);
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      try {
+        const supabase = createClient();
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (token) headers.Authorization = "Bearer " + token;
+      } catch {}
       const res = await fetch("/api/admin/architecture", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify(cfgToSave),
       });
       const json = await res.json();
