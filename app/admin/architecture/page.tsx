@@ -153,7 +153,11 @@ export default function AdminArchitecturePage() {
           const { data: sessionData } = await supabase.auth.getSession();
           const token = sessionData.session?.access_token;
           const headers: Record<string, string> = token ? { Authorization: "Bearer " + token } : {};
-          const ovRes = await fetch("/api/admin/overview", { cache: "no-store", headers });
+          let ovRes = await fetch("/api/admin/overview", { cache: "no-store", headers });
+          if (ovRes.status === 502 || ovRes.status === 503 || ovRes.status === 504) {
+            await new Promise((r) => setTimeout(r, 800));
+            ovRes = await fetch("/api/admin/overview", { cache: "no-store", headers });
+          }
           if (ovRes.ok) {
             const j = await ovRes.json();
             if (Array.isArray(j?.validationChecks)) setOverviewChecks(j.validationChecks);
