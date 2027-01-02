@@ -939,6 +939,33 @@ function extractJobStates(job: any): string[] {
   return Array.from(matches);
 }
 
+const US_STATE_NAME_TO_CODE: Record<string, string> = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA",
+  colorado: "CO", connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA",
+  hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
+  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD",
+  massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO",
+  montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH",
+  oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC",
+  "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT",
+  virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+  "district of columbia": "DC", "washington dc": "DC", "washington, dc": "DC", "d.c.": "DC",
+};
+const VALID_US_STATE_CODES = new Set(Object.values(US_STATE_NAME_TO_CODE));
+
+function normalizeUsStateCode(raw: string): string {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const upper = s.toUpperCase();
+  if (VALID_US_STATE_CODES.has(upper)) return upper;
+  const lower = s.toLowerCase().replace(/\s+/g, " ");
+  if (US_STATE_NAME_TO_CODE[lower]) return US_STATE_NAME_TO_CODE[lower];
+  const tail = s.match(/,\s*([A-Za-z]{2})$/);
+  if (tail && VALID_US_STATE_CODES.has(tail[1].toUpperCase())) return tail[1].toUpperCase();
+  return "";
+}
+
 export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [hasMounted, setHasMounted] = useState(false);
   React.useEffect(() => { setHasMounted(true); }, []);
@@ -1238,9 +1265,12 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
   const [historyFilter, setHistoryFilter] = useState<"ALL" | "APPLIED" | "VIEWED">("ALL");
   const [historyQuery, setHistoryQuery] = useState<string>("");
   const toggleStateFilter = (st: string) => {
-    setPreferredStates((prev) =>
-      prev.includes(st) ? prev.filter((x) => x !== st) : [...prev, st]
-    );
+    const code = normalizeUsStateCode(st) || st;
+    setPreferredStates((prev) => {
+      const next = prev.includes(code) ? prev.filter((x) => x !== code) : [...prev, code];
+      setSelectedStates(next);
+      return next;
+    });
   };
 
   const [openDropdown, setOpenDropdown] = useState<"TITLE" | "CITY" | null>(null);
@@ -1353,10 +1383,23 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           if (typeof lp.hide_mandatory_masters === "boolean") setHideMandatoryMasters(lp.hide_mandatory_masters);
           if (typeof lp.show_expired_jobs === "boolean") setShowExpiredJobs(lp.show_expired_jobs);
           if (typeof lp.hide_applied === "boolean") setHideApplied(lp.hide_applied);
+          const lpStatesRaw =
+            Array.isArray((lp as any).preferred_states) && (lp as any).preferred_states.length > 0
+              ? (lp as any).preferred_states
+              : Array.isArray((lp as any).target_locations)
+              ? (lp as any).target_locations
+              : [];
+          const lpStates = Array.from(
+            new Set(lpStatesRaw.map((s: any) => normalizeUsStateCode(String(s || ""))).filter(Boolean))
+          );
+          if (lpStates.length > 0) {
+            setPreferredStates(lpStates);
+            setSelectedStates(lpStates);
+          }
         }
       } catch {}
       try {
-        const prefRes = await fetch("/api/preferences", { cache: "no-store" });
+        const prefRes = await fetch("/api/preferences", { cache: "no-store", credentials: "include" });
         if (prefRes.ok && !cancelled) {
           const prefJson = await prefRes.json().catch(() => null);
           const prefs = prefJson?.preferences || null;
@@ -1366,6 +1409,29 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
             if (Array.isArray(prefs.target_titles) && prefs.target_titles.length > 0) {
               setTargetTitlesText(prefs.target_titles.join(", "));
             }
+            const serverStatesRaw =
+              Array.isArray(prefs.preferred_states) && prefs.preferred_states.length > 0
+                ? prefs.preferred_states
+                : Array.isArray(prefs.target_locations)
+                ? prefs.target_locations
+                : [];
+            const serverStates = Array.from(
+              new Set(serverStatesRaw.map((s: any) => normalizeUsStateCode(String(s || ""))).filter(Boolean))
+            );
+            if (serverStates.length > 0) {
+              setPreferredStates(serverStates);
+              setSelectedStates(serverStates);
+            } else if (prefJson?.source && prefJson.source !== "empty" && Array.isArray(prefs.preferred_states)) {
+              setPreferredStates([]);
+              setSelectedStates([]);
+            }
+            if (typeof prefs.min_salary === "number" && prefs.min_salary > 0) setMinSalaryFloor(prefs.min_salary);
+            if (typeof prefs.zone === "string" && prefs.zone) setZone(prefs.zone);
+            if (typeof prefs.work_status === "string" && prefs.work_status) {
+              setWorkStatus(normalizeWorkStatusValue(prefs.work_status));
+            }
+            if (typeof prefs.hide_green_card === "boolean") setHideGreenCard(prefs.hide_green_card);
+            if (typeof prefs.hide_mandatory_masters === "boolean") setHideMandatoryMasters(prefs.hide_mandatory_masters);
           }
         }
       } catch {
@@ -1473,6 +1539,13 @@ function buildRoleAlignedSummary(
         const p = JSON.parse(savedPrefs);
         if (typeof p.targetTitlesText === "string" && p.targetTitlesText.trim().length > 0) setTargetTitlesText(p.targetTitlesText);
         if (typeof p.hideApplied === "boolean") setHideApplied(p.hideApplied);
+        if (Array.isArray(p.preferredStates)) {
+          const stNorm = Array.from(
+            new Set(p.preferredStates.map((s: any) => normalizeUsStateCode(String(s || ""))).filter(Boolean))
+          );
+          setPreferredStates(stNorm);
+          setSelectedStates(stNorm);
+        }
       }
 
       const savedProfile =
@@ -1729,11 +1802,27 @@ function buildRoleAlignedSummary(
         localStorage.setItem("careerai_full_prefs_v1", JSON.stringify(mergedFull));
         setDashCountryFilter(prefCountrySelect === "GB" ? "GB" : "ALL");
         localStorage.setItem(FULL_PREFS_STORAGE_KEY, JSON.stringify(mergedFull));
+        const normSavedStates = Array.from(
+          new Set((payload.preferredStates || []).map((s) => normalizeUsStateCode(String(s || ""))).filter(Boolean))
+        );
+        setPreferredStates(normSavedStates);
+        setSelectedStates(normSavedStates);
         void fetch("/api/preferences", {
           method: "POST",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(mergedFull),
-        }).catch(() => {});
+          body: JSON.stringify({ ...mergedFull, preferred_states: normSavedStates }),
+        })
+          .then(async (r) => {
+            if (!r.ok && r.status !== 401) {
+              const errBody = await r.json().catch(() => ({}));
+              setValidationMessage({
+                type: "err",
+                text: `Saved locally, but cloud sync failed (${r.status}${errBody?.error ? `: ${errBody.error}` : ""}).`,
+              });
+            }
+          })
+          .catch(() => {});
       } catch {}
       setValidationMessage({
         type: "ok",
