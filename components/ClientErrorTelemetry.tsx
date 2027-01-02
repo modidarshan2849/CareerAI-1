@@ -72,7 +72,8 @@ export function ClientErrorTelemetry() {
       try {
         const urlStr = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url || "";
         if (res.status >= 500 && urlStr.includes("/api/") && !urlStr.includes("/api/ops/client-error") && !urlStr.includes("/api/jobs/verified")) {
-          sendBeaconError("api_5xx", `HTTP ${res.status} on ${urlStr.replace(window.location.origin, "")}`, true);
+          const cleanPath = urlStr.replace(window.location.origin, "").split("?")[0];
+          sendBeaconError("api_5xx", `HTTP ${res.status} on ${cleanPath}`, false);
         }
       } catch {}
       return res;
