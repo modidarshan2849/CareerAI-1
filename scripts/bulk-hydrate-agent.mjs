@@ -920,8 +920,10 @@ async function run() {
   const remaining = Math.max(0, placeholders.length - hydrated - closed);
   let healStatus = "skipped";
   if (!DRY_RUN && !NO_HEAL && changed > 0) {
+    const healSecret = (process.env.CRON_SECRET || process.env.ADMIN_SECRET || "").trim();
     const hr = await fetch(`${SITE_URL}/api/admin/heal-gates`, {
       method: "POST",
+      headers: healSecret ? { Authorization: `Bearer ${healSecret}`, "x-cloudflare-cron": "1" } : {},
       signal: AbortSignal.timeout(25000),
     }).catch(() => null);
     healStatus = hr ? `HTTP ${hr.status}` : "ERR";

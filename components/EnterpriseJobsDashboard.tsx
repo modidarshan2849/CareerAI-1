@@ -1843,11 +1843,7 @@ function buildRoleAlignedSummary(
           : "Preferences saved and Requisition Hub updated."
       });
       if (remainingTitles.length > 0) {
-        void (async () => {
-          for (const roleTitle of remainingTitles.slice(0, 3)) {
-            await runLiveSync(false, roleTitle);
-          }
-        })();
+        void runLiveSync(false, remainingTitles[0]);
       }
       return true;
     } catch {

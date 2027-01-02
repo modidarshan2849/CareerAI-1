@@ -956,7 +956,13 @@ export async function GET(req: NextRequest) {
         const hbRows = hbRes && hbRes.ok ? await hbRes.json().catch(() => []) : [];
         const lastTs = hbRows?.[0]?.created_at ? new Date(hbRows[0].created_at).getTime() : 0;
         if (!lastTs || Date.now() - lastTs > 45 * 60 * 1000) {
-          await fetch(`${u.origin}/api/admin/heal-gates?autoHealCheck=0`, { method: "POST" }).catch(() => {});
+          const healSecret = (process.env.CRON_SECRET || process.env.ADMIN_SECRET || "").trim();
+          if (healSecret) {
+            await fetch(`${u.origin}/api/admin/heal-gates?autoHealCheck=0`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${healSecret}`, "x-cloudflare-cron": "1" },
+            }).catch(() => {});
+          }
         }
       }
     }

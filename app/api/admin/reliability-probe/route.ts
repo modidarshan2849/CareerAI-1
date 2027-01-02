@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorizeAdminOrCron, NO_STORE_HEADERS } from "@/lib/adminRouteAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,13 @@ async function getKvBinding(): Promise<any | null> {
   return fallback && typeof fallback.get === "function" ? fallback : null;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await authorizeAdminOrCron(req, {
+    allowCronToken: true,
+    errorMessage: "Unauthorized: Admin session required.",
+  });
+  if (!auth.ok) return auth.response;
+
   try {
     const kv = await getKvBinding();
     let latest: ReliabilityProbeResult | null = null;
@@ -49,12 +56,15 @@ export async function GET() {
         } catch {}
       }
     }
-    return NextResponse.json({
-      ok: true,
-      targetPct: 99.9,
-      latest,
-      utcNow: new Date().toISOString(),
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        targetPct: 99.9,
+        latest,
+        utcNow: new Date().toISOString(),
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || "Failed to load reliability probe" },
@@ -64,6 +74,12 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await authorizeAdminOrCron(req, {
+    allowCronToken: true,
+    errorMessage: "Unauthorized: Admin session or bearer token required.",
+  });
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await req.json().catch(() => ({}));
     const incoming = body?.result as ReliabilityProbeResult | undefined;
@@ -102,7 +118,7 @@ export async function POST(req: NextRequest) {
       await kv.put(KV_RELIABILITY_KEY, JSON.stringify(sanitized)).catch(() => {});
     }
 
-    return NextResponse.json({ ok: true, latest: sanitized });
+    return NextResponse.json({ ok: true, latest: sanitized }, { headers: NO_STORE_HEADERS });
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || "Failed to save reliability probe" },

@@ -115,7 +115,7 @@ export default function AdminCommandCenterPage() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       const headers: Record<string, string> = token ? { Authorization: "Bearer " + token } : {};
-      const healRes = await fetch("/api/admin/heal-gates", { method: "POST", headers }).catch(() => null);
+      const healRes = await fetch("/api/admin/heal-gates", { method: "POST", credentials: "include", headers }).catch(() => null);
       const healJson = healRes ? await healRes.json().catch(() => ({})) : {};
       if (healJson?.ok) {
         setIngestResult(

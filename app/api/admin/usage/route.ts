@@ -41,17 +41,17 @@ const EXTERNAL_APIS_CATALOG = [
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { PROVIDER_CONFIGS, ProviderKey } from "@/lib/usageTelemetry";
+import { authorizeAdminOrCron } from "@/lib/adminRouteAuth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const adminKey = process.env.ADMIN_SECRET || process.env.CRON_SECRET;
-  const providedKey = req.headers.get("x-admin-key") || searchParams.get("key");
-
-  if (adminKey && providedKey !== adminKey) {
-    return NextResponse.json({ error: "Unauthorized admin telemetry access" }, { status: 401 });
-  }
+  const auth = await authorizeAdminOrCron(req, {
+    allowCronToken: true,
+    errorMessage: "Unauthorized admin telemetry access",
+  });
+  if (!auth.ok) return auth.response;
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
