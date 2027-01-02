@@ -107,77 +107,128 @@ export function fallbackExtractFromResumeText(rawText: string): {
   roles: StoredResumeRole[];
   skills: string[];
   educationAndCerts: string[];
+  awardsAndImpact: string[];
   candidateName: string;
   candidateContact: string;
   executiveSummary: string;
 } {
+  const isDivider = (l: string) => /^[\s=\-_*~]{4,}$/.test(l);
   const lines = String(rawText || "")
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter((l) => l.length > 0 && !isDivider(l));
 
   const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
   const phoneMatch = rawText.match(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-  const firstLine = (lines[0] || "").replace(/[|•].*$/, "").trim();
-  const candidateName =
-    firstLine.length >= 3 && firstLine.length <= 50 && !/@|http|resume|curriculum/i.test(firstLine)
-      ? firstLine
-      : "";
+  const firstCandidate = lines.find(
+    (l) => l.length >= 3 && l.length <= 50 && !/@|http|linkedin|resume|curriculum|work authorization/i.test(l)
+  ) || "";
+  const candidateName = firstCandidate.replace(/[|•].*$/, "").trim();
   const candidateContact = [emailMatch?.[0], phoneMatch?.[0]].filter(Boolean).join(" • ");
 
+  const sectionHeaderRx = /^(professional\s+summary|executive\s+summary|summary|core\s+competencies(?:\s*&\s*technical\s+skills)?|(?:technical\s+)?skills|awards(?:\s*&\s*key\s+achievements)?|key\s+achievements|professional\s+experience|work\s+experience|work\s+history|experience|education|certifications|references)\s*:?$/i;
   const dateLineRx = /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\b(?:19|20)\d{2}\b)\s*(?:[-–—]|to)\s*(Present|Current|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\b(?:19|20)\d{2}\b)/i;
 
-  const roles: StoredResumeRole[] = [];
-  let current: StoredResumeRole | null = null;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^(education|certifications|skills|awards|references)\b/i.test(line)) {
-      if (current) {
-        roles.push(current);
-        current = null;
-      }
+  const sections: Record<string, string[]> = {};
+  let activeSection = "header";
+  for (const line of lines) {
+    if (sectionHeaderRx.test(line)) {
+      const low = line.toLowerCase();
+      if (low.includes("summary")) activeSection = "summary";
+      else if (low.includes("competenc") || low.includes("skill")) activeSection = "skills";
+      else if (low.includes("award") || low.includes("achievement")) activeSection = "awards";
+      else if (low.includes("experience") || low.includes("history")) activeSection = "experience";
+      else if (low.includes("education")) activeSection = "education";
+      else if (low.includes("certif")) activeSection = "certifications";
+      else activeSection = "other";
+      if (!sections[activeSection]) sections[activeSection] = [];
       continue;
     }
+    if (!sections[activeSection]) sections[activeSection] = [];
+    sections[activeSection].push(line);
+  }
+
+  const executiveSummary = (sections.summary || []).join(" ").replace(/\s+/g, " ").trim();
+  const awardsAndImpact = (sections.awards || [])
+    .map((l) => l.replace(/^[-•*]\s*/, "").trim())
+    .filter((l) => l.length >= 12)
+    .slice(0, 8);
+
+  const expLines = sections.experience || lines;
+  const roles: StoredResumeRole[] = [];
+  let current: StoredResumeRole | null = null;
+  let pendingOrg = "";
+
+  for (let i = 0; i < expLines.length; i++) {
+    const line = expLines[i];
+    if (sectionHeaderRx.test(line)) break;
+    if (/^\[.*\]$/.test(line)) continue;
     const dm = line.match(dateLineRx);
-    if (dm && line.length < 140) {
+    if (dm && line.length < 160 && !/^[-•*]/.test(line)) {
       if (current) roles.push(current);
       const period = dm[0].trim();
       const withoutDate = line.replace(dm[0], "").replace(/[|•–—-]+$/g, "").trim();
-      const prevLine = i > 0 ? lines[i - 1] : "";
+      const prevLine = i > 0 ? expLines[i - 1] : "";
       const title = withoutDate || (prevLine.length < 80 ? prevLine : "Role");
-      const org = withoutDate && prevLine.length < 80 && !dateLineRx.test(prevLine) && !/^(experience|work history|professional experience)/i.test(prevLine) ? prevLine : "";
+      const org =
+        pendingOrg ||
+        (withoutDate && prevLine.length < 100 && !dateLineRx.test(prevLine) && !/^[-•*]/.test(prevLine)
+          ? prevLine
+          : "");
+      pendingOrg = "";
       current = { title, org, period, bullets: [] };
       continue;
     }
-    if (current && line.length >= 20 && current.bullets.length < 6) {
-      current.bullets.push(line.replace(/^[-•*]\s*/, ""));
+    if (/^[-•*]\s+/.test(line)) {
+      if (current && current.bullets.length < 12) {
+        current.bullets.push(line.replace(/^[-•*]\s+/, "").trim());
+      }
+      continue;
+    }
+    if (current && current.bullets.length > 0 && !/\b(ltd\.?|llc|inc\.?|group|corp\.?|energy|dhs|mdthink)\b|—/i.test(line)) {
+      current.bullets[current.bullets.length - 1] =
+        (current.bullets[current.bullets.length - 1] + " " + line).trim();
+    } else if (line.length < 110 && !dateLineRx.test(line)) {
+      pendingOrg = line;
     }
   }
   if (current) roles.push(current);
 
-  const eduLines = lines.filter((l) =>
-    /\b(bachelor|master|mba|phd|b\.s\.|m\.s\.|b\.a\.|bca|mca|university|college|certification|certified)\b/i.test(l)
-  ).slice(0, 6);
+  const eduAndCertLines = [
+    ...(sections.education || []),
+    ...(sections.certifications || []).map((l) => l.replace(/^[-•*]\s*/, "").trim()),
+  ].filter(Boolean);
+  const educationAndCerts =
+    eduAndCertLines.length > 0
+      ? eduAndCertLines.slice(0, 10)
+      : lines
+          .filter((l) =>
+            /\b(bachelor|master|mba|phd|b\.s\.|m\.s\.|b\.a\.|bca|mca|university|college|certification|certified)\b/i.test(l)
+          )
+          .slice(0, 8);
 
   const skillHits = new Set<string>();
-  const skillsSectionIdx = lines.findIndex((l) => /^(technical\s+)?skills\b|core\s+competencies/i.test(l));
-  if (skillsSectionIdx >= 0) {
-    const chunk = lines.slice(skillsSectionIdx, skillsSectionIdx + 5).join(", ").replace(/^[^:]*:/, "");
-    for (const tok of chunk.split(/[,|•;/]+/)) {
-      const clean = tok.trim();
-      if (clean.length >= 2 && clean.length <= 36 && !/^skills$/i.test(clean)) {
+  const skillPool = (sections.skills || []).join(", ");
+  if (skillPool) {
+    for (const part of skillPool.split(/\n|,/)) {
+      const clean = part
+        .replace(/^[-•*]\s*/, "")
+        .replace(/^[^:]{2,40}:\s*/, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (clean.length >= 1 && clean.length <= 48 && !/^[\s=\-_*]+$/.test(clean)) {
         skillHits.add(clean);
       }
     }
   }
 
   return {
-    roles: roles.slice(0, 8),
-    skills: Array.from(skillHits).slice(0, 25),
-    educationAndCerts: eduLines,
+    roles: roles.slice(0, 12),
+    skills: Array.from(skillHits).slice(0, 35),
+    educationAndCerts,
+    awardsAndImpact,
     candidateName,
     candidateContact,
-    executiveSummary: "",
+    executiveSummary,
   };
 }

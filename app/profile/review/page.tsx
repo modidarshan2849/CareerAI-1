@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseReadEnabled } from "@/lib/jobsFailoverLane";
+import { readUserProfileFromKv, StoredUserProfile } from "@/lib/userProfileStore";
+import { recomputeDerivedProfile } from "@/lib/recompute";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { ProfileLocalFallback } from "@/components/ProfileLocalFallback";
@@ -11,19 +13,52 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const MONTH_MAP: Record<string, string> = {
+  jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+  jul: "07", aug: "08", sep: "09", sept: "09", oct: "10", nov: "11", dec: "12",
+};
+
+function parseDateToken(tok: string): string | null {
+  const s = tok.trim();
+  const ym = s.match(/^([A-Za-z]+)\.?\s+(\d{4})$/);
+  if (ym) {
+    const mo = MONTH_MAP[ym[1].slice(0, 4).toLowerCase()] || MONTH_MAP[ym[1].slice(0, 3).toLowerCase()];
+    if (mo) return `${ym[2]}-${mo}-01`;
+  }
+  const iso = s.match(/^(\d{4})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-01`;
+  const y = s.match(/^((?:19|20)\d{2})$/);
+  if (y) return `${y[1]}-01-01`;
+  return null;
+}
+
+function parsePeriodToDates(period: string): { start_date: string | null; end_date: string | null; is_current: boolean } {
+  const raw = String(period || "").trim();
+  if (!raw) return { start_date: null, end_date: null, is_current: false };
+  const parts = raw.split(/\s*(?:[-–—]|\bto\b)\s*/i);
+  const start_date = parseDateToken(parts[0] || "");
+  const endRaw = parts[1] || "";
+  const is_current = /present|current|now/i.test(endRaw);
+  const end_date = is_current ? null : parseDateToken(endRaw);
+  return { start_date, end_date, is_current };
+}
+
 export default async function ProfileReviewPage() {
   let skills: any[] = [];
   let workList: WorkExperienceRecord[] = [];
   let snapshot: any = null;
+  let kvProfile: StoredUserProfile | null = null;
 
-  if (isSupabaseReadEnabled()) {
-    try {
-      const supabase = await createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-      if (user) {
+    if (user) {
+      kvProfile = await readUserProfileFromKv(user.id);
+
+      if (isSupabaseReadEnabled()) {
         const [snapshotRes, skillsRes, workRes] = await Promise.all([
           supabase
             .from("career_strength_snapshots")
@@ -43,9 +78,87 @@ export default async function ProfileReviewPage() {
         skills = skillsRes.data || [];
         workList = (workRes.data || []) as WorkExperienceRecord[];
       }
-    } catch {
-      // Fall back cleanly to local profile fallback
+
+      if (kvProfile) {
+        if (workList.length === 0 && Array.isArray(kvProfile.roles) && kvProfile.roles.length > 0) {
+          workList = kvProfile.roles.map((r) => {
+            const p = parsePeriodToDates(r.period);
+            return {
+              start_date: p.start_date,
+              end_date: p.end_date,
+              is_current: p.is_current,
+              company: r.org,
+              position: r.title,
+            } as unknown as WorkExperienceRecord;
+          });
+        }
+        if (skills.length === 0 && Array.isArray(kvProfile.skills) && kvProfile.skills.length > 0) {
+          skills = kvProfile.skills.map((sk, idx) => ({
+            id: `kv_skill_${idx}`,
+            skill_name: sk,
+            name: sk,
+            confidence: "Medium",
+          }));
+        }
+        if (!snapshot && (kvProfile.roles?.length > 0 || kvProfile.skills?.length > 0)) {
+          try {
+            const kvRolesForRecompute = (kvProfile.roles || []).map((r, i) => {
+              const p = parsePeriodToDates(r.period);
+              const bullets = Array.isArray(r.bullets) ? r.bullets : [];
+              const leadershipEvidence = bullets.filter((b) =>
+                /\b(led|lead|managed|mentored|coach|coached|recruited|team of|cross-functional|oversaw|director)\b/i.test(b)
+              );
+              const techs = (kvProfile?.skills || []).filter((sk) =>
+                bullets.some((b) => b.toLowerCase().includes(sk.toLowerCase()))
+              );
+              return {
+                id: `kv_role_${i}`,
+                jobTitle: r.title,
+                employer: r.org,
+                period: {
+                  startDate: p.start_date,
+                  endDate: p.end_date,
+                  isCurrent: p.is_current,
+                },
+                responsibilities: bullets,
+                achievements: bullets.filter((b) => /\d+%|\$\d|\d+\+/.test(b)),
+                technologies: techs,
+                employmentType: "full-time",
+                leadershipEvidence,
+                source: "extracted",
+                needsReview: false,
+              };
+            });
+            const kvSkillsForRecompute = (kvProfile.skills || []).map((sk) => ({
+              skillName: sk,
+              confidence: "Medium",
+              sourceRoleIds: kvRolesForRecompute
+                .filter((w) => w.technologies.includes(sk))
+                .map((w) => w.id),
+            }));
+            const kvEduForRecompute = (kvProfile.educationAndCerts || []).map((line) => ({
+              institution: line,
+              credential: line,
+              field: null,
+              graduationDate: null,
+              source: "extracted",
+            }));
+            const derived = recomputeDerivedProfile(
+              kvRolesForRecompute as any,
+              kvSkillsForRecompute as any,
+              kvEduForRecompute as any,
+              null
+            );
+            snapshot = {
+              score: Math.max(0, Math.min(95, Math.round(Number(derived?.strength?.score) || 0))),
+              breakdown: derived?.strength?.breakdown || null,
+            };
+          } catch {}
+        }
+      }
     }
+  } catch {
+    // Fall back cleanly to client profile fallback
   }
 
   const totalMonths = calculateContinuousExperienceMonths(workList);
@@ -77,7 +190,7 @@ export default async function ProfileReviewPage() {
           </p>
         </div>
 
-        <ProfileLocalFallback hasServerData={workList.length > 0 || skills.length > 0} />
+        <ProfileLocalFallback hasServerData={workList.length > 0 || skills.length > 0} serverProfile={kvProfile} />
 
         {/* 1. Verified Tenure & Readiness Overview */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6">

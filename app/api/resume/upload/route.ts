@@ -143,12 +143,15 @@ export async function POST(request: NextRequest) {
     candidateName,
     candidateHeadline,
     candidateContact,
-    executiveSummary: existingKv?.executiveSummary || "",
+    executiveSummary: fallback.executiveSummary || existingKv?.executiveSummary || "",
     profileSkillsText: finalSkills.join(", "),
     skills: finalSkills,
     roles: finalRoles,
     educationAndCerts: finalEdu,
-    awardsAndImpact: existingKv?.awardsAndImpact || [],
+    awardsAndImpact:
+      fallback.awardsAndImpact.length > 0
+        ? fallback.awardsAndImpact
+        : existingKv?.awardsAndImpact || [],
     activeResumeFilename: file.name,
   };
 
