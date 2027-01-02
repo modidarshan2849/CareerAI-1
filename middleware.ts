@@ -90,12 +90,30 @@ export function middleware(request: NextRequest) {
     const ip = getClientIp(request);
     if (ip !== "unknown") {
       const now = Date.now();
-      const entry = ipWindowMap.get(ip);
+      const isAppApi =
+        pathname.startsWith("/api/profile") ||
+        pathname.startsWith("/api/preferences") ||
+        pathname.startsWith("/api/ai/") ||
+        pathname.startsWith("/api/resume/") ||
+        pathname.startsWith("/api/applications") ||
+        pathname.startsWith("/api/jobs/interact") ||
+        pathname.startsWith("/api/jobs/view") ||
+        pathname.startsWith("/api/admin/");
+      const bucket = pathname.startsWith("/api/jobs/verified")
+        ? "verified"
+        : isAppApi && hasAuthCookie
+        ? "authed_api"
+        : pathname.startsWith("/api/")
+        ? "api"
+        : "page";
+      const bucketKey = `${ip}:${bucket}`;
+      const entry = ipWindowMap.get(bucketKey);
       if (!entry || now > entry.resetAt) {
-        ipWindowMap.set(ip, { count: 1, resetAt: now + 60_000 });
+        ipWindowMap.set(bucketKey, { count: 1, resetAt: now + 60_000 });
       } else {
         entry.count += 1;
-        const maxPerMinute = pathname.startsWith("/api/jobs/verified") ? 1200 : 120;
+        const maxPerMinute =
+          bucket === "verified" ? 1200 : bucket === "authed_api" ? 600 : 180;
         if (entry.count > maxPerMinute) {
           return NextResponse.rewrite(new URL("/api/tarpit", request.url));
         }

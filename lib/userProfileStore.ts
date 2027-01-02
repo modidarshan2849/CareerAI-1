@@ -24,8 +24,13 @@ const KV_PREFIX = "user_profile:v1:";
 export async function getUserProfileKv(): Promise<any | null> {
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    const kv = (getCloudflareContext({ async: false })?.env as any)?.JOBS_FAILOVER_KV;
-    if (kv && typeof kv.get === "function") return kv;
+    try {
+      const asyncCtx = await getCloudflareContext({ async: true });
+      const kvAsync = (asyncCtx?.env as any)?.JOBS_FAILOVER_KV;
+      if (kvAsync && typeof kvAsync.get === "function") return kvAsync;
+    } catch {}
+    const kvSync = (getCloudflareContext({ async: false })?.env as any)?.JOBS_FAILOVER_KV;
+    if (kvSync && typeof kvSync.get === "function") return kvSync;
   } catch {}
   const fallback = (globalThis as any)?.__env?.JOBS_FAILOVER_KV;
   return fallback && typeof fallback.get === "function" ? fallback : null;
@@ -35,12 +40,16 @@ export async function readUserProfileFromKv(userId: string): Promise<StoredUserP
   if (!userId) return null;
   try {
     const kv = await getUserProfileKv();
-    if (!kv) return null;
+    if (!kv) {
+      console.error("[userProfileStore] JOBS_FAILOVER_KV binding unavailable on read");
+      return null;
+    }
     const raw = await kv.get(KV_PREFIX + userId);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? (parsed as StoredUserProfile) : null;
-  } catch {
+  } catch (err: any) {
+    console.error("[userProfileStore] read failed:", err?.message || err);
     return null;
   }
 }
@@ -49,14 +58,18 @@ export async function writeUserProfileToKv(userId: string, profile: StoredUserPr
   if (!userId) return false;
   try {
     const kv = await getUserProfileKv();
-    if (!kv) return false;
+    if (!kv) {
+      console.error("[userProfileStore] JOBS_FAILOVER_KV binding unavailable on write");
+      return false;
+    }
     const payload: StoredUserProfile = {
       ...profile,
       updatedAt: new Date().toISOString(),
     };
     await kv.put(KV_PREFIX + userId, JSON.stringify(payload));
     return true;
-  } catch {
+  } catch (err: any) {
+    console.error("[userProfileStore] write failed:", err?.message || err);
     return false;
   }
 }

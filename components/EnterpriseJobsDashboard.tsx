@@ -991,11 +991,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
       let hitBackpressure = false;
       const fetchPage = async (page: number) => {
         try {
-          if (page > 0) await new Promise((resolve) => setTimeout(resolve, 140));
-          let r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
-          if (r.status === 429 || r.status === 503) {
-            await new Promise((resolve) => setTimeout(resolve, 650));
-            r = await fetch(`/api/jobs/verified?page=${page}&limit=500`);
+          if (page > 0) await new Promise((resolve) => setTimeout(resolve, 260));
+          let r = await fetch(`/api/jobs/verified?page=${page}&limit=500`, { credentials: "include" });
+          for (let attempt = 0; attempt < 2 && (r.status === 429 || r.status === 503); attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+            r = await fetch(`/api/jobs/verified?page=${page}&limit=500`, { credentials: "include" });
           }
           if (r.status === 429 || r.status === 503) {
             hitBackpressure = true;
@@ -1500,8 +1500,14 @@ function buildRoleAlignedSummary(
         if (prof.attachedResume) setAttachedResume(prof.attachedResume);
       }
 
-      fetch("/api/profile")
-        .then((r) => (r.ok ? r.json() : null))
+      fetch("/api/profile", { cache: "no-store", credentials: "include" })
+        .then(async (r) => {
+          if (r.status === 429 || r.status === 502 || r.status === 503 || r.status === 504) {
+            await new Promise((res) => setTimeout(res, 650));
+            r = await fetch("/api/profile", { cache: "no-store", credentials: "include" });
+          }
+          return r.ok ? r.json() : null;
+        })
         .then((data) => {
           const p = data?.profile;
           if (!p) return;

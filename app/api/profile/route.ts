@@ -27,7 +27,10 @@ export async function GET() {
     } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ authenticated: false, profile: null });
+      return NextResponse.json(
+        { authenticated: false, profile: null, reason: "no_session" },
+        { headers: { "Cache-Control": "private, no-store, max-age=0" } }
+      );
     }
 
     const [kvProfile, workRows, skillRows, eduRows, resumeRow, upRow] = await Promise.all([
@@ -139,9 +142,20 @@ export async function GET() {
       activeResumeFilename: kvProfile?.activeResumeFilename || (resumeRow as any)?.filename || null,
     };
 
-    return NextResponse.json({ authenticated: true, profile });
-  } catch {
-    return NextResponse.json({ authenticated: false, profile: null });
+    return NextResponse.json(
+      {
+        authenticated: true,
+        profile,
+        source: kvProfile ? "kv" : dbRoles.length || dbSkills.length ? "db" : "empty",
+      },
+      { headers: { "Cache-Control": "private, no-store, max-age=0" } }
+    );
+  } catch (err: any) {
+    console.error("[api/profile GET]", err?.message || err);
+    return NextResponse.json(
+      { authenticated: false, profile: null, reason: "exception" },
+      { status: 500, headers: { "Cache-Control": "private, no-store, max-age=0" } }
+    );
   }
 }
 
