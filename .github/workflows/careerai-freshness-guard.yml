@@ -1,0 +1,18 @@
+name: CareerAI Freshness & Edge Guard
+on:
+  schedule:
+    - cron: "*/45 * * * *"
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe verified feed and dashboard headers
+        run: |
+          set -euo pipefail
+          BODY=$(curl -fsS -m 15 -A "CareerAI-Guard/1.0" \
+            -D /tmp/hdr.txt \
+            "https://careerai.careerai-intel.workers.dev/api/jobs/verified?page=0&limit=50")
+          echo "$BODY" | grep -q '"jobs"'
+          grep -qi "x-careerai-total" /tmp/hdr.txt
+          curl -fsS -m 15 -o /dev/null "https://careerai.careerai-intel.workers.dev/dashboard"
