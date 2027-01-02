@@ -1030,7 +1030,11 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           }
           if (!r.ok) return [];
           if (page === 0) {
+            const isPreview = r.headers.get("x-careerai-preview-only") === "1";
             const hdrTotal = Number(r.headers.get("x-careerai-total") || "0");
+            if (isPreview) {
+              setSyncStatusBanner("Preview mode active (10-row page cap): sign in or verify session cookies for full catalog.");
+            }
             if (Number.isFinite(hdrTotal) && hdrTotal > 0) {
               maxPages = Math.min(12, Math.max(1, Math.ceil(hdrTotal / 500)));
             }
@@ -1054,6 +1058,9 @@ export default function EnterpriseJobsDashboard({ initialJobs }: Props) {
           setLiveJobs(normalizeAndDeduplicateCatalog(Array.from(mergedMap.values())));
         }
         if (batch.length < 500) break;
+      }
+      if (hitBackpressure && mergedMap.size > 0) {
+        setSyncStatusBanner(`Rate-limited during hydration; showing ${mergedMap.size} loaded roles.`);
       }
       const savedInitCountry = (() => {
         try {
