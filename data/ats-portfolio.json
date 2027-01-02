@@ -1186,5 +1186,29 @@
     "board_slug": "dscout",
     "ats_provider": "greenhouse",
     "discovered_at": "2027-01-01T18:48:28.277Z"
+  },
+  {
+    "company_name": "Clera",
+    "board_slug": "clera",
+    "ats_provider": "ashby",
+    "discovered_at": "2027-01-02T17:20:22.081Z"
+  },
+  {
+    "company_name": "Getty Images",
+    "board_slug": "gettyimages",
+    "ats_provider": "lever",
+    "discovered_at": "2027-01-02T17:20:26.658Z"
+  },
+  {
+    "company_name": "Surge AI",
+    "board_slug": "surge-ai",
+    "ats_provider": "ashby",
+    "discovered_at": "2027-01-02T17:20:26.658Z"
+  },
+  {
+    "company_name": "SOCi",
+    "board_slug": "soci",
+    "ats_provider": "greenhouse",
+    "discovered_at": "2027-01-02T17:20:28.988Z"
   }
 ]
