@@ -98,6 +98,10 @@ export function ProfileLocalFallback({
           try {
             localStorage.setItem("careerai_master_profile_v27", JSON.stringify(apiNorm));
           } catch {}
+          return;
+        }
+        if (data?.authenticated && data?.source === "empty") {
+          setProfile(null);
         }
       })
       .catch(() => {});

@@ -1,7 +1,7 @@
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseReadEnabled } from "@/lib/jobsFailoverLane";
 import { readUserProfileFromKv, StoredUserProfile } from "@/lib/userProfileStore";
-import { recomputeDerivedProfile } from "@/lib/recompute";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { ProfileLocalFallback } from "@/components/ProfileLocalFallback";
@@ -50,12 +50,18 @@ export default async function ProfileReviewPage() {
   let kvProfile: StoredUserProfile | null = null;
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const cookieStore = await cookies();
+    const hasAuthCookie = cookieStore.getAll().some(
+      (c) =>
+        Boolean(c.value) &&
+        (/^sb-[a-z0-9_-]+-auth-token(?:\.\d+)?$/i.test(c.name) ||
+          c.name === "sb-access-token" ||
+          c.name === "careerai_session")
+    );
+    const supabase = hasAuthCookie ? await createClient() : null;
+    const user = supabase ? (await supabase.auth.getUser()).data.user : null;
 
-    if (user) {
+    if (user && supabase) {
       kvProfile = await readUserProfileFromKv(user.id);
 
       if (isSupabaseReadEnabled()) {
@@ -143,6 +149,7 @@ export default async function ProfileReviewPage() {
               graduationDate: null,
               source: "extracted",
             }));
+            const { recomputeDerivedProfile } = await import("@/lib/recompute");
             const derived = recomputeDerivedProfile(
               kvRolesForRecompute as any,
               kvSkillsForRecompute as any,
