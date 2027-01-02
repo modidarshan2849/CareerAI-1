@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import {
-  isReadOnlyAdminAgentToken,
   READ_ONLY_ADMIN_AGENT_USER,
+  safeTokenMatch,
 } from "@/lib/adminAgentAuth";
 
 export const NO_STORE_HEADERS = {
@@ -22,16 +22,47 @@ export type AdminAuthResult =
       response: NextResponse;
     };
 
-export function isAuthorizedAdmin(user: { id: string; email?: string | null }): boolean {
-  const allowedIds = (process.env.ADMIN_USER_IDS || "")
+async function readRuntimeEnv(key: string): Promise<string> {
+  const fromProcess = String(process.env[key] || "").trim();
+  if (fromProcess) return fromProcess;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const fromCf = String(((getCloudflareContext({ async: false })?.env as any) || {})[key] || "").trim();
+    if (fromCf) return fromCf;
+  } catch {}
+  try {
+    const fromGlobal = String((((globalThis as any)?.__env) || {})[key] || "").trim();
+    if (fromGlobal) return fromGlobal;
+  } catch {}
+  return "";
+}
+
+async function matchesCronOrAdminSecret(token: string): Promise<boolean> {
+  const clean = (token || "").trim();
+  if (!clean) return false;
+  const [cronSecret, adminSecret] = await Promise.all([
+    readRuntimeEnv("CRON_SECRET"),
+    readRuntimeEnv("ADMIN_SECRET"),
+  ]);
+  const secrets = [cronSecret, adminSecret].filter(Boolean);
+  return secrets.some((secret) => safeTokenMatch(clean, secret));
+}
+
+export async function isAuthorizedAdmin(user: { id: string; email?: string | null }): Promise<boolean> {
+  const [idsRaw, emailsRaw, altEmailsRaw] = await Promise.all([
+    readRuntimeEnv("ADMIN_USER_IDS"),
+    readRuntimeEnv("ADMIN_EMAILS"),
+    readRuntimeEnv("ADMIN_ALLOWED_EMAILS"),
+  ]);
+  const allowedIds = idsRaw
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   const allowedEmails = new Set(
     [
       "modi.darshan268@gmail.com",
-      ...(process.env.ADMIN_EMAILS || "").split(","),
-      ...(process.env.ADMIN_ALLOWED_EMAILS || "").split(","),
+      ...emailsRaw.split(","),
+      ...altEmailsRaw.split(","),
     ]
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
@@ -43,22 +74,32 @@ export function isAuthorizedAdmin(user: { id: string; email?: string | null }): 
 
 export async function authorizeAdminOrCron(
   req: Request,
-  options?: { allowCronToken?: boolean; errorMessage?: string }
+  options?: {
+    allowCronToken?: boolean;
+    errorMessage?: string;
+    forbiddenAgentMessage?: string;
+  }
 ): Promise<AdminAuthResult> {
   const allowCronToken = options?.allowCronToken !== false;
   const authHeader = req.headers.get("authorization") || "";
   const bearerToken = authHeader.replace(/^Bearer\s+/i, "").trim();
   const headerAdminKey = (req.headers.get("x-admin-key") || "").trim();
 
-  if (
-    (bearerToken && isReadOnlyAdminAgentToken(bearerToken)) ||
-    (headerAdminKey && isReadOnlyAdminAgentToken(headerAdminKey))
-  ) {
+  const agentTokenMatch =
+    (bearerToken && (await matchesCronOrAdminSecret(bearerToken))) ||
+    (headerAdminKey && (await matchesCronOrAdminSecret(headerAdminKey)));
+
+  if (agentTokenMatch) {
     if (!allowCronToken) {
       return {
         ok: false,
         response: NextResponse.json(
-          { ok: false, error: "Forbidden: Agent token cannot perform this action." },
+          {
+            ok: false,
+            error:
+              options?.forbiddenAgentMessage ||
+              "Forbidden: Agent token cannot perform this action.",
+          },
           { status: 403, headers: NO_STORE_HEADERS }
         ),
       };
@@ -70,8 +111,10 @@ export async function authorizeAdminOrCron(
     };
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  const supabaseUrl =
+    (await readRuntimeEnv("SUPABASE_URL")) ||
+    (await readRuntimeEnv("NEXT_PUBLIC_SUPABASE_URL"));
+  const anonKey = await readRuntimeEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY");
   let authedUser: { id: string; email?: string | null } | null = null;
 
   if (bearerToken && supabaseUrl && anonKey) {
@@ -124,7 +167,7 @@ export async function authorizeAdminOrCron(
     };
   }
 
-  if (!isAuthorizedAdmin(authedUser)) {
+  if (!(await isAuthorizedAdmin(authedUser))) {
     return {
       ok: false,
       response: NextResponse.json(

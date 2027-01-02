@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
+import { createClient } from "@/lib/supabase/client";
 
 interface OpsTaskItem {
   id: string;
@@ -38,10 +39,26 @@ export default function AdminTasksReviewPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  async function getAuthHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+    const headers: Record<string, string> = { ...(extra || {}) };
+    try {
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (token) headers.Authorization = "Bearer " + token;
+    } catch {}
+    return headers;
+  }
+
   async function loadData() {
     setLoading(true);
     try {
-      const res = await fetch("/api/ops/tasks", { cache: "no-store" });
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/ops/tasks", {
+        cache: "no-store",
+        credentials: "include",
+        headers,
+      });
       const json = await res.json();
       if (json?.ok) {
         setTasks(json.tasks || []);
@@ -60,9 +77,11 @@ export default function AdminTasksReviewPage() {
   async function handleMarkGreen(taskId: string, runHeal = false) {
     setBusyId(taskId);
     try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
       const res = await fetch("/api/ops/tasks/resolve", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify({
           taskId,
           note: notes[taskId] || "Verified against pass criteria and marked green",

@@ -64,70 +64,117 @@ export async function getOpsTasksAndLearningLog(): Promise<{
   let badUrlCount = 0;
   let quarantinedCount = 0;
 
-  if (admin) {
+  const DB_METRICS_CACHE_KEY = "ops:db_metrics_cache_v1";
+  let loadedFromCache = false;
+  if (kv) {
     try {
-      const [
-        { data: latestSeen },
-        { data: latestVerified },
-        { count: jobsCnt },
-        { count: compCnt },
-        { count: badSalCnt },
-        { count: badUrlCntRes },
-      ] = await Promise.all([
-        admin
-          .from("verified_jobs")
-          .select("first_seen_at")
-          .eq("is_active", true)
-          .order("first_seen_at", { ascending: false, nullsFirst: false })
-          .limit(1)
-          .maybeSingle(),
-        admin
-          .from("verified_jobs")
-          .select("last_verified_at")
-          .eq("is_active", true)
-          .order("last_verified_at", { ascending: false, nullsFirst: false })
-          .limit(1)
-          .maybeSingle(),
-        admin
-          .from("verified_jobs")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true),
-        admin
-          .from("company_ats_portfolio")
-          .select("company_key", { count: "exact", head: true })
-          .eq("is_active", true),
-        admin
-          .from("verified_jobs")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true)
-          .ilike("salary_range", "%$$%"),
-        admin
-          .from("verified_jobs")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true)
-          .not("url", "ilike", "http%"),
-      ]);
-      activeJobsCount = jobsCnt || 0;
-      companyCount = compCnt || 0;
-      malformedSalaryCount = badSalCnt || 0;
-      badUrlCount = badUrlCntRes || 0;
-      const latestVerifiedTs = (latestVerified as any)?.last_verified_at || null;
-      const newestSeenTs = (latestSeen as any)?.first_seen_at || null;
-      const heartbeatTs = latestVerifiedTs || newestSeenTs;
-      if (heartbeatTs) {
-        staleMinutes = Math.max(0, Math.floor((Date.now() - new Date(heartbeatTs).getTime()) / 60000));
-      }
-      if (newestSeenTs) {
-        newestJobMinutes = Math.max(0, Math.floor((Date.now() - new Date(newestSeenTs).getTime()) / 60000));
+      const cachedRaw = await kv.get(DB_METRICS_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && typeof cached.cachedAt === "number" && Date.now() - cached.cachedAt < 10 * 60 * 1000) {
+          activeJobsCount = Number(cached.activeJobsCount) || 0;
+          companyCount = Number(cached.companyCount) || 0;
+          malformedSalaryCount = Number(cached.malformedSalaryCount) || 0;
+          badUrlCount = Number(cached.badUrlCount) || 0;
+          quarantinedCount = Number(cached.quarantinedCount) || 0;
+          if (cached.heartbeatTs) {
+            staleMinutes = Math.max(0, Math.floor((Date.now() - new Date(cached.heartbeatTs).getTime()) / 60000));
+          }
+          if (cached.newestSeenTs) {
+            newestJobMinutes = Math.max(0, Math.floor((Date.now() - new Date(cached.newestSeenTs).getTime()) / 60000));
+          }
+          loadedFromCache = true;
+        }
       }
     } catch {}
   }
 
-  if (kv && typeof kv.list === "function") {
-    try {
-      const listed = await kv.list({ prefix: "quarantine:" });
-      quarantinedCount = Array.isArray(listed?.keys) ? listed.keys.length : 0;
-    } catch {}
+  let cachedHeartbeatTs: string | null = null;
+  let cachedNewestSeenTs: string | null = null;
+  if (!loadedFromCache) {
+    if (admin) {
+      try {
+        const [
+          { data: latestSeen },
+          { data: latestVerified },
+          { count: jobsCnt },
+          { count: compCnt },
+          { count: badSalCnt },
+          { count: badUrlCntRes },
+        ] = await Promise.all([
+          admin
+            .from("verified_jobs")
+            .select("first_seen_at")
+            .eq("is_active", true)
+            .order("first_seen_at", { ascending: false, nullsFirst: false })
+            .limit(1)
+            .maybeSingle(),
+          admin
+            .from("verified_jobs")
+            .select("last_verified_at")
+            .eq("is_active", true)
+            .order("last_verified_at", { ascending: false, nullsFirst: false })
+            .limit(1)
+            .maybeSingle(),
+          admin
+            .from("verified_jobs")
+            .select("id", { count: "exact", head: true })
+            .eq("is_active", true),
+          admin
+            .from("company_ats_portfolio")
+            .select("company_key", { count: "exact", head: true })
+            .eq("is_active", true),
+          admin
+            .from("verified_jobs")
+            .select("id", { count: "exact", head: true })
+            .eq("is_active", true)
+            .ilike("salary_range", "%$$%"),
+          admin
+            .from("verified_jobs")
+            .select("id", { count: "exact", head: true })
+            .eq("is_active", true)
+            .not("url", "ilike", "http%"),
+        ]);
+        activeJobsCount = jobsCnt || 0;
+        companyCount = compCnt || 0;
+        malformedSalaryCount = badSalCnt || 0;
+        badUrlCount = badUrlCntRes || 0;
+        cachedHeartbeatTs = (latestVerified as any)?.last_verified_at || (latestSeen as any)?.first_seen_at || null;
+        cachedNewestSeenTs = (latestSeen as any)?.first_seen_at || null;
+        if (cachedHeartbeatTs) {
+          staleMinutes = Math.max(0, Math.floor((Date.now() - new Date(cachedHeartbeatTs).getTime()) / 60000));
+        }
+        if (cachedNewestSeenTs) {
+          newestJobMinutes = Math.max(0, Math.floor((Date.now() - new Date(cachedNewestSeenTs).getTime()) / 60000));
+        }
+      } catch {}
+    }
+
+    if (kv && typeof kv.list === "function") {
+      try {
+        const listed = await kv.list({ prefix: "quarantine:" });
+        quarantinedCount = Array.isArray(listed?.keys) ? listed.keys.length : 0;
+      } catch {}
+    }
+
+    if (kv && typeof kv.put === "function") {
+      try {
+        await kv.put(
+          DB_METRICS_CACHE_KEY,
+          JSON.stringify({
+            cachedAt: Date.now(),
+            activeJobsCount,
+            companyCount,
+            malformedSalaryCount,
+            badUrlCount,
+            quarantinedCount,
+            heartbeatTs: cachedHeartbeatTs,
+            newestSeenTs: cachedNewestSeenTs,
+          }),
+          { expirationTtl: 600 }
+        );
+      } catch {}
+    }
   }
 
   const totalHygieneIssues = malformedSalaryCount + badUrlCount;
@@ -152,10 +199,10 @@ export async function getOpsTasksAndLearningLog(): Promise<{
       detail: `Last verified: ${staleMinutes}m ago${newestJobMinutes !== null ? ` · Newest posting: ${newestJobMinutes}m ago` : ""} · Active jobs: ${activeJobsCount.toLocaleString()} · Alert channel: ${hasAlertChannel ? "Active" : "Resend/Webhook optional"}`,
       steps: [
         "Open your alert inbox/channel (or /admin/telemetry) to confirm there are no unresolved [CRITICAL] stall alerts.",
-        `Confirm Latest job age is under 65 minutes (currently ${staleMinutes}m) and active jobs are healthy (${activeJobsCount.toLocaleString()}).`,
+        `Confirm Last verified age is under 65 minutes (currently ${staleMinutes}m) and active jobs are healthy (${activeJobsCount.toLocaleString()}).`,
         "If ingestion is fresh (< 65m) with zero critical alerts, add a quick note and click Mark Green & Learn.",
       ],
-      passCriteria: "Latest job age < 65m and zero unresolved [CRITICAL] ingestion alerts.",
+      passCriteria: "Last verified age < 65m and zero unresolved [CRITICAL] ingestion alerts.",
       quickLink: "/admin/telemetry",
       quickLinkLabel: "Open Telemetry",
       learningHint: "Only escalate alerts when batch ingestion stalls > 45–90m or an upstream API key returns 401.",
@@ -364,6 +411,9 @@ export async function markTaskGreenAndLearn(params: {
   if (params.runHeal) {
     try {
       healSummary = await executeFullAppHeal({ triggerSource: `ops_mark_green:${params.taskId}` });
+      if (kv && typeof kv.delete === "function") {
+        await kv.delete("ops:db_metrics_cache_v1").catch(() => {});
+      }
     } catch {}
   }
 

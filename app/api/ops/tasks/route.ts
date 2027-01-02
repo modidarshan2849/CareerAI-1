@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authorizeAdminOrCron, NO_STORE_HEADERS } from "@/lib/adminRouteAuth";
 import { getOpsTasksAndLearningLog, type OpsTaskItem } from "@/lib/opsTasksEngine";
 import {
   buildConfigRecommendation,
@@ -184,7 +185,13 @@ async function readClientErrorTasks(): Promise<OpsTaskItem[]> {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await authorizeAdminOrCron(req, {
+    allowCronToken: true,
+    errorMessage: "Unauthorized: Admin access required.",
+  });
+  if (!auth.ok) return auth.response;
+
   try {
     const [data, edgeTasks, clientTasks] = await Promise.all([
       getOpsTasksAndLearningLog(),
@@ -205,31 +212,41 @@ export async function GET() {
       green: mergedTasks.filter((t) => t.status === "green").length,
     };
 
-    return NextResponse.json({
-      ok: true,
-      ...data,
-      tasks: mergedTasks,
-      summary,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        ...data,
+        tasks: mergedTasks,
+        summary,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || "Failed to load ops tasks" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
 
-
-
 export async function POST(req: Request) {
+  const auth = await authorizeAdminOrCron(req, {
+    allowCronToken: true,
+    errorMessage: "Unauthorized: Admin access required.",
+  });
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
-      return NextResponse.json({ ok: false, error: "invalid_payload" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "invalid_payload" },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
     const kv = await getKvBinding();
     if (!kv) {
-      return NextResponse.json({ ok: true, stored: false });
+      return NextResponse.json({ ok: true, stored: false }, { headers: NO_STORE_HEADERS });
     }
     const raw = await kv.get(KV_CLIENT_ERRORS_KEY);
     const list: any[] = raw ? JSON.parse(raw) : [];
@@ -252,8 +269,11 @@ export async function POST(req: Request) {
         autoHealQueued = true;
       }
     }
-    return NextResponse.json({ ok: true, stored: true, count: next.length, autoHealQueued });
+    return NextResponse.json(
+      { ok: true, stored: true, count: next.length, autoHealQueued },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch {
-    return NextResponse.json({ ok: false }, { status: 500 });
+    return NextResponse.json({ ok: false }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

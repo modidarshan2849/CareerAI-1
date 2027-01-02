@@ -10,6 +10,8 @@ const CHECKS = [
 ];
 
 async function runCheck(c) {
+  const hasCronSecret = Boolean(String(process.env.CRON_SECRET || "").trim());
+  const expected = c.auth && !hasCronSecret ? [401] : c.expectStatus;
   let lastErr = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const start = Date.now();
@@ -17,19 +19,27 @@ async function runCheck(c) {
       const res = await fetch(`${BASE_URL}${c.path}`, {
         headers: {
           "User-Agent": UA,
-          ...(c.auth && process.env.CRON_SECRET
-            ? { Authorization: `Bearer ${process.env.CRON_SECRET}` }
+          ...(c.auth && hasCronSecret
+            ? { Authorization: `Bearer ${String(process.env.CRON_SECRET).trim()}` }
             : {}),
         },
         signal: AbortSignal.timeout(15000),
       });
       const ms = Date.now() - start;
-      const ok = c.expectStatus.includes(res.status);
+      const ok = expected.includes(res.status);
+      if (ok && c.auth && !hasCronSecret) {
+        console.warn(`[Canary Smoke] WARN CRON_SECRET unset in CI — verified ${c.name} (${c.path}) is locked down (HTTP ${res.status}, ${ms}ms)`);
+        return true;
+      }
       if (ok || (res.status < 500 && attempt === 1)) {
-        console.log(`[Canary Smoke] ${ok ? "PASS" : "FAIL"} ${c.name} (${c.path}) -> HTTP ${res.status} (${ms}ms)${attempt > 1 ? " [retry]" : ""}`);
+        console.log(
+          `[Canary Smoke] ${ok ? "PASS" : "FAIL"} ${c.name} (${c.path}) -> HTTP ${res.status} (${ms}ms)` +
+          `${c.auth ? ` [authSent=${hasCronSecret}]` : ""}` +
+          `${attempt > 1 ? " [retry]" : ""}`
+        );
         return ok;
       }
-      lastErr = `HTTP ${res.status} (${ms}ms)`;
+      lastErr = `HTTP ${res.status} (${ms}ms)${c.auth ? ` [authSent=${hasCronSecret}]` : ""}`;
     } catch (err) {
       lastErr = err?.message || String(err);
     }

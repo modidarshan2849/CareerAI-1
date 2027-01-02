@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 interface ProbeData {
   measuredAt: string;
@@ -31,12 +32,25 @@ export function ReliabilityAccuracyCard() {
   const [running, setRunning] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  async function getAuthHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+    const headers: Record<string, string> = { ...(extra || {}) };
+    try {
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (token) headers.Authorization = "Bearer " + token;
+    } catch {}
+    return headers;
+  }
+
   async function loadLatest() {
     setLoading(true);
     try {
+      const headers = await getAuthHeaders({ "x-health-gate": "1" });
       const res = await fetch("/api/admin/reliability-probe", {
         cache: "no-store",
-        headers: { "x-health-gate": "1" },
+        credentials: "include",
+        headers,
       });
       const ct = res.headers.get("content-type") || "";
       if (!ct.includes("application/json")) {
@@ -155,10 +169,12 @@ export function ReliabilityAccuracyCard() {
 
       // Automatic self-healing if any endpoint or job validation failed (< 99.9% or invalid job payload)
       if (failed > 0 || invalidJobRecords > 0) {
+        const healHeaders = await getAuthHeaders({ "Content-Type": "application/json", "x-health-gate": "1" });
         await Promise.allSettled([
           fetch(`${origin}/api/admin/heal-gates`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "x-health-gate": "1" },
+            credentials: "include",
+            headers: healHeaders,
             body: JSON.stringify({ trigger: "reliability-probe-autoheal", failed, invalidJobRecords, uniqueAudited: uniqueVerifiedJobIds.size }),
           }),
           fetch(`${origin}/api/jobs/hydrate-descriptions`, {
@@ -197,9 +213,11 @@ export function ReliabilityAccuracyCard() {
 
       setLatest(measured);
 
+      const saveHeaders = await getAuthHeaders({ "Content-Type": "application/json", "x-health-gate": "1" });
       const saveRes = await fetch("/api/admin/reliability-probe", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-health-gate": "1" },
+        credentials: "include",
+        headers: saveHeaders,
         body: JSON.stringify({ result: measured }),
       });
       if (!saveRes.ok) {
